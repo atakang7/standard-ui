@@ -1,9 +1,10 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import type { ChatThread } from "../../lib/types";
-import { EditIcon, PlusIcon, SettingsIcon, SidebarToggleIcon, TrashIcon } from "./ui-icons";
+import { EditIcon, FolderIcon, PlusIcon, SettingsIcon, SidebarToggleIcon, TrashIcon } from "./ui-icons";
 import type { ProviderTheme } from "./providers";
+import type { AxonSessionSummary } from "./axon-workbench";
 
 type ChatSidebarProps = {
   className?: string;
@@ -18,7 +19,17 @@ type ChatSidebarProps = {
   onToggleCollapse: () => void;
   isSettingsOpen: boolean;
   onOpenSettings: () => void;
+  isWorkMode: boolean;
+  selectedProjectId: string;
+  projectSessions: AxonSessionSummary[];
+  activeProjectSessionPath: string;
+  onOpenChat: () => void;
+  onSelectProject: (projectId: string) => void;
+  onSelectProjectSession: (sessionPath: string) => void;
+  onProjectsChanged: () => void;
 };
+
+type AxonProject = { id: string; name: string; path: string; managed?: boolean };
 
 export const ChatSidebar = memo(function ChatSidebar({
   className = "",
@@ -33,9 +44,73 @@ export const ChatSidebar = memo(function ChatSidebar({
   onToggleCollapse,
   isSettingsOpen,
   onOpenSettings,
+  isWorkMode,
+  selectedProjectId,
+  projectSessions,
+  activeProjectSessionPath,
+  onOpenChat,
+  onSelectProject,
+  onSelectProjectSession,
+  onProjectsChanged,
 }: ChatSidebarProps) {
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [projects, setProjects] = useState<AxonProject[]>([]);
+  const [projectStatus, setProjectStatus] = useState("");
+  const [projectBusy, setProjectBusy] = useState(false);
+
+  const loadProjects = useCallback(async () => {
+    const response = await fetch("/api/axon/projects", { cache: "no-store" });
+    const payload = (await response.json()) as { projects?: AxonProject[]; error?: string };
+    if (!response.ok) throw new Error(payload.error || "Unable to load projects.");
+    setProjects(Array.isArray(payload.projects) ? payload.projects : []);
+  }, []);
+
+  useEffect(() => {
+    void loadProjects().catch(() => setProjects([]));
+  }, [loadProjects]);
+
+  async function pickAndAddProject() {
+    if (projectBusy) return;
+    setProjectBusy(true);
+    setProjectStatus("");
+    try {
+      const pickRes = await fetch("/api/axon/projects/pick", { method: "POST" });
+      const pickPayload = (await pickRes.json()) as { path?: string; cancelled?: boolean; error?: string };
+      if (!pickRes.ok) throw new Error(pickPayload.error || "Unable to open folder picker.");
+      if (pickPayload.cancelled || !pickPayload.path) return;
+
+      const addRes = await fetch("/api/axon/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: pickPayload.path }),
+      });
+      const addPayload = (await addRes.json()) as { project?: AxonProject; error?: string };
+      if (!addRes.ok || !addPayload.project) throw new Error(addPayload.error || "Unable to add project.");
+      await loadProjects();
+      onProjectsChanged();
+      onSelectProject(addPayload.project.id);
+    } catch (error) {
+      setProjectStatus(error instanceof Error ? error.message : "Unable to add project.");
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function removeProject(projectId: string) {
+    setProjectStatus("");
+    try {
+      const response = await fetch(`/api/axon/projects?id=${encodeURIComponent(projectId)}`, { method: "DELETE" });
+      if (!response.ok) return;
+      await loadProjects();
+      onProjectsChanged();
+      if (isWorkMode && selectedProjectId === projectId) {
+        onOpenChat();
+      }
+    } catch {
+      // ignore transient delete failure
+    }
+  }
 
   useEffect(() => {
     if (!editingThreadId) return;
@@ -94,6 +169,25 @@ export const ChatSidebar = memo(function ChatSidebar({
             >
               <PlusIcon className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              className={collapsedSquareButtonClass}
+              onClick={onOpenChat}
+              aria-label="Chat"
+              aria-current={!isWorkMode ? "page" : undefined}
+            >
+              <span className="text-xs font-semibold">C</span>
+            </button>
+            <button
+              type="button"
+              className={collapsedSquareButtonClass}
+              onClick={() => projects[0] && onSelectProject(projects[0].id)}
+              aria-label="Work projects"
+              aria-current={isWorkMode ? "page" : undefined}
+              disabled={!projects.length}
+            >
+              <FolderIcon className="h-4 w-4" />
+            </button>
           </div>
           <div className="mt-auto flex w-full flex-col">
             <button
@@ -131,7 +225,105 @@ export const ChatSidebar = memo(function ChatSidebar({
             <span>New chat</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          className={`mt-1.5 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition ${
+            !isWorkMode && !isSettingsOpen
+              ? theme.sidebar.threadButtonActive
+              : theme.sidebar.threadButtonIdle
+          }`}
+          onClick={onOpenChat}
+          aria-current={!isWorkMode && !isSettingsOpen ? "page" : undefined}
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#63a8ff] to-[#6d5ce8] text-[11px] font-bold text-white">AI</span>
+          <span>Chat</span>
+        </button>
       </nav>
+
+      <section className="px-2 pb-2" aria-labelledby="sidebar-projects-heading">
+        <div className="flex items-center justify-between px-2 py-1.5">
+          <p id="sidebar-projects-heading" className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-55">Projects</p>
+        </div>
+
+        <button
+          type="button"
+          className={`mb-1 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition disabled:opacity-60 ${theme.sidebar.threadButtonIdle}`}
+          aria-label="New project"
+          title="Choose a project folder"
+          disabled={projectBusy}
+          onClick={() => void pickAndAddProject()}
+        >
+          <span className="flex h-5 w-5 items-center justify-center rounded-md border border-current/20"><PlusIcon className="h-3.5 w-3.5" /></span>
+          <span>{projectBusy ? "Choosing folder…" : "New project"}</span>
+        </button>
+        {projectStatus ? <p className="px-2.5 pb-1 text-[11px] text-[#c66f4e]">{projectStatus}</p> : null}
+
+        <div className="space-y-0.5">
+          {projects.map((project) => {
+            const active = isWorkMode && selectedProjectId === project.id && !isSettingsOpen;
+            return (
+              <div key={project.id} className="space-y-0.5">
+                <div className="group relative">
+                  <button
+                    type="button"
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${active ? theme.sidebar.threadButtonActive : theme.sidebar.threadButtonIdle}`}
+                    onClick={() => onSelectProject(project.id)}
+                    aria-current={active ? "page" : undefined}
+                    title={project.path}
+                  >
+                    <FolderIcon className={`h-4 w-4 shrink-0 ${active ? "text-[#7771e8]" : "opacity-55"}`} />
+                    <span className={`min-w-0 flex-1 truncate ${project.managed !== false ? "pr-6" : ""}`}>{project.name}</span>
+                  </button>
+                  {project.managed !== false ? (
+                    <button
+                      type="button"
+                      className={`absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 ${theme.sidebar.deleteButton}`}
+                      onClick={() => void removeProject(project.id)}
+                      aria-label={`Remove ${project.name}`}
+                      title={`Remove ${project.name}`}
+                    >
+                      <TrashIcon className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+                {active ? (
+                  <div
+                    className={`ml-4 space-y-0.5 border-l pl-2 ${theme.isDark ? "border-[#3b3934]" : "border-[#dfdcd5]"}`}
+                    role="list"
+                    aria-label={`${project.name} conversations`}
+                  >
+                    {projectSessions.length ? (
+                      projectSessions.map((session) => {
+                        const isSessionActive = activeProjectSessionPath
+                          ? session.path.toLowerCase() === activeProjectSessionPath.toLowerCase()
+                          : session.current;
+                        return (
+                          <button
+                            key={session.path}
+                            type="button"
+                            className={`w-full truncate rounded-md px-2 py-1.5 text-left text-[12px] leading-[1.1rem] transition ${
+                              isSessionActive ? theme.sidebar.threadButtonActive : theme.sidebar.threadButtonIdle
+                            }`}
+                            onClick={() => onSelectProjectSession(session.path)}
+                            aria-current={isSessionActive ? "page" : undefined}
+                            title={session.title}
+                          >
+                            {session.title}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="px-2 py-1 text-[11px] opacity-50">No conversations yet</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+          {!projects.length ? <p className="px-2.5 py-2 text-xs opacity-55">No projects yet</p> : null}
+        </div>
+      </section>
 
       <p id="sidebar-recents-heading" className={theme.sidebar.recentsLabel}>
         Recents
@@ -144,7 +336,7 @@ export const ChatSidebar = memo(function ChatSidebar({
       >
         {!threads.length ? <p className={theme.sidebar.emptyText}>No chats yet</p> : null}
         {threads.map((thread) => {
-          const isActive = thread.id === selectedThreadId;
+          const isActive = !isWorkMode && !isSettingsOpen && thread.id === selectedThreadId;
           const isEditing = editingThreadId === thread.id;
           return (
             <div key={thread.id} className="group relative">
@@ -239,6 +431,14 @@ function areSidebarPropsEqual(prev, next) {
   if (prev.isCollapsed !== next.isCollapsed) return false;
   if (prev.onToggleCollapse !== next.onToggleCollapse) return false;
   if (prev.onOpenSettings !== next.onOpenSettings) return false;
+  if (prev.isWorkMode !== next.isWorkMode) return false;
+  if (prev.selectedProjectId !== next.selectedProjectId) return false;
+  if (prev.activeProjectSessionPath !== next.activeProjectSessionPath) return false;
+  if (prev.projectSessions !== next.projectSessions) return false;
+  if (prev.onOpenChat !== next.onOpenChat) return false;
+  if (prev.onSelectProject !== next.onSelectProject) return false;
+  if (prev.onSelectProjectSession !== next.onSelectProjectSession) return false;
+  if (prev.onProjectsChanged !== next.onProjectsChanged) return false;
   if (prev.threads.length !== next.threads.length) return false;
 
   for (let index = 0; index < prev.threads.length; index += 1) {

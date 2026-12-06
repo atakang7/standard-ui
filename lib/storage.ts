@@ -107,6 +107,21 @@ export function settingsMapFromRaw(raw: string | null): Record<string, ChatSetti
   }
 }
 
+export function providerStorageMapFromRaw(raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const map: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof key === "string" && typeof value === "string") map[key] = value;
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
+
 export function modelStorageMapFromRaw(raw: string | null): Record<string, string> {
   if (!raw) return {};
   try {

@@ -9,12 +9,20 @@ services:
       OPENAI_ENABLED: ${OPENAI_ENABLED:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       ANTHROPIC_ENABLED: ${ANTHROPIC_ENABLED:-}
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AXON_ENABLED: ${AXON_ENABLED:-true}
+      AXON_COMMAND: ${AXON_COMMAND:-axon}
+      AXON_ARGS_JSON: '${AXON_ARGS_JSON:-["--acp"]}'
+      AXON_WORKDIR: ${AXON_WORKDIR:-/workspace}
+      AXON_CONFIG: ${AXON_CONFIG:-}
+      AXON_ENV: ${AXON_ENV:-}
       MODEL_CAPABILITY_PROBE: ${MODEL_CAPABILITY_PROBE:-}
     volumes:
       - standard_ui_data:/app/.standard-ui
+      - .:/workspace
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

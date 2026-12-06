@@ -6,6 +6,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
 
+FROM golang:1.26.2-alpine AS axon
+
+ARG AXON_VERSION=7a1f91ce2daa08f12c2e648ada0df9d9a5406147
+RUN mkdir -p /out && GOBIN=/out go install github.com/atakang7/axon/v2/cmd/axon@${AXON_VERSION}
+
 FROM node:22-alpine AS builder
 
 WORKDIR /app
@@ -30,8 +35,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder --chown=standard:standard /app/.next ./.next
 COPY --from=builder --chown=standard:standard /app/public ./public
+COPY --from=axon /out/axon /usr/local/bin/axon
 
-RUN mkdir -p .standard-ui/uploads && chown -R standard:standard .standard-ui
+RUN mkdir -p .standard-ui/uploads .standard-ui/axon && chown -R standard:standard .standard-ui
 
 USER standard
 EXPOSE 3000

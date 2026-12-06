@@ -416,7 +416,25 @@ export function normalizeModelOption(candidate: unknown): ModelOption | null {
   const id = typeof raw.id === "string" ? raw.id.trim() : "";
   if (!id) return null;
   const capabilities = modelCapabilitiesFromUnknown(raw.capabilities) ?? DEFAULT_MODEL_CAPABILITIES;
-  return { id, meta: typeof raw.meta === "string" ? raw.meta : undefined, capabilities };
+  const pricing = (raw.pricing ?? null) as ModelOption["pricing"] | null;
+  return {
+    id,
+    meta: typeof raw.meta === "string" ? raw.meta : undefined,
+    name: typeof raw.name === "string" && raw.name ? raw.name : undefined,
+    provider: typeof raw.provider === "string" && raw.provider ? raw.provider : undefined,
+    contextWindow:
+      typeof raw.contextWindow === "number" && Number.isFinite(raw.contextWindow)
+        ? raw.contextWindow
+        : undefined,
+    pricing:
+      pricing && (typeof pricing.prompt === "number" || typeof pricing.completion === "number")
+        ? {
+            prompt: typeof pricing.prompt === "number" ? pricing.prompt : undefined,
+            completion: typeof pricing.completion === "number" ? pricing.completion : undefined,
+          }
+        : undefined,
+    capabilities,
+  };
 }
 
 export function normalizeModelOptions(candidate: unknown): ModelOption[] {
@@ -468,6 +486,9 @@ export function normalizeChatSettings(candidate?: Partial<ChatSettings>): ChatSe
     stopSequences: merged.stopSequences ?? "",
     seed: merged.seed ?? "",
     jsonMode: Boolean(merged.jsonMode),
+    thinking: (["auto", "low", "medium", "high", "off"] as const).includes(merged.thinking)
+      ? merged.thinking
+      : "auto",
     contextWindow:
       normalizedContextWindow === LEGACY_DEFAULT_CONTEXT_WINDOW
         ? DEFAULT_CHAT_SETTINGS.contextWindow

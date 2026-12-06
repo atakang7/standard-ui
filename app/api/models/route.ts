@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   getModelCapabilitiesForBackend,
   listAvailableBackends,
+  listModelEndpoints,
   listModelsForBackend,
   parseBackendError,
 } from "../_lib/backends";
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const requestedBackend = searchParams.get("backend")?.trim() || "";
   const requestedModel = searchParams.get("model")?.trim() || "";
+  const requestedEndpoints = searchParams.get("endpoints")?.trim() || "";
 
   const availableBackends = listAvailableBackends();
   const defaultBackend = availableBackends[0]?.id || "ollama";
@@ -28,6 +30,15 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (requestedEndpoints && requestedModel) {
+      const endpoints = await listModelEndpoints(backendId, requestedModel);
+      return NextResponse.json({
+        backend: backendId,
+        model: requestedModel,
+        endpoints,
+      });
+    }
+
     if (requestedModel) {
       const capabilities = await getModelCapabilitiesForBackend({
         backendId,

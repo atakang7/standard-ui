@@ -10,6 +10,7 @@ import {
   type ProviderModelsSource,
   type ProviderStreamFormat,
 } from "../../hooks/use-provider-integrations";
+import { AxonProjectsSettings } from "./axon-projects-settings";
 
 type AppearanceChoice = {
   id: AppearanceMode;
@@ -17,7 +18,7 @@ type AppearanceChoice = {
   note: string;
 };
 
-type SettingsSection = "general" | "integrations";
+type SettingsSection = "general" | "axon" | "integrations";
 
 const APPEARANCE_CHOICES: AppearanceChoice[] = [
   { id: "light", label: "Light", note: "Always use the light interface." },
@@ -74,6 +75,23 @@ export function SettingsView({
     <section className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
       <div className="mx-auto grid w-full max-w-5xl gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="space-y-1">
+          <button
+            type="button"
+            className={
+              "w-full rounded-xl px-3 py-2 text-left text-sm font-medium " +
+              (section === "axon"
+                ? isDark
+                  ? "bg-[#2f2d29] text-[#f0ece4]"
+                  : "bg-[#e5e2db] text-[#33312d]"
+                : isDark
+                  ? "text-[#b9b3a8] hover:bg-[#2b2925]"
+                  : "text-[#5f594f] hover:bg-[#ece8e0]")
+            }
+            onClick={() => setSection("axon")}
+            aria-current={section === "axon" ? "page" : undefined}
+          >
+            Axon projects
+          </button>
           <button
             type="button"
             className={
@@ -220,6 +238,8 @@ export function SettingsView({
                 </div>
               </div>
             </>
+          ) : section === "axon" ? (
+            <AxonProjectsSettings isDark={isDark} onProjectsChanged={onProvidersChanged} />
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">

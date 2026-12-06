@@ -21,6 +21,7 @@ type UseChatStreamingOptions = {
   activeThread: ChatThread | null;
   selectedBackend: string;
   selectedModel: string;
+  selectedEndpoint: string;
   activeSettings: ChatSettings;
   providerLabel: string;
   prompt: string;
@@ -83,6 +84,7 @@ export function useChatStreaming({
   activeThread,
   selectedBackend,
   selectedModel,
+  selectedEndpoint,
   activeSettings,
   providerLabel,
   prompt,
@@ -189,6 +191,7 @@ export function useChatStreaming({
         requestMessages,
         selectedBackend,
         selectedModel,
+        selectedEndpoint,
         settings: activeSettings,
         onPatchThread: patchThread,
         onError: (error) => {
@@ -261,6 +264,8 @@ export function useChatStreaming({
         threadId,
         assistantMessageId: nextAssistantMessageId,
         sessionKey,
+        sessionMode: "fork",
+        sessionBranch: nextAssistantMessageId,
         requestMessages,
         selectedBackend,
         selectedModel,
@@ -295,6 +300,7 @@ export function useChatStreaming({
       providerLabel,
       selectedBackend,
       selectedModel,
+      selectedEndpoint,
       streaming,
     ]
   );
@@ -351,6 +357,8 @@ export function useChatStreaming({
         threadId,
         assistantMessageId: newAssistantMessageId,
         sessionKey,
+        sessionMode: "fork",
+        sessionBranch: newAssistantMessageId,
         requestMessages,
         selectedBackend,
         selectedModel,

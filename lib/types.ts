@@ -88,6 +88,7 @@ export type BackendCapabilities = {
   stopSequences: boolean;
   seed: boolean;
   jsonMode: boolean;
+  reasoning: boolean;
   contextWindow: boolean;
   repeatPenalty: boolean;
   keepAlive: boolean;
@@ -114,6 +115,13 @@ export type BackendOption = {
 export type ModelOption = {
   id: string;
   meta?: string;
+  name?: string;
+  provider?: string;
+  contextWindow?: number;
+  pricing?: {
+    prompt?: number;
+    completion?: number;
+  };
   capabilities?: ModelCapabilities;
 };
 
@@ -128,6 +136,7 @@ export type ChatSettings = {
   stopSequences: string;
   seed: string;
   jsonMode: boolean;
+  thinking: "auto" | "low" | "medium" | "high" | "off";
   contextWindow: number;
   repeatPenalty: number;
   keepAlive: string;
@@ -190,4 +199,37 @@ export type UiError = {
 
 export type UiErrorContext = {
   providerLabel?: string;
+};
+
+export type ModelEndpointDetail = {
+  id: string;
+  name?: string;
+  tag?: string;
+  providerName?: string;
+  contextWindow?: number;
+  maxCompletionTokens?: number;
+  pricing?: {
+    prompt?: number;
+    completion?: number;
+    cacheRead?: number;
+    cacheWrite?: number;
+  };
+  quantization?: string;
+  status?: string;
+  supportsImplicitCaching?: boolean;
+  uptimeLast30m?: number;
+  uptimeLast1d?: number;
+  latencyLast30m?: {
+    p50?: number;
+    p90?: number;
+  };
+  throughputLast30m?: {
+    p50?: number;
+    p90?: number;
+  };
+  score?: number;
+  bestOverall?: boolean;
+  bestCache?: boolean;
+  bestSpeed?: boolean;
+  bestValue?: boolean;
 };

@@ -15,6 +15,7 @@ import { OllamaTerminal } from "../components/chat/ollama-terminal";
 import { ChatSidebar } from "../components/chat/chat-sidebar";
 import { ChatTopbar } from "../components/chat/chat-topbar";
 import { SettingsView } from "../components/chat/settings-view";
+import { AxonWorkbench, type AxonSessionSummary } from "../components/chat/axon-workbench";
 import type {
   AppView,
   ChatAttachment,
@@ -50,6 +51,9 @@ export default function Page() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [ollamaTerminalOpen, setOllamaTerminalOpen] = useState(false);
   const [activeView, setActiveView] = useState<AppView>("chat");
+  const [projectSessions, setProjectSessions] = useState<AxonSessionSummary[]>([]);
+  const [activeProjectSessionPath, setActiveProjectSessionPath] = useState("");
+  const [sessionSelectRequest, setSessionSelectRequest] = useState<{ path: string; nonce: number } | null>(null);
 
   const bootPromptAppliedRef = useRef(false);
   const streaming = useChatStreamingController();
@@ -87,6 +91,9 @@ export default function Page() {
     selectedModel,
     selectedModelRef,
     selectModel,
+    selectedEndpoint,
+    selectedEndpointRef,
+    selectEndpoint,
     backendsReady,
     modelsReady,
     activeBackend,
@@ -123,6 +130,7 @@ export default function Page() {
     activeThread,
     selectedBackend,
     selectedModel,
+    selectedEndpoint,
     activeSettings,
     providerLabel: activeBackend?.label || selectedBackend,
     prompt,
@@ -142,6 +150,11 @@ export default function Page() {
   const activeMessages = activeThread?.messages ?? [];
   const hasMessages = activeMessages.length > 0;
   const isSettingsView = activeView === "settings";
+  const isWorkMode = selectedBackend === "axon";
+  const preferredChatBackend = useMemo(
+    () => backends.find((backend) => backend.id !== "axon" && backend.label === "OpenRouter") ?? backends.find((backend) => backend.id !== "axon") ?? null,
+    [backends]
+  );
   const fallbackAttachmentCount = useMemo(
     () =>
       composerAttachments.reduce((count, attachment) => {
@@ -258,6 +271,7 @@ export default function Page() {
     };
 
     const handleWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (isWorkMode) return;
       if (event.defaultPrevented) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTypingTarget(event.target)) return;
@@ -281,6 +295,7 @@ export default function Page() {
     };
 
     const handleWindowPaste = (event: ClipboardEvent) => {
+      if (isWorkMode) return;
       if (event.defaultPrevented) return;
       if (isTypingTarget(event.target)) return;
       const pastedText = event.clipboardData?.getData("text/plain") ?? "";
@@ -300,7 +315,7 @@ export default function Page() {
       window.removeEventListener("keydown", handleWindowKeyDown);
       window.removeEventListener("paste", handleWindowPaste);
     };
-  }, [isBootPhase, applyPromptValue]);
+  }, [isBootPhase, isWorkMode, applyPromptValue]);
 
   useEffect(() => {
     if (isBootPhase) return;
@@ -357,14 +372,21 @@ export default function Page() {
   }, []);
 
   const handleNewChat = useCallback(() => {
-    createNewThread(selectedBackendRef.current, selectedModelRef.current);
+    const nextBackend =
+      selectedBackendRef.current === "axon" && preferredChatBackend
+        ? preferredChatBackend.id
+        : selectedBackendRef.current;
+    if (nextBackend !== selectedBackendRef.current) {
+      selectBackend(nextBackend);
+    }
+    createNewThread(nextBackend, nextBackend === selectedBackendRef.current ? selectedModelRef.current : "");
     setActiveView("chat");
     setUiError((current) => {
       if (!current || current.scope === "chat") return null;
       return current;
     });
     setMobileSidebarOpen(false);
-  }, [createNewThread]);
+  }, [createNewThread, preferredChatBackend, selectBackend, selectedBackendRef, selectedModelRef]);
 
   const handleDeleteChat = useCallback((threadId: string) => {
     abortThreadIfStreaming(threadId);
@@ -405,6 +427,41 @@ export default function Page() {
     selectBackend(backendId);
     clearUiError("chat");
   }
+
+  const handleOpenChatMode = useCallback(() => {
+    if (!preferredChatBackend || isStreaming) return;
+    selectBackend(preferredChatBackend.id);
+    setActiveView("chat");
+    setMobileSidebarOpen(false);
+    clearUiError("chat");
+  }, [isStreaming, preferredChatBackend, selectBackend]);
+
+  const handleSelectProject = useCallback((projectId: string) => {
+    if (!projectId || isStreaming) return;
+    if (selectedBackendRef.current !== "axon" || selectedModelRef.current !== projectId) {
+      setProjectSessions([]);
+      setActiveProjectSessionPath("");
+      setSessionSelectRequest(null);
+    }
+    selectBackend("axon");
+    selectModel(projectId);
+    setActiveView("chat");
+    setMobileSidebarOpen(false);
+    clearUiError("chat");
+  }, [isStreaming, selectBackend, selectModel, selectedBackendRef, selectedModelRef]);
+
+  const handleProjectSessionsChange = useCallback((sessions: AxonSessionSummary[], activePath: string) => {
+    setProjectSessions(sessions);
+    setActiveProjectSessionPath(activePath);
+  }, []);
+
+  const handleSelectProjectSession = useCallback((sessionPath: string) => {
+    if (!sessionPath) return;
+    setActiveView("chat");
+    setMobileSidebarOpen(false);
+    setActiveProjectSessionPath(sessionPath);
+    setSessionSelectRequest((current) => ({ path: sessionPath, nonce: (current?.nonce ?? 0) + 1 }));
+  }, []);
 
   function handleRemoveAttachment(attachmentId: string) {
     if (!attachmentId || isStreaming || isUploadingAttachments) return;
@@ -589,6 +646,14 @@ export default function Page() {
           onToggleCollapse={handleToggleDesktopSidebar}
           isSettingsOpen={isSettingsView}
           onOpenSettings={handleOpenSettings}
+          isWorkMode={isWorkMode}
+          selectedProjectId={isWorkMode ? selectedModel : ""}
+          projectSessions={isWorkMode ? projectSessions : []}
+          activeProjectSessionPath={isWorkMode ? activeProjectSessionPath : ""}
+          onOpenChat={handleOpenChatMode}
+          onSelectProject={handleSelectProject}
+          onSelectProjectSession={handleSelectProjectSession}
+          onProjectsChanged={reloadBackends}
         />
 
         <div
@@ -605,7 +670,13 @@ export default function Page() {
           <ChatTopbar
             theme={providerTheme}
             providerLabel={activeBackend?.label || "Provider"}
-            threadTitle={isSettingsView ? "Settings" : activeThread?.title || "New chat"}
+            threadTitle={
+              isSettingsView
+                ? "Settings"
+                : isWorkMode
+                  ? models.find((model) => model.id === selectedModel)?.meta?.split(" — ")[0] || "Work"
+                  : activeThread?.title || "New chat"
+            }
             onOpenMobileSidebar={handleOpenMobileSidebar}
           />
 
@@ -657,6 +728,15 @@ export default function Page() {
                 onStreamReadabilityPaceChange={selectStreamReadabilityPace}
                 onProvidersChanged={reloadBackends}
               />
+            ) : isWorkMode && selectedModel ? (
+              <AxonWorkbench
+                key={selectedModel}
+                projectId={selectedModel}
+                projectName={models.find((model) => model.id === selectedModel)?.meta?.split(" — ")[0]}
+                isDark={providerTheme.isDark}
+                sessionSelectRequest={sessionSelectRequest}
+                onSessionsChange={handleProjectSessionsChange}
+              />
             ) : hasMessages ? (
               <>
                 <ChatMessages
@@ -703,6 +783,8 @@ export default function Page() {
                   onRemovePromptArtifact={handleRemovePromptArtifact}
                   onSelectBackend={handleSelectBackend}
                   onSelectModel={selectModel}
+                  selectedEndpoint={selectedEndpoint}
+                  onSelectEndpoint={selectEndpoint}
                   onRefreshModels={handleRefreshModels}
                   onSettingsChange={updateActiveSettings}
                   onToggleOllamaTerminal={() => setOllamaTerminalOpen((value) => !value)}
@@ -717,7 +799,7 @@ export default function Page() {
               <section className={providerTheme.layout.emptySection}>
                 <div className="mx-auto w-full max-w-[var(--standard-flow-width)]">
                   <h2 className={providerTheme.layout.emptyHeading}>
-                    <span>{providerTheme.copy.heroHeading}</span>
+                    <span>{selectedBackend === "axon" ? "What should we build?" : providerTheme.copy.heroHeading}</span>
                   </h2>
                 </div>
 
@@ -754,6 +836,8 @@ export default function Page() {
                   onRemovePromptArtifact={handleRemovePromptArtifact}
                   onSelectBackend={handleSelectBackend}
                   onSelectModel={selectModel}
+                  selectedEndpoint={selectedEndpoint}
+                  onSelectEndpoint={selectEndpoint}
                   onRefreshModels={handleRefreshModels}
                   onSettingsChange={updateActiveSettings}
                   onToggleOllamaTerminal={() => setOllamaTerminalOpen((value) => !value)}

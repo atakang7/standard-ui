@@ -24,7 +24,10 @@ type InputMessage = {
 type RequestBody = {
   backend?: string;
   model?: string;
+  endpoint?: string;
   sessionKey?: string;
+  sessionMode?: "continue" | "fork";
+  sessionBranch?: string;
   messages?: InputMessage[];
   settings?: ChatSettings;
 };
@@ -159,6 +162,8 @@ export async function POST(request: Request) {
   const backend = body.backend?.trim() || "";
   const model = body.model?.trim() || "";
   const sessionKey = typeof body.sessionKey === "string" ? body.sessionKey.trim() : "";
+  const sessionMode = body.sessionMode === "fork" ? "fork" : "continue";
+  const sessionBranch = typeof body.sessionBranch === "string" ? body.sessionBranch.trim() : "";
   const messages = Array.isArray(body.messages)
     ? body.messages.filter(
         (message) =>
@@ -236,7 +241,10 @@ export async function POST(request: Request) {
     const stream = await streamChatFromBackend({
       backendId: backend,
       model,
+      endpoint: typeof body.endpoint === "string" ? body.endpoint.trim() : "",
       sessionKey,
+      sessionMode,
+      sessionBranch,
       messages: boundedMessages,
       settings: body.settings,
       signal: request.signal,
