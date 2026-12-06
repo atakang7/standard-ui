@@ -19,9 +19,12 @@ export type StreamChatOptions = {
   threadId: string;
   assistantMessageId: string;
   sessionKey?: string;
+  sessionMode?: "continue" | "fork";
+  sessionBranch?: string;
   requestMessages: RequestMessage[];
   selectedBackend: string;
   selectedModel: string;
+  selectedEndpoint?: string;
   settings: ChatSettings;
   onPatchThread: (
     threadId: string,
@@ -129,9 +132,12 @@ export async function streamAssistantResponse(options: StreamChatOptions) {
     threadId,
     assistantMessageId,
     sessionKey,
+    sessionMode = "continue",
+    sessionBranch,
     requestMessages,
     selectedBackend,
     selectedModel,
+    selectedEndpoint,
     settings,
     onPatchThread,
     onError,
@@ -288,7 +294,10 @@ export async function streamAssistantResponse(options: StreamChatOptions) {
           body: JSON.stringify({
             backend: selectedBackend,
             model: selectedModel,
+            endpoint: selectedEndpoint || undefined,
             sessionKey: sessionKey || threadId,
+            sessionMode,
+            sessionBranch,
             messages: effectiveRequestMessages,
             settings,
             stream: true,

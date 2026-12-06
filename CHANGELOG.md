@@ -4,6 +4,7 @@ All notable changes to this project will be documented here.
 
 ## Unreleased
 
+- Add one-click Chat/Work modes, shared Axon/OpenRouter credentials, and Axon as a native ACP-backed coding agent with selectable projects, durable per-thread-and-project sessions, streamed reasoning and tool activity, cancellation, attachment handoff, local setup, and Docker support.
 - Reworked contributor and engineering docs around concrete state, provider, runtime, and review contracts.
 - Tightened README language to avoid generic onboarding and focus on project boundaries.
 

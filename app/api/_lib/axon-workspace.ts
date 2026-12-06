@@ -1,0 +1,470 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+
+type RuntimeMessage = Record<string, any>;
+type Pending = { resolve: (value: RuntimeMessage) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+
+const ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
+const BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
+const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+
+function isInside(parent: string, candidate: string) {
+  const resolvedParent = path.resolve(parent);
+  const resolvedCandidate = path.resolve(candidate);
+  const relative = process.platform === "win32"
+    ? path.relative(resolvedParent.toLowerCase(), resolvedCandidate.toLowerCase())
+    : path.relative(resolvedParent, resolvedCandidate);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+function uid(prefix: string) {
+  return `${prefix}-${Date.now()}-${randomBytes(3).toString("hex")}`;
+}
+
+function safeFileName(value: unknown) {
+  return path.basename(String(value || "attachment")).replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-120) || "attachment";
+}
+
+function launch(command: string, args: string[], cwd: string) {
+  const child = spawn(command, args, { cwd, detached: true, stdio: "ignore", windowsHide: true });
+  child.unref();
+}
+
+function tool(raw: any) {
+  return {
+    id: raw?.id || uid("tool"),
+    name: raw?.name || "tool",
+    args: raw?.args ?? "",
+    result: raw?.result ?? "",
+  };
+}
+
+class AxonWorkspaceRuntime {
+  private child: ChildProcessWithoutNullStreams | null = null;
+  private ready = false;
+  private starting: Promise<void> | null = null;
+  private resolveStart: (() => void) | null = null;
+  private rejectStart: ((error: Error) => void) | null = null;
+  private pending = new Map<string, Pending>();
+  private sequence = 0;
+  private activeAssistantId = "";
+  private reply = 0;
+  private mode: "default" | "agile" = "default";
+  private runtimeState: any = {};
+  private stderr = "";
+  private revision = 0;
+  private messages: any[] = [];
+  private events: any[] = [];
+  private meta: any;
+
+  constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd) {
+    this.meta = { status: "Starting", cwd, sessions: [], providers: {}, edits: [], usage: {} };
+  }
+
+  private projectSessions() {
+    const seen = new Set<string>();
+    const activePath = this.meta.sessionPath ? path.resolve(this.meta.sessionPath) : "";
+    const activeKey = process.platform === "win32" ? activePath.toLowerCase() : activePath;
+    const list: Array<{ id: string; path: string; title: string; cwd: string; current: boolean; updatedAt: string }> = [];
+    for (const item of this.meta.sessions || []) {
+      const rawPath = String(item?.path || "").trim();
+      const rawCwd = String(item?.cwd || "").trim();
+      if (!rawPath || rawPath.endsWith(".meta.json") || !rawCwd) continue;
+      if (!isInside(this.projectRoot, rawCwd)) continue;
+      const resolvedPath = path.resolve(rawPath);
+      const key = process.platform === "win32" ? resolvedPath.toLowerCase() : resolvedPath;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        id: String(item.id || resolvedPath),
+        path: resolvedPath,
+        title: String(item.title || "").trim() || "Untitled chat",
+        cwd: rawCwd,
+        current: activeKey ? key === activeKey : Boolean(item.current),
+        updatedAt: String(item.updated_at || item.started_at || ""),
+      });
+    }
+    return list;
+  }
+
+  snapshot() {
+    return {
+      revision: this.revision,
+      projectSessions: this.projectSessions(),
+      activeSessionPath: this.meta.sessionPath ? path.resolve(this.meta.sessionPath) : "",
+      state: { messages: this.messages, busy: Boolean(this.runtimeState.busy), meta: this.meta, events: this.events },
+    };
+  }
+
+  private changed() {
+    this.revision += 1;
+  }
+
+  private applyState(state: any = {}) {
+    this.runtimeState = state;
+    const session = state.session || {};
+    const sessions = [...(state.session_items || [])];
+    if (session.path && !sessions.some((item: any) => item.path === session.path)) sessions.unshift({ ...session, current: true });
+    this.meta = {
+      ...this.meta,
+      status: state.busy ? this.meta.status || "Working" : "Ready",
+      provider: state.provider || "",
+      model: state.model || "",
+      prunerProvider: state.pruner_provider || "",
+      pruner: state.pruner_model || "",
+      explorerProvider: state.explorer_provider || "",
+      explorer: state.explorer_model || "",
+      explorerModels: state.explorer_models || [],
+      pruneMode: state.prune_mode || "moderate",
+      checkpointTokens: state.checkpoint_tokens || 0,
+      contextLimit: typeof state.context_limit === "number" ? state.context_limit : 100000,
+      checkpoints: state.checkpoints || 0,
+      providers: state.providers || {},
+      favorites: state.favorites || [],
+      route: state.route || "",
+      routeChosen: state.route_chosen === true,
+      openrouter: Boolean(state.openrouter),
+      vision: Boolean(state.vision),
+      browser: Boolean(state.browser),
+      browserAvailable: state.browser_available !== false,
+      mentor: Boolean(state.mentor),
+      mentorSite: state.mentor_site || "chatgpt",
+      maximizer: Boolean(state.maximizer),
+      mentorAvailable: state.mentor_available !== false,
+      agile: this.mode === "agile",
+      sessionId: session.id || "",
+      sessionPath: session.path || "",
+      sessionTitle: session.title || "New chat",
+      cwd: session.cwd || this.cwd,
+      turn: session.turn || 0,
+      messageCount: session.messages || 0,
+      edits: session.edits || [],
+      task: session.task || null,
+      sessions,
+      usage: state.usage || this.meta.usage || {},
+      goal: state.goal || null,
+      error: "",
+    };
+    this.changed();
+  }
+
+  private loadSessionHistory() {
+    const sessionPath = this.meta.sessionPath;
+    if (!sessionPath || !existsSync(sessionPath)) { this.messages = []; return; }
+    try {
+      const session = JSON.parse(readFileSync(sessionPath, "utf8"));
+      this.messages = (session.messages || []).flatMap((item: any, index: number) => {
+        if (item.role !== "user" && item.role !== "assistant") return [];
+        const content = typeof item.content === "string"
+          ? item.content
+          : Array.isArray(item.content)
+            ? item.content.map((part: any) => typeof part === "string" ? part : part?.text || "").join("")
+            : item.content?.text || "";
+        return [{ id: item.id || `history-${index}`, role: item.role, content, events: [], status: "done", createdAt: session.started_at || "" }];
+      });
+    } catch {
+      this.messages = [];
+    }
+  }
+
+  private handleEvent(event: any) {
+    this.events = [...this.events, event].slice(-1000);
+    const assistant = this.messages.find((item) => item.id === this.activeAssistantId);
+    const kind = event.kind;
+    if (kind === "token" && assistant) {
+      assistant.content += event.text || "";
+      this.meta.status = "Writing response";
+    } else if (kind === "reasoning" && assistant) {
+      const list = assistant.events || (assistant.events = []);
+      let item = list.find((entry: any) => entry.kind === "thinking" && entry.reply === this.reply);
+      if (!item) { item = { id: uid("thinking"), kind: "thinking", reply: this.reply, text: "" }; list.push(item); }
+      item.text += event.text || "";
+      this.meta.status = "Reasoning";
+    } else if ((kind === "tool_call" || kind === "tool_result" || kind === "tool_error") && assistant) {
+      const normalized = tool(event.tool);
+      const list = assistant.events || (assistant.events = []);
+      let item = list.find((entry: any) => entry.kind === "tool" && entry.id === normalized.id);
+      if (!item) { item = { ...normalized, kind: "tool", reply: this.reply, status: "running" }; list.push(item); }
+      if (normalized.args) item.args = normalized.args;
+      if (kind === "tool_result") { item.status = "done"; item.result = normalized.result; }
+      if (kind === "tool_error") { item.status = "error"; item.result = event.error || normalized.result || "Tool failed"; }
+      this.meta.status = kind === "tool_call" ? `Running ${normalized.name}` : `Finished ${normalized.name}`;
+    } else if (kind === "tool_progress" && assistant) {
+      const normalized = tool(event.tool);
+      const item = assistant.events?.find((entry: any) => entry.kind === "tool" && entry.id === normalized.id);
+      if (item && event.text) item.steps = [...(item.steps || []), event.text].slice(-200);
+    } else if (kind === "assistant_end" && assistant) {
+      if (event.text) assistant.content = event.text;
+      assistant.status = "done";
+    } else if (kind === "api_call") {
+      this.reply += 1;
+      this.meta.status = "Waiting for model";
+    } else if (kind === "usage") {
+      this.meta.usage = { ...(this.meta.usage || {}), ...(event.usage || {}) };
+    } else if (kind === "error") {
+      this.meta.error = event.error || event.err || event.text || "Runtime error";
+    } else if (kind === "turn_start") {
+      this.meta.status = "Working";
+    }
+    this.changed();
+  }
+
+  private handleLine(line: string) {
+    let message: RuntimeMessage;
+    try { message = JSON.parse(line); } catch { return; }
+    if (message.type === "ready") {
+      this.ready = true;
+      this.applyState(message.state);
+      this.loadSessionHistory();
+      this.changed();
+      this.resolveStart?.();
+      this.resolveStart = null;
+      this.rejectStart = null;
+      return;
+    }
+    if (message.type === "event") { this.handleEvent(message.event || {}); return; }
+    if (message.type === "response") {
+      if (message.state) this.applyState(message.state);
+      const pending = this.pending.get(String(message.id));
+      if (!pending) return;
+      this.pending.delete(String(message.id));
+      clearTimeout(pending.timer);
+      message.ok === false ? pending.reject(new Error(message.error || "Axon command failed.")) : pending.resolve(message);
+      return;
+    }
+    if (message.type === "turn_complete") {
+      if (message.state) this.applyState(message.state);
+      const assistant = this.messages.find((item) => item.id === this.activeAssistantId);
+      if (assistant) {
+        assistant.status = message.ok || message.interrupted ? "done" : "failed";
+        if (message.error) assistant.notice = message.error;
+        if (message.interrupted) assistant.notice = "Stopped";
+      }
+      this.activeAssistantId = "";
+      this.runtimeState.busy = false;
+      this.meta.status = message.error ? "Failed" : "Ready";
+      this.changed();
+    }
+  }
+
+  async start() {
+    if (this.child && this.ready) return;
+    if (this.starting) return this.starting;
+    const command = process.env.AXON_COMMAND?.trim() || BINARY;
+    const isPathCommand = path.isAbsolute(command) || command.includes("/") || command.includes("\\");
+    if (isPathCommand && !existsSync(command)) throw new Error(`Axon executable not found: ${command}`);
+    this.starting = new Promise<void>((resolve, reject) => { this.resolveStart = resolve; this.rejectStart = reject; });
+    const sessionPath = this.meta.sessionPath || path.join(ROOT, "workbench", `${this.projectId}.json`);
+    const args = ["-stdio", ...(this.mode === "agile" ? ["-mode", "agile"] : [])];
+    const child = spawn(command, args, {
+      cwd: this.cwd,
+      env: { ...process.env, AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: sessionPath },
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    this.child = child;
+    this.ready = false;
+    createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) => this.handleLine(line));
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      this.stderr = `${this.stderr}${chunk}`.slice(-12000);
+      for (const line of chunk.split(/\r?\n/)) {
+        const match = line.trim().match(/^cortex:\s*trace:\s*(.+)$/);
+        if (match) this.meta.tracePath = match[1].trim();
+      }
+    });
+    child.once("error", (error) => { if (child === this.child) this.fail(error); });
+    child.once("exit", (code) => { if (child === this.child) this.fail(new Error(`Axon stopped (${code ?? "unknown"}). ${this.stderr}`)); });
+    const timeout = setTimeout(() => this.fail(new Error("Axon did not become ready within 30 seconds.")), 30000);
+    try { await this.starting; } finally { clearTimeout(timeout); this.starting = null; }
+  }
+
+  private fail(error: Error) {
+    this.ready = false;
+    this.child = null;
+    this.meta.error = error.message;
+    this.meta.status = "Unavailable";
+    this.rejectStart?.(error);
+    this.resolveStart = null;
+    this.rejectStart = null;
+    for (const item of Array.from(this.pending.values())) { clearTimeout(item.timer); item.reject(error); }
+    this.pending.clear();
+    this.changed();
+  }
+
+  private async command(type: string, payload: Record<string, unknown> = {}) {
+    await this.start();
+    const id = `cmd-${++this.sequence}`;
+    return new Promise<RuntimeMessage>((resolve, reject) => {
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`Axon did not acknowledge ${type}.`)); }, 30000);
+      this.pending.set(id, { resolve, reject, timer });
+      this.child!.stdin.write(`${JSON.stringify({ id, type, ...payload })}\n`);
+    });
+  }
+
+  private async restart() {
+    this.child?.kill();
+    this.child = null;
+    this.ready = false;
+    await this.start();
+  }
+
+  close() {
+    this.child?.kill();
+    this.child = null;
+    this.ready = false;
+  }
+
+  private openPath(target: unknown, message: string, allowedRoot?: string) {
+    const resolved = path.resolve(String(target || ""));
+    if (!target || !existsSync(resolved)) throw new Error(message);
+    if (allowedRoot && !isInside(allowedRoot, resolved)) throw new Error("That file is outside the selected project.");
+    const code = process.platform === "win32" ? "code.cmd" : "code";
+    launch(code, ["-g", resolved], this.cwd);
+  }
+
+  private openTerminal() {
+    const command = process.env.AXON_COMMAND?.trim() || BINARY;
+    if (process.platform === "win32") {
+      const child = spawn("powershell.exe", ["-NoExit", "-Command", "& $args[0]", command], {
+        cwd: this.cwd, detached: true, stdio: "ignore", windowsHide: false,
+        env: { ...process.env, AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: this.meta.sessionPath || "" },
+      });
+      child.unref();
+      return;
+    }
+    const terminal = process.env.TERMINAL;
+    if (!terminal) throw new Error("Set TERMINAL to open Axon in a terminal window.");
+    launch(terminal, ["-e", command], this.cwd);
+  }
+
+  async receive(message: any) {
+    const hostMessages: any[] = [];
+    const type = String(message?.type || "");
+    if (type === "ready") { await this.start(); return hostMessages; }
+    if (type === "ask") {
+      const text = String(message.prompt || "").trim();
+      const images = Array.isArray(message.images) ? message.images.map((item: unknown) => String(item || "")).filter(Boolean) : [];
+      const files = Array.isArray(message.files) ? message.files.map((item: unknown) => String(item || "")).filter(Boolean) : [];
+      if ((!text && !images.length && !files.length) || this.runtimeState.busy) return hostMessages;
+      const attachments = [
+        ...images.map((item: string) => ({ path: item, name: path.basename(item), kind: "image" })),
+        ...files.map((item: string) => ({ path: item, name: path.basename(item), kind: "file" })),
+      ];
+      const user = { id: uid("user"), role: "user", content: text, ...(attachments.length ? { attachments } : {}), createdAt: new Date().toISOString() };
+      const assistant = { id: uid("assistant"), role: "assistant", content: "", events: [], status: "running", createdAt: new Date().toISOString() };
+      this.messages.push(user, assistant);
+      this.activeAssistantId = assistant.id;
+      this.runtimeState.busy = true;
+      this.meta.status = "Thinking";
+      this.changed();
+      await this.command("step", { text, ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) });
+    } else if (type === "cancel") await this.command("cancel");
+    else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
+    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
+    else if (type === "newChat") {
+      const next = path.join(ROOT, "workbench", `${this.projectId}-${randomBytes(6).toString("hex")}.json`);
+      await this.command("switch_session", { path: next }); this.messages = []; this.meta.sessionPath = next; this.changed();
+      hostMessages.push({ type: "sessionHistory", messages: this.messages });
+    } else if (type === "selectSession") {
+      const sessionPath = path.resolve(String(message.path || ""));
+      if (!isInside(ROOT, sessionPath)) throw new Error("That session is outside the Axon data directory.");
+      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); this.changed();
+      hostMessages.push({ type: "sessionHistory", messages: this.messages });
+    }
+    else if (type === "selectModel") await this.command("select_model", { provider: message.provider, model: message.model });
+    else if (type === "selectPruner") await this.command("select_pruner", { provider: message.provider, model: message.model });
+    else if (type === "selectExplorer") await this.command("select_explorer", { provider: message.provider, model: message.model });
+    else if (type === "setPruneMode") await this.command("set_prune_mode", { mode: message.mode });
+    else if (type === "setContextLimit") await this.command("set_context_limit", { tokens: message.tokens });
+    else if (type === "selectRoute") await this.command("select_route", { route: message.route || "" });
+    else if (type === "toggleFavorite") await this.command("favorite", { model: message.model, on: Boolean(message.on) });
+    else if (type === "changeCwd") {
+      const nextCwd = path.resolve(String(message.path || ""));
+      if (!isInside(this.projectRoot, nextCwd)) throw new Error("Choose this project or one of its subdirectories.");
+      await this.command("change_cwd", { path: nextCwd }); this.cwd = nextCwd;
+    }
+    else if (type === "setBrowser") { await this.command("set_browser", { on: Boolean(message.on) }); await this.restart(); }
+    else if (type === "setMentor") { await this.command("set_mentor", { on: message.on, provider: message.provider, maximizer: message.maximizer }); await this.restart(); }
+    else if (type === "toggleAgile") { this.mode = this.mode === "agile" ? "default" : "agile"; await this.restart(); }
+    else if (type === "modelsSearch") {
+      const response = await this.command("models", { provider: message.provider || this.meta.provider, query: String(message.query || ""), filter: message.filter === "free" ? "free" : "" });
+      hostMessages.push({ type: "modelResults", data: response.data || {} });
+    } else if (type === "loadEndpoints") {
+      const response = await this.command("endpoints", { provider: message.provider || this.meta.provider, model: message.model || this.meta.model });
+      hostMessages.push({ type: "endpointResults", data: response.data || null });
+    } else if (type === "loadContext") {
+      const response = await this.command("context"); hostMessages.push({ type: "contextResults", data: response.data || null, busy: false });
+    } else if (type === "stageAttachment") {
+      const raw = String(message.data || "");
+      const bytes = Buffer.from(raw, "base64");
+      if (!raw || bytes.byteLength > 8 * 1024 * 1024) throw new Error("Attachments must be 8 MB or smaller.");
+      const directory = path.join(ROOT, "attachments", this.projectId);
+      mkdirSync(directory, { recursive: true });
+      const name = safeFileName(message.name);
+      const target = path.join(directory, `${Date.now()}-${randomBytes(3).toString("hex")}-${name}`);
+      writeFileSync(target, bytes);
+      const mime = String(message.mime || "");
+      const image = mime.startsWith("image/");
+      hostMessages.push({ type: "attachmentsAdded", items: [{ path: target, name, kind: image ? "image" : "file", isImageFile: image, size: bytes.byteLength, preview: image ? `data:${mime};base64,${raw}` : "" }] });
+    } else if (type === "openConfig") {
+      const config = [path.join(this.cwd, "axon.yaml"), path.join(this.cwd, "cortex.yaml"), path.join(homedir(), ".config", "axon", "config.yaml"), path.join(homedir(), ".config", "cortex", "config.yaml")].find(existsSync);
+      this.openPath(config, "No Axon configuration file was found.");
+    } else if (type === "openSession") {
+      this.openPath(this.meta.sessionPath, "No Axon session is selected.", ROOT);
+    } else if (type === "openTrace" || type === "openEventLog") {
+      this.openPath(this.meta.tracePath, "No Axon trace is available yet.");
+    } else if (type === "openDiff") {
+      this.openPath(message.path, "That changed file no longer exists.", this.projectRoot);
+    } else if (type === "openToolPath") {
+      const candidate = message.tool?.path || message.tool?.change?.path || message.tool?.args?.path;
+      this.openPath(candidate, "This tool event has no file to open.", this.projectRoot);
+    } else if (type === "openAttachment") {
+      const resolved = path.resolve(String(message.path || ""));
+      if (!isInside(ROOT, resolved) && !isInside(this.projectRoot, resolved) && !isInside(tmpdir(), resolved)) {
+        throw new Error("That attachment is outside the allowed directories.");
+      }
+      this.openPath(resolved, "That attachment no longer exists.");
+    } else if (type === "openTerminal") {
+      this.openTerminal();
+    } else if (type === "restart") await this.restart();
+    else if (type === "stopRuntime") { this.child?.kill(); this.meta.status = "Stopped"; this.changed(); }
+    else if (type === "command") {
+      const command = String(message.command || "").trim();
+      if (command === "/new") return this.receive({ type: "newChat" });
+      if (command === "/undo") return this.receive({ type: "undo" });
+      if (command === "/agile") return this.receive({ type: "toggleAgile" });
+      hostMessages.push({ type: "showControls", section: command.replace(/^\//, "") || "help" });
+    } else if (["setupChromeExtension", "openMentorLogin"].includes(type)) {
+      throw new Error(type === "setupChromeExtension" ? "Chrome extension setup is available from Axon's VS Code extension." : "Mentor login is available from Axon's VS Code extension.");
+    }
+    return hostMessages;
+  }
+}
+
+type ManagedRuntime = { runtime: AxonWorkspaceRuntime; idleTimer: ReturnType<typeof setTimeout> | null };
+const globalRuntime = globalThis as typeof globalThis & { __standardUiAxonWorkspaces?: Map<string, ManagedRuntime> };
+const runtimes = globalRuntime.__standardUiAxonWorkspaces ?? new Map<string, ManagedRuntime>();
+globalRuntime.__standardUiAxonWorkspaces = runtimes;
+
+export function getAxonWorkspaceRuntime(projectId: string, cwd: string) {
+  let managed = runtimes.get(projectId);
+  if (managed?.idleTimer) clearTimeout(managed.idleTimer);
+  else {
+    const runtime = new AxonWorkspaceRuntime(projectId, cwd);
+    managed = { runtime, idleTimer: null };
+    runtimes.set(projectId, managed);
+  }
+  managed.idleTimer = setTimeout(() => {
+    const current = runtimes.get(projectId);
+    if (current !== managed) return;
+    current.runtime.close();
+    runtimes.delete(projectId);
+  }, IDLE_TIMEOUT_MS);
+  managed.idleTimer.unref?.();
+  return managed.runtime;
+}

@@ -12,6 +12,7 @@ import type {
   ModelOption,
 } from "../../lib/types";
 import { CloseIcon, PaperclipIcon, SendIcon, SlidersIcon, StopIcon, TerminalIcon } from "./ui-icons";
+import { ModelPicker } from "./model-picker";
 import type { ProviderTheme } from "./providers";
 import { ComposerAttachments } from "./composer-attachments";
 import { formatBytes } from "../../lib/utils";
@@ -41,6 +42,8 @@ type ChatComposerProps = {
   onRemovePromptArtifact: (artifactId: string) => void;
   onSelectBackend: (backendId: string) => void;
   onSelectModel: (modelId: string) => void;
+  selectedEndpoint: string;
+  onSelectEndpoint: (endpointTag: string) => void;
   onRefreshModels: () => void;
   onSettingsChange: (settings: Partial<ChatSettings>) => void;
   onToggleOllamaTerminal: () => void;
@@ -111,6 +114,8 @@ function ChatComposerImpl({
   onRemovePromptArtifact,
   onSelectBackend,
   onSelectModel,
+  selectedEndpoint,
+  onSelectEndpoint,
   onRefreshModels,
   onSettingsChange,
   onToggleOllamaTerminal,
@@ -125,9 +130,10 @@ function ChatComposerImpl({
   const dragDepthRef = useRef(0);
   const [showSettings, setShowSettings] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
-  const selectedBackendOption = backends.find((backend) => backend.id === selectedBackend) ?? null;
   const selectedModelOption = models.find((model) => model.id === selectedModel) ?? null;
   const isDark = theme.isDark;
+  const chatBackends = backends.filter((backend) => backend.id !== "axon");
+  const isWorkMode = selectedBackend === "axon";
   const attachmentHintClass = isDark ? "text-[#9f988b]" : "text-[#7f796f]";
 
   const supportsAnyAttachments =
@@ -295,50 +301,46 @@ function ChatComposerImpl({
           onChange={(event) => onPromptChange(event.target.value)}
           onKeyDown={onPromptKeyDown}
           onPaste={onPromptPaste}
-          placeholder={theme.copy.promptPlaceholder}
+          placeholder={isWorkMode ? "Ask Axon to build, fix, or explore this project..." : theme.copy.promptPlaceholder}
           rows={1}
           disabled={isDisabled}
         />
 
         <div className={theme.composer.controlsDivider}>
           <div className="flex min-w-0 items-center gap-2">
-            {backends.length > 1 ? (
+            {!isWorkMode ? (
               <select
-                className={theme.composer.control + " min-w-[8rem] max-w-[36vw]"}
+                className={theme.composer.control + " min-w-[6.5rem] max-w-[28vw]"}
                 value={selectedBackend}
                 onChange={(event) => onSelectBackend(event.target.value)}
-                disabled={!backends.length || isStreaming}
+                disabled={!chatBackends.length || isStreaming}
                 aria-label="Backend"
               >
-                {!backends.length ? <option value="">Backends...</option> : null}
-                {backends.map((backend) => (
+                {chatBackends.map((backend) => (
                   <option key={backend.id} value={backend.id}>
                     {backend.label}
                   </option>
                 ))}
               </select>
-            ) : (
-              <span className={theme.composer.backendChip}>
-                {backends[0]?.label || selectedBackend || "Backend"}
-              </span>
-            )}
+            ) : null}
 
-            <select
-              className={theme.composer.control + " min-w-[11rem] max-w-[56vw]"}
-              value={selectedModel}
-              onChange={(event) => onSelectModel(event.target.value)}
-              onMouseDown={onRefreshModels}
-              onFocus={onRefreshModels}
-              disabled={!models.length || !selectedBackend || isStreaming}
-              aria-label="Model"
-            >
-              {!models.length ? <option value="">Models...</option> : null}
-              {models.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.meta ? model.id + " · " + model.meta : model.id}
-                </option>
-              ))}
-            </select>
+            {!isWorkMode ? (
+              <ModelPicker
+                theme={{ control: theme.composer.control, backendChip: theme.composer.backendChip }}
+                isDark={isDark}
+                backends={chatBackends}
+                selectedBackend={selectedBackend}
+                models={models}
+                selectedModel={selectedModel}
+                selectedEndpoint={selectedEndpoint}
+                disabled={!models.length || !selectedBackend || isStreaming}
+                onRefreshModels={onRefreshModels}
+                onSelectModel={onSelectModel}
+                onSelectEndpoint={onSelectEndpoint}
+              />
+            ) : (
+              <span className={theme.composer.backendChip}>Axon · {selectedModelOption?.meta?.split(" — ")[0] || "Project"}</span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -574,6 +576,24 @@ function ChatComposerImpl({
                 />
               </label>
             ) : null}
+
+            {capabilities.reasoning ? (
+              <label className="space-y-1.5">
+                <span className={theme.composer.settingsLabel}>Thinking</span>
+                <select
+                  value={settings.thinking}
+                  onChange={(event) => onSettingsChange({ thinking: event.target.value as ChatSettings["thinking"] })}
+                  disabled={isStreaming}
+                  className={theme.composer.settingsInput}
+                >
+                  <option value="auto">Auto (provider default)</option>
+                  <option value="low">Low effort</option>
+                  <option value="medium">Medium effort</option>
+                  <option value="high">High effort</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+            ) : null}
           </div>
 
           {capabilities.stopSequences ? (
@@ -604,6 +624,9 @@ function areComposerPropsEqual(prev: ChatComposerProps, next: ChatComposerProps)
   if (prev.selectedBackend !== next.selectedBackend) return false;
   if (prev.models !== next.models) return false;
   if (prev.selectedModel !== next.selectedModel) return false;
+  if (prev.selectedEndpoint !== next.selectedEndpoint) return false;
+  if (prev.onSelectModel !== next.onSelectModel) return false;
+  if (prev.onSelectEndpoint !== next.onSelectEndpoint) return false;
   if (prev.capabilities !== next.capabilities) return false;
   if (prev.modelCapabilities !== next.modelCapabilities) return false;
   if (prev.settings !== next.settings) return false;

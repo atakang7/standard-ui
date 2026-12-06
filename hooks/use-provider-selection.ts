@@ -7,8 +7,9 @@ import {
   LEGACY_OLLAMA_SELECTED_MODEL_KEY,
   SELECTED_BACKEND_KEY,
   SELECTED_MODELS_KEY,
+  SELECTED_PROVIDERS_KEY,
 } from "../lib/constants";
-import { modelStorageMapFromRaw } from "../lib/storage";
+import { modelStorageMapFromRaw, providerStorageMapFromRaw } from "../lib/storage";
 import type { BackendOption, BackendsResponse, ChatThread, ModelOption, ModelsResponse } from "../lib/types";
 import { modelCapabilitiesFromUnknown, normalizeModelOptions } from "../lib/utils";
 
@@ -25,6 +26,8 @@ export function useProviderSelection({
   onClearModelsError,
   onModelsError,
 }: UseProviderSelectionOptions) {
+  const [selectedEndpoint, setSelectedEndpoint] = useState("");
+  const selectedEndpointRef = useRef("");
   const [backends, setBackends] = useState<BackendOption[]>([]);
   const [selectedBackend, setSelectedBackend] = useState("");
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -102,11 +105,19 @@ export function useProviderSelection({
   }, []);
 
   const selectBackend = useCallback((backendId: string) => {
+    if (backendId !== selectedBackendRef.current) {
+      setSelectedModel("");
+    }
     setSelectedBackend(backendId);
   }, []);
 
   const selectModel = useCallback((modelId: string) => {
     setSelectedModel(modelId);
+  }, []);
+
+  const selectEndpoint = useCallback((endpointTag: string) => {
+    selectedEndpointRef.current = endpointTag;
+    setSelectedEndpoint(endpointTag);
   }, []);
 
   const selectThreadProvider = useCallback((thread: ChatThread) => {
@@ -131,6 +142,28 @@ export function useProviderSelection({
     currentMap[selectedBackend] = selectedModel;
     localStorage.setItem(SELECTED_MODELS_KEY, JSON.stringify(currentMap));
   }, [selectedBackend, selectedModel]);
+
+  useEffect(() => {
+    if (!selectedBackend || !selectedModel) return;
+    const key = `${selectedBackend}::${selectedModel}`;
+    const currentMap = providerStorageMapFromRaw(localStorage.getItem(SELECTED_PROVIDERS_KEY));
+    if (currentMap[key] !== undefined) {
+      selectedEndpointRef.current = currentMap[key];
+      setSelectedEndpoint(currentMap[key]);
+    } else {
+      selectedEndpointRef.current = "";
+      setSelectedEndpoint("");
+    }
+  }, [selectedBackend, selectedModel]);
+
+  useEffect(() => {
+    if (!selectedBackend || !selectedModel) return;
+    const key = `${selectedBackend}::${selectedModel}`;
+    const currentMap = providerStorageMapFromRaw(localStorage.getItem(SELECTED_PROVIDERS_KEY));
+    if (selectedEndpoint) currentMap[key] = selectedEndpoint;
+    else delete currentMap[key];
+    localStorage.setItem(SELECTED_PROVIDERS_KEY, JSON.stringify(currentMap));
+  }, [selectedBackend, selectedModel, selectedEndpoint]);
 
   useEffect(() => {
     async function loadBackends() {
@@ -180,6 +213,8 @@ export function useProviderSelection({
     }
 
     setModelsReady(false);
+    setModels([]);
+    setSelectedModel("");
     let cancelled = false;
 
     async function loadModels() {
@@ -330,6 +365,9 @@ export function useProviderSelection({
     selectedModel,
     selectedModelRef,
     selectModel,
+    selectedEndpoint,
+    selectedEndpointRef,
+    selectEndpoint,
     backendsReady,
     modelsReady,
     activeBackend,

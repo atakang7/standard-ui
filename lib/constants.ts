@@ -15,6 +15,7 @@ export const THREADS_KEY = "standard_llm_threads_v1";
 export const SELECTED_THREAD_KEY = "standard_llm_selected_thread_v1";
 export const SELECTED_BACKEND_KEY = "standard_llm_selected_backend_v1";
 export const SELECTED_MODELS_KEY = "standard_llm_selected_models_v1";
+export const SELECTED_PROVIDERS_KEY = "standard_llm_selected_providers_v1";
 export const SETTINGS_BY_BACKEND_KEY = "standard_llm_settings_by_backend_v1";
 export const DRAFTS_BY_THREAD_KEY = "standard_llm_drafts_by_thread_v1";
 export const ATTACHMENT_DRAFTS_BY_THREAD_KEY = "standard_llm_attachment_drafts_by_thread_v1";
@@ -38,6 +39,7 @@ export const DEFAULT_BACKEND_CAPABILITIES: BackendCapabilities = {
   stopSequences: true,
   seed: true,
   jsonMode: true,
+  reasoning: true,
   contextWindow: true,
   repeatPenalty: true,
   keepAlive: true,
@@ -63,6 +65,7 @@ export const DEFAULT_CHAT_SETTINGS: ChatSettings = {
   stopSequences: "",
   seed: "",
   jsonMode: false,
+  thinking: "auto",
   contextWindow: 16384,
   repeatPenalty: 1.1,
   keepAlive: "5m",

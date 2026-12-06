@@ -1,3 +1,7 @@
+import type { ModelEndpointDetail } from "../../../lib/types";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
 import {
   readStoredAttachment,
   readStoredAttachmentProviderFile,
@@ -9,10 +13,12 @@ import {
   resolveProviderUrl,
   type ProviderPlugin,
 } from "./provider-plugins";
+import { axonRuntimeDescription, isAxonRuntimeConfigured, streamAxonChat } from "./axon-acp";
+import { getAxonProject, listAxonProjects } from "./axon-projects";
 
 type UserAssistantRole = "user" | "assistant";
 type BackendMessageRole = "system" | UserAssistantRole;
-type BuiltInBackendId = "ollama" | "openai" | "anthropic";
+type BuiltInBackendId = "ollama" | "openai" | "anthropic" | "axon";
 type CustomBackendMessageRole = UserAssistantRole | "system";
 
 export type BackendId = BuiltInBackendId;
@@ -53,6 +59,7 @@ export type ChatSettings = {
   stopSequences?: string;
   seed?: string;
   jsonMode?: boolean;
+  thinking?: "auto" | "low" | "medium" | "high" | "off";
   contextWindow?: number;
   repeatPenalty?: number;
   keepAlive?: string;
@@ -67,6 +74,7 @@ export type BackendCapabilities = {
   stopSequences: boolean;
   seed: boolean;
   jsonMode: boolean;
+  reasoning: boolean;
   contextWindow: boolean;
   repeatPenalty: boolean;
   keepAlive: boolean;
@@ -82,8 +90,24 @@ export type BackendOption = {
 export type ModelOption = {
   id: string;
   meta?: string;
+  /** Human-friendly display name (e.g. "OpenAI: GPT-4o"). */
+  name?: string;
+  /** Provider/slug prefix, e.g. "openai" for "openai/gpt-4o". */
+  provider?: string;
+  /** Context window in tokens, when the provider reports one. */
+  contextWindow?: number;
+  /** Price per token, when the provider reports one. */
+  pricing?: {
+    prompt?: number;
+    completion?: number;
+  };
   capabilities?: ModelCapabilities;
 };
+
+function modelProviderFromId(id: string) {
+  const slash = id.indexOf("/");
+  return slash > 0 ? id.slice(0, slash) : undefined;
+}
 
 type OllamaModel = {
   name: string;
@@ -99,6 +123,9 @@ type OllamaModel = {
 type OpenAIModel = {
   id: string;
   owned_by?: string;
+  name?: string;
+  context_length?: number;
+  pricing?: Record<string, unknown>;
   [key: string]: unknown;
 };
 
@@ -107,6 +134,25 @@ type AnthropicModel = {
   display_name?: string;
   [key: string]: unknown;
 };
+
+function numberFromPricingValue(value: unknown) {
+  const parsed = typeof value === "string" ? Number(value) : typeof value === "number" ? value : NaN;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+function openAIModelDetails(model: OpenAIModel) {
+  const rawPricing = (model.pricing ?? {}) as Record<string, unknown>;
+  const promptPrice = numberFromPricingValue(rawPricing.prompt);
+  const completionPrice = numberFromPricingValue(rawPricing.completion);
+  return {
+    name: typeof model.name === "string" && model.name ? model.name : undefined,
+    provider: modelProviderFromId(model.id),
+    contextWindow: typeof model.context_length === "number" && model.context_length > 0 ? model.context_length : undefined,
+    pricing: promptPrice === undefined && completionPrice === undefined
+      ? undefined
+      : { prompt: promptPrice, completion: completionPrice },
+  };
+}
 
 type StreamEvent = {
   message?: {
@@ -144,6 +190,7 @@ const OLLAMA_CAPABILITIES: BackendCapabilities = {
   stopSequences: true,
   seed: true,
   jsonMode: true,
+  reasoning: true,
   contextWindow: true,
   repeatPenalty: true,
   keepAlive: true,
@@ -158,6 +205,7 @@ const OPENAI_CAPABILITIES: BackendCapabilities = {
   stopSequences: true,
   seed: true,
   jsonMode: true,
+  reasoning: true,
   contextWindow: false,
   repeatPenalty: false,
   keepAlive: false,
@@ -172,9 +220,36 @@ const ANTHROPIC_CAPABILITIES: BackendCapabilities = {
   stopSequences: true,
   seed: false,
   jsonMode: false,
+  reasoning: false,
   contextWindow: false,
   repeatPenalty: false,
   keepAlive: false,
+};
+
+const AXON_CAPABILITIES: BackendCapabilities = {
+  systemPrompt: false,
+  temperature: false,
+  topP: false,
+  topK: false,
+  maxTokens: false,
+  stopSequences: false,
+  seed: false,
+  jsonMode: false,
+  reasoning: false,
+  contextWindow: false,
+  repeatPenalty: false,
+  keepAlive: false,
+};
+
+const AXON_MODEL_CAPABILITIES: ModelCapabilities = {
+  textInput: true,
+  imageInput: true,
+  documentInput: true,
+  audioInput: true,
+  videoInput: true,
+  binaryInput: true,
+  maxAttachments: 16,
+  maxAttachmentBytes: 32 * 1024 * 1024,
 };
 
 const DEFAULT_SETTINGS: Required<ChatSettings> = {
@@ -186,6 +261,7 @@ const DEFAULT_SETTINGS: Required<ChatSettings> = {
   stopSequences: "",
   seed: "",
   jsonMode: false,
+  thinking: "auto",
   contextWindow: 16384,
   repeatPenalty: 1.1,
   keepAlive: "5m",
@@ -634,9 +710,7 @@ async function fetchSingleModelCapabilities(backendId: BackendId, modelId: strin
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    if (process.env.OPENAI_API_KEY) {
-      headers.Authorization = `Bearer ${process.env.OPENAI_API_KEY}`;
-    }
+    applyOpenAIAuth(headers);
 
     const response = await fetch(`${baseUrl}/models/${encodeURIComponent(modelId)}`, {
       cache: "no-store",
@@ -737,9 +811,7 @@ async function probeOpenAIImageInput(modelId: string, signal?: AbortSignal) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (process.env.OPENAI_API_KEY) {
-    headers.Authorization = `Bearer ${process.env.OPENAI_API_KEY}`;
-  }
+  applyOpenAIAuth(headers);
 
   const probe = createProbeSignal(signal);
   try {
@@ -786,9 +858,7 @@ async function probeOpenAIFileInput(modelId: string, signal?: AbortSignal) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (process.env.OPENAI_API_KEY) {
-    headers.Authorization = `Bearer ${process.env.OPENAI_API_KEY}`;
-  }
+  applyOpenAIAuth(headers);
 
   const probe = createProbeSignal(signal);
   try {
@@ -940,9 +1010,7 @@ async function uploadAttachmentToOpenAIFilesApi(
 ): Promise<{ fileId: string; purpose: string } | null> {
   const baseUrl = resolveOpenAIBaseUrl().replace(/\/$/, "");
   const headers: Record<string, string> = {};
-  if (process.env.OPENAI_API_KEY) {
-    headers.Authorization = `Bearer ${process.env.OPENAI_API_KEY}`;
-  }
+  applyOpenAIAuth(headers);
 
   const purposes = Array.from(
     new Set([
@@ -1459,6 +1527,7 @@ function normalizeSettings(settings?: ChatSettings): Required<ChatSettings> {
     topP: clampNumber(Number(merged.topP ?? DEFAULT_SETTINGS.topP), 0, 1),
     topK: Math.max(1, Math.round(Number(merged.topK ?? DEFAULT_SETTINGS.topK))),
     maxTokens: Math.max(1, Math.round(Number(merged.maxTokens ?? DEFAULT_SETTINGS.maxTokens))),
+    thinking: (merged.thinking ?? DEFAULT_SETTINGS.thinking) as Required<ChatSettings>["thinking"],
     stopSequences: merged.stopSequences,
     seed: merged.seed,
     jsonMode: Boolean(merged.jsonMode),
@@ -1482,7 +1551,235 @@ function resolveOllamaBaseUrl() {
 }
 
 function resolveOpenAIBaseUrl() {
-  return process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  if (process.env.OPENAI_BASE_URL) return process.env.OPENAI_BASE_URL;
+  if (!process.env.OPENAI_API_KEY && resolveSharedOpenRouterKey()) {
+    return "https://openrouter.ai/api/v1";
+  }
+  return "https://api.openai.com/v1";
+}
+
+function readEnvFileValue(filePath: string, key: string) {
+  try {
+    const raw = readFileSync(filePath, "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!match || match[1] !== key) continue;
+      const value = match[2].trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        return value.slice(1, -1);
+      }
+      return value;
+    }
+  } catch {
+    // Missing Axon env files simply mean OpenRouter is not auto-configured.
+  }
+  return "";
+}
+
+function resolveSharedOpenRouterKey() {
+  if (process.env.OPENROUTER_API_KEY?.trim()) return process.env.OPENROUTER_API_KEY.trim();
+  const candidates = [
+    process.env.AXON_ENV?.trim(),
+    path.join(homedir(), ".config", "axon", ".env"),
+    path.join(homedir(), ".config", "cortex", ".env"),
+  ].filter((candidate): candidate is string => Boolean(candidate));
+  for (const candidate of candidates) {
+    const value = readEnvFileValue(candidate, "OPENROUTER_API_KEY");
+    if (value) return value;
+  }
+  return "";
+}
+
+function resolveOpenAIApiKey() {
+  return process.env.OPENAI_API_KEY?.trim() || resolveSharedOpenRouterKey();
+}
+
+function applyOpenAIAuth(headers: Record<string, string>) {
+  const apiKey = resolveOpenAIApiKey();
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+}
+
+function resolveOpenAIBackendLabel() {
+  return /openrouter\.ai/i.test(resolveOpenAIBaseUrl()) ? "OpenRouter" : "OpenAI";
+}
+
+
+function numberFromLoose(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function endpointDetailFromOpenRouter(entry: Record<string, unknown>): ModelEndpointDetail | null {
+  const tag = typeof entry.tag === "string" ? entry.tag : "";
+  const providerName = typeof entry.provider_name === "string" ? entry.provider_name : "";
+  if (!tag && !providerName) return null;
+
+  const rawPricing = (entry.pricing ?? {}) as Record<string, unknown>;
+  const promptPrice = numberFromPricingValue(rawPricing.prompt);
+  const completionPrice = numberFromPricingValue(rawPricing.completion);
+  const name = typeof entry.name === "string" ? entry.name : providerName || tag;
+
+  const rawLatency = (entry.latency_last_30m ?? {}) as Record<string, unknown>;
+  const rawThroughput = (entry.throughput_last_30m ?? {}) as Record<string, unknown>;
+
+  const detail: ModelEndpointDetail = {
+    id: tag || providerName,
+    name,
+    tag,
+    providerName: providerName || tag,
+    contextWindow: numberFromLoose(entry.context_length),
+    maxCompletionTokens: numberFromLoose(entry.max_completion_tokens),
+    pricing: promptPrice === undefined && completionPrice === undefined
+      ? undefined
+      : {
+          prompt: promptPrice,
+          completion: completionPrice,
+          cacheRead: numberFromPricingValue(rawPricing.input_cache_read),
+          cacheWrite: numberFromPricingValue(rawPricing.input_cache_write),
+        },
+    quantization: typeof entry.quantization === "string" ? entry.quantization : undefined,
+    status: typeof entry.status === "string" ? entry.status : undefined,
+    supportsImplicitCaching: entry.supports_implicit_caching === true,
+    uptimeLast30m: numberFromLoose(entry.uptime_last_30m),
+    uptimeLast1d: numberFromLoose(entry.uptime_last_1d),
+    latencyLast30m: {
+      p50: numberFromLoose(rawLatency.p50),
+      p90: numberFromLoose(rawLatency.p90),
+    },
+    throughputLast30m: {
+      p50: numberFromLoose(rawThroughput.p50),
+      p90: numberFromLoose(rawThroughput.p90),
+    },
+  };
+  return detail;
+}
+
+// Rank endpoints: composite of cache-friendliness, speed, and price-performance.
+function scoreEndpoints(endpoints: ModelEndpointDetail[]): ModelEndpointDetail[] {
+  const usable = endpoints.filter((e) => e.pricing?.prompt !== undefined && e.pricing?.completion !== undefined);
+  if (usable.length === 0) return endpoints;
+
+  const maxThroughput = Math.max(...usable.map((e) => e.throughputLast30m?.p50 ?? 0), 1e-9);
+  const minPrompt = Math.min(...usable.map((e) => e.pricing?.prompt ?? Infinity));
+  const minCompletion = Math.min(...usable.map((e) => e.pricing?.completion ?? Infinity));
+
+  for (const entry of endpoints) {
+    if (entry.pricing?.prompt === undefined || entry.pricing?.completion === undefined) {
+      entry.score = -1;
+      continue;
+    }
+    const promptPrice = entry.pricing.prompt || 1e-9;
+    const completionPrice = entry.pricing.completion || 1e-9;
+    const priceValue = (minPrompt / promptPrice + minCompletion / completionPrice) / 2;
+    const speedValue = (entry.throughputLast30m?.p50 ?? 0) / maxThroughput;
+    const cacheValue = entry.pricing.cacheRead !== undefined && entry.pricing.cacheRead < promptPrice
+      ? 1 - entry.pricing.cacheRead / promptPrice
+      : 0;
+    // Weights: 45% price-performance, 35% speed, 20% cache discount.
+    entry.score = 0.45 * priceValue + 0.35 * speedValue + 0.20 * cacheValue;
+  }
+
+  const ranked = [...usable].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const best = ranked[0];
+  if (best) {
+    best.bestOverall = true;
+    const cacheWinner = [...usable]
+      .filter((e) => (e.pricing?.cacheRead ?? Infinity) < (e.pricing?.prompt ?? Infinity))
+      .sort((a, b) => (a.pricing?.cacheRead ?? 0) / (a.pricing?.prompt ?? 1) - (b.pricing?.cacheRead ?? 0) / (b.pricing?.prompt ?? 1))[0];
+    if (cacheWinner) cacheWinner.bestCache = true;
+    const speedWinner = [...usable].sort((a, b) => (b.throughputLast30m?.p50 ?? 0) - (a.throughputLast30m?.p50 ?? 0))[0];
+    if (speedWinner) speedWinner.bestSpeed = true;
+    const valueWinner = [...usable].sort((a, b) => {
+      const scoreA = (a.pricing?.prompt ?? Infinity) * (a.pricing?.completion ?? Infinity);
+      const scoreB = (b.pricing?.prompt ?? Infinity) * (b.pricing?.completion ?? Infinity);
+      return scoreA - scoreB;
+    })[0];
+    if (valueWinner) valueWinner.bestValue = true;
+  }
+  return endpoints;
+}
+
+function finishEndpoints(entries: Record<string, unknown>[]): ModelEndpointDetail[] {
+  return scoreEndpoints(
+    entries
+      .map((entry) => endpointDetailFromOpenRouter(entry))
+      .filter((entry): entry is ModelEndpointDetail => Boolean(entry))
+      .sort((left, right) => (right.uptimeLast30m ?? 0) - (left.uptimeLast30m ?? 0))
+  );
+}
+
+const ENDPOINT_CACHE = new Map<string, { at: number; data: ModelEndpointDetail[] }>();
+const ENDPOINT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export async function listModelEndpoints(backendId: string, modelId: string): Promise<ModelEndpointDetail[]> {
+  const builtInBackendId = toBuiltInBackendId(backendId);
+  if (builtInBackendId !== "openai" || !/openrouter\.ai/i.test(resolveOpenAIBaseUrl())) {
+    return [];
+  }
+  const cached = ENDPOINT_CACHE.get(modelId);
+  if (cached && Date.now() - cached.at < ENDPOINT_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  const baseUrl = resolveOpenAIBaseUrl().replace(/\/$/, "");
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  applyOpenAIAuth(headers);
+
+  const finish = (data: ModelEndpointDetail[]) => {
+    ENDPOINT_CACHE.set(modelId, { at: Date.now(), data });
+    return data;
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/models/${modelId}/endpoints`, {
+      cache: "no-store",
+      headers,
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return finish([]);
+
+    const payload = (await response.json()) as {
+      data?: {
+        endpoints?: Record<string, unknown>[];
+        canonical_slug?: string;
+        alias_target?: { slug?: string } | null;
+      };
+    };
+    if (!(payload.data?.endpoints?.length)) {
+      // Alias models (~prefix) return an empty endpoint list here; the concrete
+      // target lives only in the models list, so look it up there.
+      let canonicalSlug = payload.data?.alias_target?.slug || "";
+      if (!canonicalSlug) {
+        const listResponse = await fetch(`${baseUrl}/models`, {
+          cache: "no-store",
+          headers,
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (listResponse.ok) {
+          const listPayload = (await listResponse.json()) as {
+            data?: { id?: string; alias_target?: { slug?: string } | null }[];
+          };
+          canonicalSlug =
+            listPayload.data?.find((entry) => entry.id === modelId)?.alias_target?.slug ?? "";
+        }
+      }
+      if (!canonicalSlug || canonicalSlug === modelId) return finish([]);
+      const canonicalResponse = await fetch(`${baseUrl}/models/${canonicalSlug}/endpoints`, {
+        cache: "no-store",
+        headers,
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (canonicalResponse.ok) {
+        const canonicalPayload = (await canonicalResponse.json()) as {
+          data?: { endpoints?: Record<string, unknown>[] };
+        };
+        return finish(finishEndpoints(canonicalPayload.data?.endpoints ?? []));
+      }
+      return finish([]);
+    }
+    return finish(finishEndpoints(payload.data?.endpoints ?? []));
+  } catch {
+    return [];
+  }
 }
 
 function resolveAnthropicBaseUrl() {
@@ -1933,7 +2230,7 @@ function parseProviderStreamByFormat(
 }
 
 function isBuiltInBackendId(backendId: string): backendId is BuiltInBackendId {
-  return backendId === "ollama" || backendId === "openai" || backendId === "anthropic";
+  return backendId === "ollama" || backendId === "openai" || backendId === "anthropic" || backendId === "axon";
 }
 
 function resolveBackend(backendId: string) {
@@ -1968,6 +2265,7 @@ function getCapabilitiesForBackend(backendId: string): BackendCapabilities {
 
   if (resolved.backendId === "ollama") return OLLAMA_CAPABILITIES;
   if (resolved.backendId === "openai") return OPENAI_CAPABILITIES;
+  if (resolved.backendId === "axon") return AXON_CAPABILITIES;
   return ANTHROPIC_CAPABILITIES;
 }
 
@@ -2136,12 +2434,12 @@ export function listAvailableBackends(): BackendOption[] {
 
   if (
     process.env.OPENAI_ENABLED === "true" ||
-    process.env.OPENAI_API_KEY ||
+    resolveOpenAIApiKey() ||
     process.env.OPENAI_BASE_URL
   ) {
     backends.push({
       id: "openai",
-      label: "OpenAI",
+      label: resolveOpenAIBackendLabel(),
       meta: resolveOpenAIBaseUrl(),
       capabilities: OPENAI_CAPABILITIES,
     });
@@ -2156,6 +2454,15 @@ export function listAvailableBackends(): BackendOption[] {
     });
   }
 
+  if (process.env.AXON_ENABLED !== "false" && isAxonRuntimeConfigured()) {
+    backends.push({
+      id: "axon",
+      label: "Axon",
+      meta: axonRuntimeDescription(),
+      capabilities: AXON_CAPABILITIES,
+    });
+  }
+
   const providerPlugins = listProviderPlugins();
   if (providerPlugins.length) {
     backends.push(
@@ -2166,6 +2473,10 @@ export function listAvailableBackends(): BackendOption[] {
         capabilities: plugin.capabilities,
       }))
     );
+  }
+
+  if (resolveOpenAIBackendLabel() === "OpenRouter" && resolveOpenAIApiKey()) {
+    backends.sort((left, right) => (left.id === "openai" ? -1 : right.id === "openai" ? 1 : 0));
   }
 
   if (!backends.length) {
@@ -2194,6 +2505,17 @@ export async function listModelsForBackend(backendId: string): Promise<ModelOpti
     return pluginModels;
   }
   const builtInBackendId = toBuiltInBackendId(backendId);
+
+  if (builtInBackendId === "axon") {
+    const projects = await listAxonProjects();
+    const models = projects.map((project) => ({
+      id: project.id,
+      meta: `${project.name} — ${project.path}`,
+      capabilities: AXON_MODEL_CAPABILITIES,
+    }));
+    cacheModelCapabilities("axon", models);
+    return models;
+  }
 
   if (builtInBackendId === "ollama") {
     const baseUrl = resolveOllamaBaseUrl().replace(/\/$/, "");
@@ -2241,9 +2563,7 @@ export async function listModelsForBackend(backendId: string): Promise<ModelOpti
       "Content-Type": "application/json",
     };
 
-    if (process.env.OPENAI_API_KEY) {
-      headers.Authorization = `Bearer ${process.env.OPENAI_API_KEY}`;
-    }
+    applyOpenAIAuth(headers);
 
     const response = await fetch(`${baseUrl}/models`, {
       cache: "no-store",
@@ -2264,6 +2584,7 @@ export async function listModelsForBackend(backendId: string): Promise<ModelOpti
       .map((model) => ({
         id: model.id,
         meta: model.owned_by || "Model",
+        ...openAIModelDetails(model),
         capabilities: resolveDynamicModelCapabilities("openai", model as Record<string, unknown>),
       }))
       .sort((left, right) => left.id.localeCompare(right.id));
@@ -2296,6 +2617,8 @@ export async function listModelsForBackend(backendId: string): Promise<ModelOpti
   const models = (payload.data ?? []).map((model) => ({
     id: model.id,
     meta: model.display_name || "Model",
+    name: model.display_name || undefined,
+    provider: modelProviderFromId(model.id),
     capabilities: resolveDynamicModelCapabilities("anthropic", model as Record<string, unknown>),
   }));
   cacheModelCapabilities("anthropic", models);
@@ -2331,6 +2654,11 @@ export async function getModelCapabilitiesForBackend(options: {
   const builtInBackendId = toBuiltInBackendId(backendId);
   const cached = readCachedModelCapabilities(backendId, normalizedModelId);
   if (cached) return cached;
+
+  if (builtInBackendId === "axon") {
+    upsertCachedModelCapabilities(backendId, normalizedModelId, AXON_MODEL_CAPABILITIES);
+    return AXON_MODEL_CAPABILITIES;
+  }
 
   let resolved: ModelCapabilities | null = null;
   let firstError: unknown = null;
@@ -2372,12 +2700,15 @@ export async function getModelCapabilitiesForBackend(options: {
 export async function streamChatFromBackend(options: {
   backendId: string;
   model: string;
+  endpoint?: string;
   sessionKey?: string;
+  sessionMode?: "continue" | "fork";
+  sessionBranch?: string;
   messages: InputMessage[];
   settings?: ChatSettings;
   signal: AbortSignal;
 }): Promise<ReadableStream<Uint8Array>> {
-  const { backendId, model, sessionKey, messages, settings, signal } = options;
+  const { backendId, model, endpoint, sessionKey, sessionMode = "continue", sessionBranch, messages, settings, signal } = options;
   const resolvedBackend = resolveBackendOrThrow(backendId);
   const builtInBackendId = resolvedBackend.kind === "built-in" ? resolvedBackend.backendId : null;
 
@@ -2402,6 +2733,65 @@ export async function streamChatFromBackend(options: {
   }
   const attachmentMap = await resolveAttachmentsForMessages(messages);
   validateAttachmentConstraints(messages, modelCapabilities, attachmentMap);
+
+  if (builtInBackendId === "axon") {
+    const project = await getAxonProject(model);
+    if (!project) {
+      throw new BackendError("Select a valid Axon project before starting the coding agent.", 400);
+    }
+    const encoder = new TextEncoder();
+    const axonController = new AbortController();
+    const abortAxon = () => axonController.abort();
+    if (signal.aborted) axonController.abort();
+    else signal.addEventListener("abort", abortAxon, { once: true });
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        let closed = false;
+        const emit = (event: Record<string, unknown>) => {
+          if (closed) return;
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        };
+
+        void streamAxonChat({
+          sessionKey: sessionKey || "default",
+          sessionMode,
+          sessionBranch,
+          projectPath: project.path,
+          messages: messages.map((message) => ({ role: message.role, content: message.content })),
+          attachments: Array.from(attachmentMap.values()).map((attachment) => ({
+            id: attachment.id,
+            name: attachment.name,
+            mimeType: attachment.mimeType,
+            base64Data: attachment.base64Data,
+            textPreview: attachment.textPreview,
+          })),
+          signal: axonController.signal,
+          onEvent(event) {
+            if (event.type === "message") {
+              emit({ message: { role: "assistant", content: event.text } });
+            } else if (event.type === "thinking") {
+              emit({ thinking: { content: event.text } });
+            } else {
+              emit({ done: true });
+            }
+          },
+        })
+          .catch((error) => {
+            emit({ error: normalizeErrorMessage(error) });
+          })
+          .finally(() => {
+            signal.removeEventListener("abort", abortAxon);
+            if (closed) return;
+            closed = true;
+            controller.close();
+          });
+      },
+      cancel() {
+        axonController.abort();
+        signal.removeEventListener("abort", abortAxon);
+      },
+    });
+  }
 
   if (resolvedBackend.kind === "plugin") {
     const pluginMessages = buildPluginMessages(messages, systemPrompt, attachmentMap);
@@ -2508,9 +2898,7 @@ export async function streamChatFromBackend(options: {
       "Content-Type": "application/json",
     };
 
-    if (process.env.OPENAI_API_KEY) {
-      headers.Authorization = `Bearer ${process.env.OPENAI_API_KEY}`;
-    }
+    applyOpenAIAuth(headers);
 
     const seed = capabilities.seed ? parseOptionalInteger(normalizedSettings.seed) : undefined;
     const openAIMessages = await Promise.all(
@@ -2527,6 +2915,9 @@ export async function streamChatFromBackend(options: {
       headers,
       body: JSON.stringify({
         model,
+        ...(/openrouter\.ai/i.test(baseUrl) && endpoint?.trim()
+          ? { provider: { order: [endpoint.trim()], allow_fallbacks: false } }
+          : {}),
         messages: [
           ...(systemPrompt.trim()
             ? [
@@ -2548,6 +2939,11 @@ export async function streamChatFromBackend(options: {
         top_p: capabilities.topP ? normalizedSettings.topP : undefined,
         max_tokens: capabilities.maxTokens ? normalizedSettings.maxTokens : undefined,
         stop: stopSequences.length ? stopSequences : undefined,
+        ...(normalizedSettings.thinking && normalizedSettings.thinking !== "auto"
+          ? normalizedSettings.thinking === "off"
+            ? { reasoning: { effort: "none", exclude: true } }
+            : { reasoning: { effort: normalizedSettings.thinking } }
+          : {}),
         seed,
         response_format:
           capabilities.jsonMode && normalizedSettings.jsonMode
@@ -2596,10 +2992,32 @@ export async function streamChatFromBackend(options: {
       max_tokens: capabilities.maxTokens
         ? normalizedSettings.maxTokens
         : Number(process.env.ANTHROPIC_MAX_TOKENS || 2048),
-      temperature: capabilities.temperature ? normalizedSettings.temperature : undefined,
+      temperature:
+        capabilities.temperature &&
+        normalizedSettings.thinking !== "off" &&
+        normalizedSettings.thinking !== "high"
+          ? normalizedSettings.temperature
+          : undefined,
       top_p: capabilities.topP ? normalizedSettings.topP : undefined,
       top_k: capabilities.topK ? normalizedSettings.topK : undefined,
       stop_sequences: stopSequences.length ? stopSequences : undefined,
+      ...(normalizedSettings.thinking && normalizedSettings.thinking !== "auto"
+        ? {
+            thinking: {
+              type: normalizedSettings.thinking === "off" ? "disabled" : "enabled",
+              ...(normalizedSettings.thinking !== "off"
+                ? {
+                    budget_tokens:
+                      normalizedSettings.thinking === "high"
+                        ? Math.max(2048, Math.round(normalizedSettings.maxTokens * 0.8))
+                        : normalizedSettings.thinking === "medium"
+                          ? Math.max(2048, Math.round(normalizedSettings.maxTokens * 0.5))
+                          : 2048,
+                  }
+                : {}),
+            },
+          }
+        : {}),
       messages: anthropicMessages,
     }),
   });
