@@ -153,7 +153,7 @@ class AxonWorkspaceRuntime {
   private meta: any;
 
   constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd, private readonly agentId = "main") {
-    this.meta = { status: "Starting", cwd, sessions: [], providers: {}, edits: [], usage: {} };
+    this.meta = { status: "Ready", cwd, sessions: [], providers: {}, edits: [], usage: {} };
   }
 
   get isBusy(): boolean {
@@ -523,7 +523,7 @@ class AxonWorkspaceRuntime {
   async receive(message: any) {
     const hostMessages: any[] = [];
     const type = String(message?.type || "");
-    if (type === "ready") { await this.start(); return hostMessages; }
+    if (type === "ready") return hostMessages; // the agent starts on the first command, not on page open
     if (type === "ask") {
       const text = String(message.prompt || "").trim();
       const images = Array.isArray(message.images) ? message.images.map((item: unknown) => String(item || "")).filter(Boolean) : [];
