@@ -9,6 +9,7 @@ type RuntimeMessage = Record<string, any>;
 type Pending = { resolve: (value: RuntimeMessage) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
 const ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
+const IDLE_CLOSE_MS = 5 * 60_000;
 const BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
 
 function isInside(parent: string, candidate: string) {
@@ -157,6 +158,10 @@ class AxonWorkspaceRuntime {
     // Show the session the agent will resume before its process starts.
     this.meta.sessionPath = path.join(ROOT, "workbench", agentId === "main" ? `${projectId}.json` : `${projectId}#${agentId}.json`);
     try { this.loadSessionHistory(); } catch { this.messages = []; }
+    // An agent idle for 5 minutes is closed; the next message starts it again.
+    setInterval(() => {
+      if (this.child && !this.runtimeState?.busy && Date.now() - this.lastActive > IDLE_CLOSE_MS) this.close();
+    }, 30_000).unref?.();
   }
 
   get isBusy(): boolean {
@@ -267,8 +272,11 @@ class AxonWorkspaceRuntime {
     };
   }
 
+  private lastActive = Date.now();
+
   private changed() {
     this.revision += 1;
+    this.lastActive = Date.now();
   }
 
   private applyState(state: any = {}) {
@@ -524,6 +532,7 @@ class AxonWorkspaceRuntime {
   }
 
   async receive(message: any) {
+    this.lastActive = Date.now();
     const hostMessages: any[] = [];
     const type = String(message?.type || "");
     if (type === "ready") return hostMessages; // the agent starts on the first command, not on page open
