@@ -1,6 +1,6 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -10,7 +10,6 @@ type Pending = { resolve: (value: RuntimeMessage) => void; reject: (error: Error
 
 const ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
 const BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
 function isInside(parent: string, candidate: string) {
   const resolvedParent = path.resolve(parent);
@@ -36,15 +35,106 @@ function launch(command: string, args: string[], cwd: string) {
 
 function tool(raw: any) {
   return {
-    id: raw?.id || uid("tool"),
-    name: raw?.name || "tool",
-    args: raw?.args ?? "",
-    result: raw?.result ?? "",
+    id: raw?.ID || raw?.id || uid("tool"),
+    name: raw?.Name || raw?.name || "tool",
+    args: raw?.Args ?? raw?.args ?? "",
+    result: raw?.Result ?? raw?.result ?? "",
   };
 }
 
+function normalizeUsage(usage: any = {}) {
+  return {
+    prompt: usage.PromptTokens ?? usage.prompt_tokens ?? usage.prompt ?? 0,
+    completion: usage.CompletionTokens ?? usage.completion_tokens ?? usage.completion ?? 0,
+    cost: usage.Cost ?? usage.cost ?? 0,
+    cached: usage.CachedTokens ?? usage.cached_tokens ?? usage.cached ?? 0,
+  };
+}
+
+type DiskSessionMeta = {
+  id: string;
+  path: string;
+  title: string;
+  cwd: string;
+  updatedAt: string;
+  mtimeMs: number;
+  messageCount: number;
+};
+
+const diskSessionCache = new Map<string, { mtimeMs: number; meta: DiskSessionMeta }>();
+
+function extractFirstUserText(messages: any[]): string {
+  for (const item of messages) {
+    if (item?.role !== "user") continue;
+    const raw = typeof item.content === "string"
+      ? item.content
+      : Array.isArray(item.content)
+        ? item.content.map((p: any) => (typeof p === "string" ? p : p?.text || "")).join(" ")
+        : item.content?.text || "";
+    const trimmed = String(raw || "").replace(/\s+/g, " ").trim();
+    if (trimmed) return trimmed.slice(0, 72);
+  }
+  return "";
+}
+
+function scanDiskSessions(): DiskSessionMeta[] {
+  const dirs = [path.join(ROOT, "workbench"), path.join(ROOT, "sessions")];
+  const results: DiskSessionMeta[] = [];
+
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (!name.endsWith(".json") || name.endsWith(".meta.json")) continue;
+      const fullPath = path.resolve(dir, name);
+      let stat;
+      try {
+        stat = statSync(fullPath);
+      } catch {
+        continue;
+      }
+      if (!stat.isFile() || stat.size < 2) continue;
+
+      const cached = diskSessionCache.get(fullPath);
+      if (cached && cached.mtimeMs === stat.mtimeMs) {
+        results.push(cached.meta);
+        continue;
+      }
+
+      try {
+        const parsed = JSON.parse(readFileSync(fullPath, "utf8")) as any;
+        const msgs = Array.isArray(parsed?.messages) ? parsed.messages : [];
+        const title =
+          String(parsed?.title || "").trim() ||
+          extractFirstUserText(msgs) ||
+          "Untitled chat";
+        const meta: DiskSessionMeta = {
+          id: String(parsed?.id || fullPath),
+          path: fullPath,
+          title,
+          cwd: String(parsed?.cwd || "").trim(),
+          updatedAt: String(parsed?.updated_at || stat.mtime.toISOString()),
+          mtimeMs: stat.mtimeMs,
+          messageCount: msgs.length,
+        };
+        diskSessionCache.set(fullPath, { mtimeMs: stat.mtimeMs, meta });
+        results.push(meta);
+      } catch {
+        // ignore unreadable/corrupt json
+      }
+    }
+  }
+
+  return results;
+}
+
 class AxonWorkspaceRuntime {
-  private child: ChildProcessWithoutNullStreams | null = null;
+  child: ChildProcessWithoutNullStreams | null = null;
   private ready = false;
   private starting: Promise<void> | null = null;
   private resolveStart: (() => void) | null = null;
@@ -55,48 +145,122 @@ class AxonWorkspaceRuntime {
   private reply = 0;
   private mode: "default" | "agile" = "default";
   private runtimeState: any = {};
+  private hasCompletedTurn = false;
   private stderr = "";
   private revision = 0;
   private messages: any[] = [];
   private events: any[] = [];
   private meta: any;
 
-  constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd) {
+  constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd, private readonly agentId = "main") {
     this.meta = { status: "Starting", cwd, sessions: [], providers: {}, edits: [], usage: {} };
+  }
+
+  get isBusy(): boolean {
+    return !!this.runtimeState?.busy;
+  }
+
+  get isAlive(): boolean {
+    return Boolean(this.child && this.child.exitCode === null && !this.child.killed);
+  }
+
+  get status(): "idle" | "working" | "done" {
+    if (this.runtimeState?.busy) return "working";
+    if (this.hasCompletedTurn) return "done";
+    return "idle";
   }
 
   private projectSessions() {
     const seen = new Set<string>();
     const activePath = this.meta.sessionPath ? path.resolve(this.meta.sessionPath) : "";
     const activeKey = process.platform === "win32" ? activePath.toLowerCase() : activePath;
-    const list: Array<{ id: string; path: string; title: string; cwd: string; current: boolean; updatedAt: string }> = [];
-    for (const item of this.meta.sessions || []) {
-      const rawPath = String(item?.path || "").trim();
-      const rawCwd = String(item?.cwd || "").trim();
-      if (!rawPath || rawPath.endsWith(".meta.json") || !rawCwd) continue;
-      if (!isInside(this.projectRoot, rawCwd)) continue;
-      const resolvedPath = path.resolve(rawPath);
+    const list: Array<{
+      id: string;
+      path: string;
+      title: string;
+      cwd: string;
+      current: boolean;
+      updatedAt: string;
+      sortMs: number;
+    }> = [];
+
+    const addItem = (item: {
+      id: string;
+      path: string;
+      title: string;
+      cwd: string;
+      updatedAt: string;
+      sortMs: number;
+      messageCount?: number;
+      current?: boolean;
+    }) => {
+      const resolvedPath = path.resolve(item.path);
       const key = process.platform === "win32" ? resolvedPath.toLowerCase() : resolvedPath;
-      if (seen.has(key)) continue;
+      const isCurrent = activeKey ? key === activeKey : Boolean(item.current);
+      if (!isCurrent && item.messageCount === 0) return;
+      if (seen.has(key)) return;
       seen.add(key);
       list.push({
-        id: String(item.id || resolvedPath),
+        id: item.id || resolvedPath,
         path: resolvedPath,
-        title: String(item.title || "").trim() || "Untitled chat",
-        cwd: rawCwd,
-        current: activeKey ? key === activeKey : Boolean(item.current),
-        updatedAt: String(item.updated_at || item.started_at || ""),
+        title: item.title || "Untitled chat",
+        cwd: item.cwd,
+        current: isCurrent,
+        updatedAt: item.updatedAt,
+        sortMs: item.sortMs,
+      });
+    };
+
+    for (const disk of scanDiskSessions()) {
+      addItem({
+        id: disk.id,
+        path: disk.path,
+        title: disk.title,
+        cwd: disk.cwd,
+        updatedAt: disk.updatedAt,
+        sortMs: disk.mtimeMs,
+        messageCount: disk.messageCount,
       });
     }
-    return list;
+
+    for (const item of this.meta.sessions || []) {
+      const rawPath = String(item?.path || "").trim();
+      if (!rawPath || rawPath.endsWith(".meta.json")) continue;
+      const updatedAt = String(item.updated_at || item.started_at || "");
+      const parsedMs = updatedAt ? Date.parse(updatedAt) : 0;
+      addItem({
+        id: String(item.id || rawPath),
+        path: rawPath,
+        title: String(item.title || "").trim() || "Untitled chat",
+        cwd: String(item.cwd || "").trim(),
+        updatedAt,
+        sortMs: Number.isFinite(parsedMs) ? parsedMs : 0,
+        current: Boolean(item.current),
+      });
+    }
+
+    list.sort((a, b) => b.sortMs - a.sortMs);
+    return list.map(({ sortMs: _sortMs, ...rest }) => rest);
   }
 
   snapshot() {
+    const sessions = this.projectSessions();
+    const mergedMeta = {
+      ...this.meta,
+      sessions: sessions.map((s) => ({
+        id: s.id,
+        path: s.path,
+        title: s.title,
+        cwd: s.cwd,
+        current: s.current,
+        updated_at: s.updatedAt,
+      })),
+    };
     return {
       revision: this.revision,
-      projectSessions: this.projectSessions(),
+      projectSessions: sessions,
       activeSessionPath: this.meta.sessionPath ? path.resolve(this.meta.sessionPath) : "",
-      state: { messages: this.messages, busy: Boolean(this.runtimeState.busy), meta: this.meta, events: this.events },
+      state: { messages: this.messages, busy: Boolean(this.runtimeState.busy), meta: mergedMeta, events: this.events },
     };
   }
 
@@ -120,6 +284,7 @@ class AxonWorkspaceRuntime {
       explorer: state.explorer_model || "",
       explorerModels: state.explorer_models || [],
       pruneMode: state.prune_mode || "moderate",
+      reasoningEffort: state.reasoning_effort || "",
       checkpointTokens: state.checkpoint_tokens || 0,
       contextLimit: typeof state.context_limit === "number" ? state.context_limit : 100000,
       checkpoints: state.checkpoints || 0,
@@ -188,11 +353,19 @@ class AxonWorkspaceRuntime {
       const normalized = tool(event.tool);
       const list = assistant.events || (assistant.events = []);
       let item = list.find((entry: any) => entry.kind === "tool" && entry.id === normalized.id);
-      if (!item) { item = { ...normalized, kind: "tool", reply: this.reply, status: "running" }; list.push(item); }
+      if (!item) {
+        if (assistant.content) {
+          list.push({ id: uid("text"), kind: "text", reply: this.reply, text: assistant.content });
+          assistant.content = "";
+        }
+        item = { ...normalized, kind: "tool", reply: this.reply, status: "running" };
+        list.push(item);
+      }
+      if (normalized.name && normalized.name !== "tool") item.name = normalized.name;
       if (normalized.args) item.args = normalized.args;
       if (kind === "tool_result") { item.status = "done"; item.result = normalized.result; }
       if (kind === "tool_error") { item.status = "error"; item.result = event.error || normalized.result || "Tool failed"; }
-      this.meta.status = kind === "tool_call" ? `Running ${normalized.name}` : `Finished ${normalized.name}`;
+      this.meta.status = kind === "tool_call" ? `Running ${item.name}` : `Finished ${item.name}`;
     } else if (kind === "tool_progress" && assistant) {
       const normalized = tool(event.tool);
       const item = assistant.events?.find((entry: any) => entry.kind === "tool" && entry.id === normalized.id);
@@ -204,7 +377,7 @@ class AxonWorkspaceRuntime {
       this.reply += 1;
       this.meta.status = "Waiting for model";
     } else if (kind === "usage") {
-      this.meta.usage = { ...(this.meta.usage || {}), ...(event.usage || {}) };
+      this.meta.usage = { ...(this.meta.usage || {}), ...normalizeUsage(event.usage || {}) };
     } else if (kind === "error") {
       this.meta.error = event.error || event.err || event.text || "Runtime error";
     } else if (kind === "turn_start") {
@@ -246,6 +419,7 @@ class AxonWorkspaceRuntime {
       }
       this.activeAssistantId = "";
       this.runtimeState.busy = false;
+      this.hasCompletedTurn = true;
       this.meta.status = message.error ? "Failed" : "Ready";
       this.changed();
     }
@@ -255,10 +429,14 @@ class AxonWorkspaceRuntime {
     if (this.child && this.ready) return;
     if (this.starting) return this.starting;
     const command = process.env.AXON_COMMAND?.trim() || BINARY;
+    execFile(command, ["--version"], { windowsHide: true, timeout: 5000 }, (err, out) => {
+      const v = !err && /\bv\d+\.\d+\.\d+\S*/.exec(String(out));
+      if (v && this.meta.axonVersion !== v[0]) { this.meta.axonVersion = v[0]; this.changed(); }
+    });
     const isPathCommand = path.isAbsolute(command) || command.includes("/") || command.includes("\\");
     if (isPathCommand && !existsSync(command)) throw new Error(`Axon executable not found: ${command}`);
     this.starting = new Promise<void>((resolve, reject) => { this.resolveStart = resolve; this.rejectStart = reject; });
-    const sessionPath = this.meta.sessionPath || path.join(ROOT, "workbench", `${this.projectId}.json`);
+    const sessionPath = this.meta.sessionPath || path.join(ROOT, "workbench", this.agentId === "main" ? `${this.projectId}.json` : `${this.projectId}#${this.agentId}.json`);
     const args = ["-stdio", ...(this.mode === "agile" ? ["-mode", "agile"] : [])];
     const child = spawn(command, args, {
       cwd: this.cwd,
@@ -365,14 +543,15 @@ class AxonWorkspaceRuntime {
       await this.command("step", { text, ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) });
     } else if (type === "cancel") await this.command("cancel");
     else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
-    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
+    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
     else if (type === "newChat") {
       const next = path.join(ROOT, "workbench", `${this.projectId}-${randomBytes(6).toString("hex")}.json`);
-      await this.command("switch_session", { path: next }); this.messages = []; this.meta.sessionPath = next; this.changed();
+      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     } else if (type === "selectSession") {
       const sessionPath = path.resolve(String(message.path || ""));
-      if (!isInside(ROOT, sessionPath)) throw new Error("That session is outside the Axon data directory.");
+      const dataDir = process.env.AXON_DATA_DIR || ROOT;
+      if (!isInside(ROOT, sessionPath) && !isInside(dataDir, sessionPath)) throw new Error("That session is outside the Axon data directory.");
       await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     }
@@ -380,6 +559,12 @@ class AxonWorkspaceRuntime {
     else if (type === "selectPruner") await this.command("select_pruner", { provider: message.provider, model: message.model });
     else if (type === "selectExplorer") await this.command("select_explorer", { provider: message.provider, model: message.model });
     else if (type === "setPruneMode") await this.command("set_prune_mode", { mode: message.mode });
+    else if (type === "setReasoningEffort") {
+      const val = String(message.effort || "");
+      await this.command("set_reasoning_effort", { reasoning_effort: val });
+      this.meta.reasoningEffort = val;
+      this.changed();
+    }
     else if (type === "setContextLimit") await this.command("set_context_limit", { tokens: message.tokens });
     else if (type === "selectRoute") await this.command("select_route", { route: message.route || "" });
     else if (type === "toggleFavorite") await this.command("favorite", { model: message.model, on: Boolean(message.on) });
@@ -432,7 +617,13 @@ class AxonWorkspaceRuntime {
     } else if (type === "openTerminal") {
       this.openTerminal();
     } else if (type === "restart") await this.restart();
-    else if (type === "stopRuntime") { this.child?.kill(); this.meta.status = "Stopped"; this.changed(); }
+    else if (type === "stopRuntime") {
+      if (this.runtimeState.busy) this.hasCompletedTurn = true;
+      this.runtimeState.busy = false;
+      this.child?.kill();
+      this.meta.status = "Stopped";
+      this.changed();
+    }
     else if (type === "command") {
       const command = String(message.command || "").trim();
       if (command === "/new") return this.receive({ type: "newChat" });
@@ -446,25 +637,48 @@ class AxonWorkspaceRuntime {
   }
 }
 
-type ManagedRuntime = { runtime: AxonWorkspaceRuntime; idleTimer: ReturnType<typeof setTimeout> | null };
-const globalRuntime = globalThis as typeof globalThis & { __standardUiAxonWorkspaces?: Map<string, ManagedRuntime> };
+type ManagedRuntime = { runtime: AxonWorkspaceRuntime };
+const globalRuntime = globalThis as typeof globalThis & {
+  __standardUiAxonWorkspaces?: Map<string, ManagedRuntime>;
+  __standardUiAxonCleanupRegistered?: boolean;
+};
 const runtimes = globalRuntime.__standardUiAxonWorkspaces ?? new Map<string, ManagedRuntime>();
 globalRuntime.__standardUiAxonWorkspaces = runtimes;
 
-export function getAxonWorkspaceRuntime(projectId: string, cwd: string) {
-  let managed = runtimes.get(projectId);
-  if (managed?.idleTimer) clearTimeout(managed.idleTimer);
-  else {
-    const runtime = new AxonWorkspaceRuntime(projectId, cwd);
-    managed = { runtime, idleTimer: null };
-    runtimes.set(projectId, managed);
+if (!globalRuntime.__standardUiAxonCleanupRegistered) {
+  globalRuntime.__standardUiAxonCleanupRegistered = true;
+  process.once("exit", () => {
+    for (const managed of Array.from(runtimes.values())) {
+      managed.runtime.close();
+    }
+    runtimes.clear();
+  });
+}
+
+function runtimeKey(projectId: string, agentId = "main") {
+  return agentId === "main" ? projectId : `${projectId}#${agentId}`;
+}
+
+export function getAxonWorkspaceRuntime(projectId: string, cwd: string, agentId = "main") {
+  const key = runtimeKey(projectId, agentId);
+  let managed = runtimes.get(key);
+  if (!managed) {
+    const runtime = new AxonWorkspaceRuntime(projectId, cwd, cwd, agentId);
+    managed = { runtime };
+    runtimes.set(key, managed);
   }
-  managed.idleTimer = setTimeout(() => {
-    const current = runtimes.get(projectId);
-    if (current !== managed) return;
-    current.runtime.close();
-    runtimes.delete(projectId);
-  }, IDLE_TIMEOUT_MS);
-  managed.idleTimer.unref?.();
   return managed.runtime;
+}
+
+export function peekAxonWorkspaceRuntime(projectId: string, agentId = "main"): AxonWorkspaceRuntime | null {
+  return runtimes.get(runtimeKey(projectId, agentId))?.runtime ?? null;
+}
+
+export function closeAxonWorkspaceRuntime(projectId: string, agentId = "main"): boolean {
+  const key = runtimeKey(projectId, agentId);
+  const managed = runtimes.get(key);
+  if (!managed) return false;
+  managed.runtime.close();
+  runtimes.delete(key);
+  return true;
 }
