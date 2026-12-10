@@ -154,6 +154,9 @@ class AxonWorkspaceRuntime {
 
   constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd, private readonly agentId = "main") {
     this.meta = { status: "Ready", cwd, sessions: [], providers: {}, edits: [], usage: {} };
+    // Show the session the agent will resume before its process starts.
+    this.meta.sessionPath = path.join(ROOT, "workbench", agentId === "main" ? `${projectId}.json` : `${projectId}#${agentId}.json`);
+    try { this.loadSessionHistory(); } catch { this.messages = []; }
   }
 
   get isBusy(): boolean {
@@ -529,6 +532,7 @@ class AxonWorkspaceRuntime {
       const images = Array.isArray(message.images) ? message.images.map((item: unknown) => String(item || "")).filter(Boolean) : [];
       const files = Array.isArray(message.files) ? message.files.map((item: unknown) => String(item || "")).filter(Boolean) : [];
       if ((!text && !images.length && !files.length) || this.runtimeState.busy) return hostMessages;
+      await this.start(); // load the session first, so its history does not replace this prompt
       const attachments = [
         ...images.map((item: string) => ({ path: item, name: path.basename(item), kind: "image" })),
         ...files.map((item: string) => ({ path: item, name: path.basename(item), kind: "file" })),
