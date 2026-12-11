@@ -134,7 +134,7 @@ function ChatComposerImpl({
   const isDark = theme.isDark;
   const chatBackends = backends.filter((backend) => backend.id !== "axon");
   const isWorkMode = selectedBackend === "axon";
-  const attachmentHintClass = isDark ? "text-[#9f988b]" : "text-[#7f796f]";
+  const attachmentHintClass = isDark ? "text-[#9AA0A6]" : "text-[#5F6368]";
 
   const supportsAnyAttachments =
     modelCapabilities.imageInput ||
@@ -220,20 +220,20 @@ function ChatComposerImpl({
     theme.composer.card +
     (isDragOver
       ? isDark
-        ? " ring-2 ring-[#8cb9ff] ring-offset-2 ring-offset-[#1F1F1E]"
-        : " ring-2 ring-[#2f7de1] ring-offset-2 ring-offset-[#faf9f5]"
+        ? " ring-2 ring-[#8AB4F8] ring-offset-2 ring-offset-[#131314]"
+        : " ring-2 ring-[#1A73E8] ring-offset-2 ring-offset-[#F5F5F4]"
       : "");
   const promptArtifactDockClass = isDark
     ? "mb-2 grid gap-2 sm:grid-cols-2"
     : "mb-2 grid gap-2 sm:grid-cols-2";
   const promptArtifactCardClass = isDark
-    ? "rounded-md border border-[#4a4841] bg-[#23221f] px-3 py-2"
-    : "rounded-md border border-[#d6d5d2] bg-[#f8f6f0] px-3 py-2";
-  const promptArtifactMetaClass = isDark ? "text-[#a9a193]" : "text-[#7a756b]";
-  const promptArtifactTextClass = isDark ? "text-[#d6cfc3]" : "text-[#4a453d]";
+    ? "rounded-lg border border-[#2A2B2F] bg-[#18181A] px-3 py-2"
+    : "rounded-lg border border-[#E2E2E0] bg-[#F5F5F4] px-3 py-2";
+  const promptArtifactMetaClass = isDark ? "text-[#9AA0A6]" : "text-[#5F6368]";
+  const promptArtifactTextClass = isDark ? "text-[#DADCE0]" : "text-[#3C4043]";
   const promptArtifactRemoveClass = isDark
-    ? "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#5a564c] bg-[#2f2d28] text-[#d6cfc3] hover:bg-[#3a3832]"
-    : "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#c9c7c0] bg-[#f5f3ec] text-[#5d584f] hover:bg-[#ece9e1]";
+    ? "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#2A2B2F] bg-[#1F2023] text-[#DADCE0] hover:bg-[#2A2B2F]"
+    : "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E2E2E0] bg-white text-[#5F6368] hover:bg-[#EFEFED]";
 
   function promptArtifactExtension(artifact: ChatArtifact) {
     if (artifact.source === "auto-code-bundle") {

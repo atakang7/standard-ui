@@ -26,25 +26,20 @@ export function ComposerAttachments({
   const nonImageAttachments = attachments.filter(
     (attachment) => !(attachment.kind === "image" && attachment.mimeType.startsWith("image/"))
   );
-  const dockShellClass = "mx-auto mb-2 w-full max-w-4xl";
+  const dockShellClass = "mx-auto mb-2 w-full max-w-[44rem]";
   const dockClass = "w-fit max-w-full bg-transparent px-0 py-0";
-  const attachmentChipClass = isDark
-    ? "inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#4a4841] bg-[#2a2926] px-2 py-1 text-xs text-[#d8d2c6]"
-    : "inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#d6d5d2] bg-[#f4f2eb] px-2 py-1 text-xs text-[#5c574f]";
-  const attachmentNameClass = isDark ? "truncate text-[#ece7dd]" : "truncate text-[#403d37]";
-  const attachmentMetaClass = isDark ? "truncate text-[#a59d90]" : "truncate text-[#7a7368]";
-  const attachmentRemoveClass = isDark
-    ? "inline-flex h-4 w-4 items-center justify-center rounded-full text-[#b7afa3] transition hover:bg-[#3a3833] hover:text-[#ece7dd]"
-    : "inline-flex h-4 w-4 items-center justify-center rounded-full text-[#8a8378] transition hover:bg-[#e9e6df] hover:text-[#4e4a43]";
-  const imageCardClass = isDark
-    ? "relative h-28 w-40 overflow-hidden rounded-xl border border-[#4a4841] bg-[#1f1f1d]"
-    : "relative h-28 w-40 overflow-hidden rounded-xl border border-[#d6d5d2] bg-[#fbfaf6]";
-  const imageCaptionClass = isDark
-    ? "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#171613f2] to-[#17161300] px-2 py-1 text-[11px] text-[#ece7dd]"
-    : "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#fbfaf6f2] to-[#fbfaf600] px-2 py-1 text-[11px] text-[#4a453d]";
-  const imageRemoveClass = isDark
-    ? "absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#4a4841] bg-[#1f1f1de6] text-[#c9c2b6] transition hover:bg-[#2d2b27]"
-    : "absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#d6d5d2] bg-[#fbfaf6e6] text-[#6a655c] transition hover:bg-[#f1eee7]";
+  const attachmentChipClass =
+    "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs text-[var(--text-secondary)]";
+  const attachmentNameClass = "truncate text-[var(--text-primary)]";
+  const attachmentMetaClass = "truncate text-[var(--text-muted)]";
+  const attachmentRemoveClass =
+    "inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
+  const imageCardClass =
+    "relative h-28 w-40 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]";
+  const imageCaptionClass =
+    "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 py-1 text-[11px] text-white";
+  const imageRemoveClass =
+    "absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/90 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]";
 
   return (
     <div className={dockShellClass}>

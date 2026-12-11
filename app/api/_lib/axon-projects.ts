@@ -56,7 +56,8 @@ async function writeStoredProjects(projects: AxonProject[]) {
 
 export async function listAxonProjects() {
   const stored = await readStoredProjects();
-  const configuredPath = await normalizeProjectPath(process.env.AXON_WORKDIR || process.cwd()).catch(() => null);
+  const explicitWorkdir = process.env.AXON_WORKDIR?.trim();
+  const configuredPath = explicitWorkdir ? await normalizeProjectPath(explicitWorkdir).catch(() => null) : null;
   const projects = [...stored];
   if (configuredPath && !projects.some((project) => comparablePath(project.path) === comparablePath(configuredPath))) {
     projects.unshift({

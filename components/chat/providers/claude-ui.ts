@@ -1,220 +1,249 @@
 import type { ProviderTheme, ThemeMode } from "./types";
 
+// Antigravity Agent Manager design tokens.
+// Light: canvas #FFFFFF · rail #F7F8FA · elevated #FFFFFF · hairline #E8EAEE · active #EAECEF · text #111827
+// Dark:  canvas #0D0E11 · rail #111317 · elevated #16181E · hairline #1F2229 · active #1E222B · text #F3F4F6
+
+const FONT_STACK =
+  'Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+
 export const claudeTheme: ProviderTheme = {
-  providerLabel: "Claude",
+  providerLabel: "OAI",
   isDark: false,
   layout: {
-    main: "relative h-dvh w-full overflow-hidden bg-[#faf9f5] text-[#2f2f2d]",
+    main: "relative h-dvh w-full overflow-hidden bg-[#FFFFFF] text-[#111827]",
     sidebarShell:
-      "border-r border-[#d6d5d2] bg-[#f6f5f1] text-[#2f2f2d] shadow-[0_8px_20px_rgba(34,30,22,0.06)] md:shadow-none",
-    content: "bg-[#faf9f5]",
-    overlay: "bg-[#2b2924]/24",
-    errorText: "text-[#a35b39]",
-    emptySection: "flex min-h-0 flex-1 flex-col justify-center gap-6 pb-4 pt-8 sm:pt-10",
-    emptyHeading: "flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#2f2f2d] sm:text-2xl ms-8",
+      "border-r border-[#E8EAEE] bg-[#F7F8FA] text-[#111827] shadow-[0_8px_24px_rgba(15,23,42,0.06)] md:shadow-none",
+    content: "bg-[#FFFFFF]",
+    overlay: "bg-black/25",
+    errorText: "text-[#DC2626]",
+    emptySection: "flex min-h-0 flex-1 flex-col justify-center gap-5 pb-12 pt-4",
+    emptyHeading: "hidden",
   },
   topbar: {
     header:
-      "flex h-14 items-center gap-2 border-b border-[#e6e5e2] bg-[#faf9f5]/95 px-3 backdrop-blur md:px-4",
+      "flex h-10 shrink-0 items-center gap-2 border-b border-[#E8EAEE] bg-[#FFFFFF]/95 px-3.5 backdrop-blur",
     iconButton:
-      "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d6d5d2] bg-[#fbfaf6] text-[#6a665d] transition hover:bg-[#f2f1ed]",
-    title: "truncate text-sm font-medium tracking-tight text-[#5f5b53]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#6B7280] transition hover:bg-[#EFF1F4] hover:text-[#111827]",
+    title: "truncate text-[13px] font-medium tracking-[-0.01em] text-[#111827]",
     providerBadge:
-      "hidden items-center rounded-full border border-[#d6d5d2] bg-[#fbfaf6] px-2.5 py-1 text-[11px] font-medium text-[#6a665d] sm:inline-flex",
+      "hidden items-center rounded-md border border-[#E8EAEE] bg-[#F7F8FA] px-2 py-0.5 text-[11px] font-medium text-[#6B7280] sm:inline-flex",
   },
   sidebar: {
     newChatButton:
-      "flex w-full items-center gap-2 rounded-lg bg-[#fbfaf6] px-2.5 py-1.5 text-[13px] font-medium text-[#3b3934] transition hover:bg-[#f2f1ed]",
-    recentsLabel: "px-4 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7d786e]",
-    emptyText: "px-2 text-xs text-[#8a8479]",
-    threadButtonActive: "bg-[#eceae4] text-[#33312d]",
-    threadButtonIdle: "text-[#5f5a51] hover:bg-[#f6f5f1]",
-    renameForm: "rounded-xl bg-[#fbfaf6] p-1",
+      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#374151] transition hover:bg-[#EFF1F4] hover:text-[#111827]",
+    recentsLabel: "px-3 pb-1 pt-2 text-[11px] font-medium text-[#6B7280]",
+    emptyText: "px-3 py-1 text-[12px] text-[#9CA3AF]",
+    threadButtonActive: "bg-[#EAECEF] text-[#111827] font-medium",
+    threadButtonIdle: "text-[#4B5563] hover:bg-[#EFF1F4] hover:text-[#111827]",
+    renameForm: "rounded-lg bg-white p-0.5 ring-1 ring-[#E2E5EB]",
     renameInput:
-      "h-8 w-full rounded-lg border border-[#d6d5d2] bg-white px-2 text-sm text-[#363430] outline-none focus:border-[#bdbcb9]",
+      "h-7 w-full rounded-md bg-white px-2 text-[13px] text-[#111827] outline-none",
     deleteButton:
-      "inline-flex h-6 w-6 items-center justify-center rounded-md text-[#8a8378] transition hover:bg-[#e9e6df] hover:text-[#4e4a43]",
-    footerSection: "px-2.5 py-2",
+      "inline-flex h-6 w-6 items-center justify-center rounded-md text-[#9CA3AF] transition hover:bg-[#E2E5EB] hover:text-[#111827]",
+    footerSection: "px-2 py-2",
     footerButton:
-      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-[#5f5a51] transition hover:bg-[#f6f5f1]",
+      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-[#4B5563] transition hover:bg-[#EFF1F4] hover:text-[#111827]",
     footerButtonActive:
-      "flex w-full items-center gap-2 rounded-lg bg-[#eceae4] px-2.5 py-1.5 text-[13px] font-medium text-[#33312d]",
+      "flex w-full items-center gap-2 rounded-lg bg-[#EAECEF] px-2.5 py-1.5 text-[13px] font-medium text-[#111827]",
   },
   composer: {
     formLanding: "w-full px-4 pb-10 sm:px-6",
-    formDocked: "border-t border-[#e6e5e2] bg-[#faf9f5]/95 px-4 pb-4 pt-3 backdrop-blur sm:px-6",
+    formDocked: "border-t border-[#E8EAEE] bg-[#FFFFFF]/95 px-4 pb-3 pt-3 backdrop-blur sm:px-6",
     card:
-      "mx-auto w-full max-w-[var(--standard-flow-width)] rounded-3xl border border-[#d6d5d2] bg-[#fbfaf6] p-2 shadow-[0_10px_22px_rgba(34,30,22,0.05)]",
+      "mx-auto w-full max-w-[44rem] rounded-2xl border border-[#E2E5EB] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_6px_20px_rgba(15,23,42,0.04)] px-3.5 pt-2.5 pb-2",
     textarea:
-      "min-h-[48px] max-h-44 w-full resize-none rounded-xl border-0 bg-transparent px-3 py-2.5 text-[15px] leading-6 text-[#2f2f2d] placeholder:text-[#8a8479] outline-none disabled:opacity-60",
-    controlsDivider: "mt-1 flex items-center justify-between gap-2 border-t border-[#e6e5e2] px-1 pt-2",
+      "min-h-[42px] max-h-40 w-full resize-none rounded-lg border-0 bg-transparent px-0.5 py-1 text-[14px] leading-6 text-[#111827] placeholder:text-[#9CA3AF] outline-none disabled:opacity-60",
+    controlsDivider: "mt-1 flex items-center justify-between gap-2 pt-1",
     control:
-      "h-9 rounded-lg border border-[#d6d5d2] bg-[#fbfaf6] px-2 text-sm text-[#4a453d] outline-none transition focus:border-[#bdbcb9] disabled:opacity-60",
+      "h-7 rounded-lg border border-[#E2E5EB] bg-[#F7F8FA] px-2.5 text-[12px] font-medium text-[#374151] outline-none transition hover:bg-[#EFF1F4] disabled:opacity-60",
     backendChip:
-      "inline-flex h-8 items-center rounded-lg border border-[#d6d5d2] bg-[#fbfaf6] px-2 text-xs font-medium text-[#696359]",
+      "inline-flex h-7 items-center rounded-lg bg-[#F3F4F6] px-2.5 text-[12px] font-medium text-[#4B5563]",
     iconButton:
-      "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d6d5d2] bg-[#fbfaf6] text-[#746d62] transition hover:bg-[#f2f1ed]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#6B7280] transition hover:bg-[#EFF1F4] hover:text-[#111827]",
     iconButtonActive:
-      "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#30302e] bg-[#30302e] text-[#faf9f5] transition hover:bg-[#242422]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#EAECEF] text-[#111827] transition",
     stopButton:
-      "inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#30302e] bg-[#30302e] text-[#faf9f5] transition hover:bg-[#242422]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#111827] text-white transition hover:bg-[#374151]",
     regenerateButton:
-      "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d6d5d2] bg-[#fbfaf6] text-[#746d62] transition hover:bg-[#f2f1ed] disabled:cursor-not-allowed disabled:opacity-40",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#6B7280] transition hover:bg-[#EFF1F4] disabled:cursor-not-allowed disabled:opacity-40",
     sendButton:
-      "inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#30302e] bg-[#30302e] text-[#faf9f5] transition hover:bg-[#242422] disabled:cursor-not-allowed disabled:opacity-40",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#111827] text-white transition hover:bg-[#374151] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF]",
     metaRow:
-      "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#e6e5e2] px-1 pt-1.5 text-[11px] text-[#7f796f]",
+      "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 pt-0.5 text-[11px] text-[#6B7280]",
     settingsPanel:
-      "mx-auto mt-2 w-full max-w-4xl rounded-2xl border border-[#d6d5d2] bg-[#fbfaf6] px-3 py-3 shadow-[0_1px_0_rgba(34,30,22,0.04)]",
-    settingsTitle: "text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7f796f]",
-    settingsLabel: "block text-xs font-medium text-[#625c51]",
+      "mx-auto mt-2 w-full max-w-[44rem] rounded-xl border border-[#E2E5EB] bg-white px-3.5 py-3 shadow-[0_4px_16px_rgba(15,23,42,0.06)]",
+    settingsTitle: "text-[11px] font-medium text-[#6B7280]",
+    settingsLabel: "block text-[12px] font-medium text-[#4B5563]",
     settingsInput:
-      "w-full rounded-lg border border-[#d6d5d2] bg-white px-2 py-2 text-sm text-[#2f2f2d] outline-none transition focus:border-[#bdbcb9] disabled:opacity-60",
+      "w-full rounded-lg border border-[#E2E5EB] bg-white px-2.5 py-1.5 text-[13px] text-[#111827] outline-none transition focus:border-[#2563EB] disabled:opacity-60",
     settingsSwitch:
-      "flex items-center justify-between gap-2 rounded-lg border border-[#d6d5d2] bg-[#f7f6f2] px-2.5 py-2.5",
+      "flex items-center justify-between gap-2 rounded-lg border border-[#E8EAEE] bg-[#F7F8FA] px-2.5 py-2",
   },
   messages: {
-    container: "min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6",
-    list: "mx-auto flex w-full max-w-[var(--standard-flow-width)] flex-col gap-3 pb-14",
-    emptyTitle: "text-2xl font-semibold text-[#393733]",
-    emptyDescription: "mt-2 text-sm text-[#7f796f]",
-    userBubble: "max-w-[58ch] rounded-2xl border border-[#dedcd6] bg-[#f1eee8] px-3 py-2 text-[#37342f]",
+    container: "min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6",
+    list: "mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-12",
+    emptyTitle: "text-[15px] font-medium text-[#111827]",
+    emptyDescription: "mt-1 text-[13px] text-[#6B7280]",
+    userBubble:
+      "max-w-[85%] rounded-2xl rounded-br-md bg-[#F3F4F6] px-3.5 py-2.5 text-[14px] leading-6 text-[#111827]",
     assistantBubble: "rounded-2xl px-0 py-0",
     copyButton:
-      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-[#7f796f] transition hover:bg-[#e6e5e2] hover:text-[#5a5247]",
+      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#6B7280] transition hover:bg-[#F3F4F6] hover:text-[#111827]",
     regenerateButton:
-      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-[#7f796f] transition hover:bg-[#e6e5e2] hover:text-[#5a5247]",
-    streamingStatus: "text-xs font-medium text-[#7f796f]",
+      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#6B7280] transition hover:bg-[#F3F4F6] hover:text-[#111827]",
+    streamingStatus: "text-[12px] font-medium text-[#6B7280]",
     loadingCursor:
-      "after:inline-block after:h-[1.1em] after:w-2 after:rounded-sm after:bg-[#b8b3a8] after:content-['']",
+      "after:inline-block after:h-[1.05em] after:w-2 after:rounded-sm after:bg-[#9CA3AF] after:content-['']",
   },
   messageContent: {
-    text: "m-0 whitespace-pre-wrap break-words text-[15px] leading-7 text-current",
-    codeWrapper: "overflow-hidden rounded-xl border border-[#d6d5d2] bg-transparent",
+    text: "m-0 whitespace-pre-wrap break-words text-[14px] leading-6 text-current",
+    codeWrapper: "overflow-hidden rounded-xl border border-[#E8EAEE] bg-[#F7F8FA]",
     codeLanguage:
-      "border-b border-[#d6d5d2] bg-[#f2efe8] px-2.5 py-1 text-[10px] font-normal lowercase tracking-wide text-[#7a7469]",
-    codeBody: "font-mono whitespace-pre text-[13px] leading-5 text-[#37342f]",
+      "border-b border-[#E8EAEE] bg-[#EFF1F4] px-3 py-1.5 text-[11px] font-medium text-[#6B7280]",
+    codeBody: "font-mono whitespace-pre text-[12.5px] leading-5 text-[#111827]",
   },
   terminal: {
     frameLanding: "w-full px-4 pb-2 sm:px-6",
-    frameDocked: "border-t border-[#e6e5e2] px-4 pb-2 pt-3 sm:px-6",
+    frameDocked: "border-t border-[#E8EAEE] px-4 pb-2 pt-2 sm:px-6",
   },
   copy: {
-    heroHeading: "How can I support you today?",
-    promptPlaceholder: "Send a message...",
+    heroHeading: "What can I help you build?",
+    promptPlaceholder: "Ask anything, @ to mention, / for actions",
     startConversationTitle: "Start a conversation",
     startConversationSubtitle: "Choose a model and share what you need.",
-    generatingLabel: "Generating response...",
+    generatingLabel: "Working…",
   },
-};
+  extra: {
+    fontFamily: FONT_STACK,
+    composerHintButton:
+      "inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[#4B5563] transition hover:bg-[#EFF1F4]",
+    timestamp: "shrink-0 text-[11px] tabular-nums text-[#9CA3AF]",
+    hairline: "border-[#E8EAEE]",
+    elevatedSurface: "bg-white",
+    activePill: "bg-[#EAECEF]",
+    hoverSurface: "hover:bg-[#EFF1F4]",
+  },
+} as ProviderTheme & { extra: Record<string, string> };
 
 export const claudeDarkTheme: ProviderTheme = {
-  providerLabel: "Claude",
+  providerLabel: "OAI",
   isDark: true,
   layout: {
-    main: "relative h-dvh w-full overflow-hidden bg-[#1F1F1E] text-[#f3efe7]",
+    main: "relative h-dvh w-full overflow-hidden bg-[#0D0E11] text-[#F3F4F6]",
     sidebarShell:
-      "border-r border-[#3a3934] bg-[#1F1F1E] text-[#f1ede4] shadow-[0_8px_24px_rgba(0,0,0,0.34)] md:shadow-none",
-    content: "bg-[#1F1F1E]",
-    overlay: "bg-black/55",
-    errorText: "text-[#f1b08c]",
-    emptySection: "flex min-h-0 flex-1 flex-col justify-center gap-6 pb-4 pt-8 sm:pt-10",
-    emptyHeading: "flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#efebe3] sm:text-3xl ms-4",
+      "border-r border-[#1F2229] bg-[#111317] text-[#F3F4F6] shadow-[0_8px_28px_rgba(0,0,0,0.45)] md:shadow-none",
+    content: "bg-[#0D0E11]",
+    overlay: "bg-black/60",
+    errorText: "text-[#F87171]",
+    emptySection: "flex min-h-0 flex-1 flex-col justify-center gap-5 pb-12 pt-4",
+    emptyHeading: "hidden",
   },
   topbar: {
     header:
-      "flex h-12 items-center gap-2 border-b border-[#34332f] bg-[#1F1F1E] px-2.5 md:px-3",
+      "flex h-10 shrink-0 items-center gap-2 border-b border-[#1F2229] bg-[#0D0E11]/95 px-3.5 backdrop-blur",
     iconButton:
-      "inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-transparent text-[#d3ccbf] transition hover:bg-[#32312d]",
-    title: "truncate text-sm font-medium tracking-tight text-[#c9c2b6]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8B92A0] transition hover:bg-[#181B22] hover:text-[#F3F4F6]",
+    title: "truncate text-[13px] font-medium tracking-[-0.01em] text-[#F3F4F6]",
     providerBadge:
-      "hidden items-center rounded-full border border-[#4a4841] bg-[#1F1F1E] px-2 py-0.5 text-[11px] font-medium text-[#cbc4b8] sm:inline-flex",
+      "hidden items-center rounded-md border border-[#1F2229] bg-[#16181E] px-2 py-0.5 text-[11px] font-medium text-[#8B92A0] sm:inline-flex",
   },
   sidebar: {
     newChatButton:
-      "flex w-full items-center gap-2 rounded-lg bg-[#1F1F1E] px-2.5 py-1.5 text-[13px] font-medium text-[#f0ece3] transition hover:bg-[#2f2e29]",
-    recentsLabel: "px-2.5 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9f988b]",
-    emptyText: "px-2 text-xs text-[#948d80]",
-    threadButtonActive: "bg-[#2f2e2a] text-[#f3efe7]",
-    threadButtonIdle: "text-[#b9b2a5] hover:bg-[#2f2e29]",
-    renameForm: "rounded-lg bg-[#1F1F1E] p-0.5",
+      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#D1D5DB] transition hover:bg-[#181B22] hover:text-[#F3F4F6]",
+    recentsLabel: "px-3 pb-1 pt-2 text-[11px] font-medium text-[#8B92A0]",
+    emptyText: "px-3 py-1 text-[12px] text-[#5C6370]",
+    threadButtonActive: "bg-[#1E222B] text-[#F3F4F6] font-medium",
+    threadButtonIdle: "text-[#9CA3AF] hover:bg-[#181B22] hover:text-[#F3F4F6]",
+    renameForm: "rounded-lg bg-[#16181E] p-0.5 ring-1 ring-[#2A2F3A]",
     renameInput:
-      "h-8 w-full rounded-md border-0 bg-[#1f1f1d] px-2 text-sm text-[#f1ede4] outline-none focus:bg-[#232320]",
+      "h-7 w-full rounded-md bg-[#0D0E11] px-2 text-[13px] text-[#F3F4F6] outline-none",
     deleteButton:
-      "inline-flex h-6 w-6 items-center justify-center rounded-md text-[#aaa295] transition hover:bg-[#3a3833] hover:text-[#ece7dd]",
-    footerSection: "px-2 py-1.5",
+      "inline-flex h-6 w-6 items-center justify-center rounded-md text-[#8B92A0] transition hover:bg-[#232730] hover:text-[#F3F4F6]",
+    footerSection: "px-2 py-2",
     footerButton:
-      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-[#b9b2a5] transition hover:bg-[#2f2e29]",
+      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-[#9CA3AF] transition hover:bg-[#181B22] hover:text-[#F3F4F6]",
     footerButtonActive:
-      "flex w-full items-center gap-2 rounded-lg bg-[#35342f] px-2.5 py-1.5 text-[13px] font-medium text-[#f1ede4]",
+      "flex w-full items-center gap-2 rounded-lg bg-[#1E222B] px-2.5 py-1.5 text-[13px] font-medium text-[#F3F4F6]",
   },
   composer: {
     formLanding: "w-full px-4 pb-10 sm:px-6",
-    formDocked: "bg-gradient-to-t from-[#1F1F1E] via-[#1F1F1E]/84 to-transparent px-4 pb-4 pt-2 sm:px-6",
+    formDocked: "border-t border-[#1F2229] bg-[#0D0E11]/95 px-4 pb-3 pt-3 backdrop-blur sm:px-6",
     card:
-      "mx-auto w-full max-w-[var(--standard-flow-width)] rounded-[1.6rem] border border-[#3c3b36] bg-[#2f2f2d] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_10px_22px_rgba(0,0,0,0.24)]",
+      "mx-auto w-full max-w-[44rem] rounded-2xl border border-[#232730] bg-[#16181E] shadow-[0_8px_28px_rgba(0,0,0,0.4)] px-3.5 pt-2.5 pb-2",
     textarea:
-      "min-h-[42px] max-h-36 w-full resize-none rounded-xl border-0 bg-transparent px-1.5 py-1 text-[15px] leading-[1.55] text-[#f7f3eb] placeholder:text-[#b6ae9f] outline-none disabled:opacity-60",
-    controlsDivider: "mt-0.5 flex items-center justify-between gap-2 px-0.5 pt-0.5",
+      "min-h-[42px] max-h-40 w-full resize-none rounded-lg border-0 bg-transparent px-0.5 py-1 text-[14px] leading-6 text-[#F3F4F6] placeholder:text-[#6B7280] outline-none disabled:opacity-60",
+    controlsDivider: "mt-1 flex items-center justify-between gap-2 pt-1",
     control:
-      "h-8 rounded-lg border border-transparent bg-transparent px-2 text-sm text-[#d8d1c4] outline-none transition hover:bg-[#35342f] focus:bg-[#3b3a34] disabled:opacity-60",
+      "h-7 rounded-lg border border-[#232730] bg-[#111317] px-2.5 text-[12px] font-medium text-[#D1D5DB] outline-none transition hover:bg-[#1E222B] disabled:opacity-60",
     backendChip:
-      "inline-flex h-7 items-center rounded-lg border border-transparent bg-transparent px-2 text-xs font-medium text-[#d8d2c6]",
+      "inline-flex h-7 items-center rounded-lg bg-[#1C1F26] px-2.5 text-[12px] font-medium text-[#9CA3AF]",
     iconButton:
-      "inline-flex h-8 w-8 items-center justify-center rounded-md border border-transparent bg-transparent text-[#beb7ab] transition hover:bg-[#3a3934] hover:text-[#e8e2d7]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#8B92A0] transition hover:bg-[#1E222B] hover:text-[#F3F4F6]",
     iconButtonActive:
-      "inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#4a4841] bg-[#3a3934] text-[#f0ebe2] transition hover:bg-[#43423d]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#232730] text-[#F3F4F6] transition",
     stopButton:
-      "inline-flex h-8 w-8 items-center justify-center rounded-full border-0 bg-[#f0ece3] text-[#2b2925] transition hover:bg-[#dfd8ca]",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#60A5FA] text-[#0D0E11] transition hover:bg-[#93C5FD]",
     regenerateButton:
-      "inline-flex h-8 w-8 items-center justify-center rounded-md border border-transparent bg-transparent text-[#beb7ab] transition hover:bg-[#3a3934] hover:text-[#e8e2d7] disabled:cursor-not-allowed disabled:opacity-40",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#8B92A0] transition hover:bg-[#1E222B] disabled:cursor-not-allowed disabled:opacity-40",
     sendButton:
-      "inline-flex h-8 w-8 items-center justify-center rounded-full border-0 bg-[#f0ece3] text-[#2b2925] transition hover:bg-[#dfd8ca] disabled:cursor-not-allowed disabled:opacity-40",
+      "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F3F4F6] text-[#0D0E11] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-[#232730] disabled:text-[#5C6370]",
     metaRow:
-      "mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 px-0.5 pt-0 text-[11px] text-[#c8c1b5]",
+      "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 pt-0.5 text-[11px] text-[#8B92A0]",
     settingsPanel:
-      "mx-auto mt-2 w-full max-w-4xl rounded-2xl bg-[#1F1F1E]/82 px-3 py-3 shadow-[0_1px_0_rgba(0,0,0,0.35)]",
-    settingsTitle: "text-[11px] font-semibold uppercase tracking-[0.08em] text-[#a7a092]",
-    settingsLabel: "block text-xs font-medium text-[#cbc4b8]",
+      "mx-auto mt-2 w-full max-w-[44rem] rounded-xl border border-[#232730] bg-[#16181E] px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.45)]",
+    settingsTitle: "text-[11px] font-medium text-[#8B92A0]",
+    settingsLabel: "block text-[12px] font-medium text-[#D1D5DB]",
     settingsInput:
-      "w-full rounded-lg border border-[#4a4841] bg-[#1f1f1d] px-2 py-2 text-sm text-[#e9e6df] outline-none transition focus:border-[#69655d] disabled:opacity-60",
+      "w-full rounded-lg border border-[#232730] bg-[#0D0E11] px-2.5 py-1.5 text-[13px] text-[#F3F4F6] outline-none transition focus:border-[#60A5FA] disabled:opacity-60",
     settingsSwitch:
-      "flex items-center justify-between gap-2 rounded-lg border border-[#4a4841] bg-[#2b2a27] px-2.5 py-2.5",
+      "flex items-center justify-between gap-2 rounded-lg border border-[#1F2229] bg-[#111317] px-2.5 py-2",
   },
   messages: {
-    container: "min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6",
-    list: "mx-auto flex w-full max-w-[var(--standard-flow-width)] flex-col gap-2.5 pb-20 mb-10",
-    emptyTitle: "text-2xl font-semibold text-[#efebe3]",
-    emptyDescription: "mt-2 text-sm text-[#9f988b]",
-    userBubble: "max-w-[58ch] rounded-2xl border border-[#4a463d] bg-[#312e28] px-3 py-2 text-[#f7f3eb]",
+    container: "min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6",
+    list: "mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-12",
+    emptyTitle: "text-[15px] font-medium text-[#F3F4F6]",
+    emptyDescription: "mt-1 text-[13px] text-[#8B92A0]",
+    userBubble:
+      "max-w-[85%] rounded-2xl rounded-br-md bg-[#1C1F26] px-3.5 py-2.5 text-[14px] leading-6 text-[#F3F4F6]",
     assistantBubble: "rounded-2xl px-0 py-0",
     copyButton:
-      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-[#c3bcaf] transition hover:bg-[#34322e] hover:text-[#f2eee6]",
+      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#8B92A0] transition hover:bg-[#181B22] hover:text-[#F3F4F6]",
     regenerateButton:
-      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-[#c3bcaf] transition hover:bg-[#34322e] hover:text-[#f2eee6]",
-    streamingStatus: "text-xs font-medium text-[#c8c1b5]",
+      "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#8B92A0] transition hover:bg-[#181B22] hover:text-[#F3F4F6]",
+    streamingStatus: "text-[12px] font-medium text-[#8B92A0]",
     loadingCursor:
-      "after:inline-block after:h-[1.1em] after:w-2 after:rounded-sm after:bg-[#9f988b] after:content-['']",
+      "after:inline-block after:h-[1.05em] after:w-2 after:rounded-sm after:bg-[#5C6370] after:content-['']",
   },
   messageContent: {
-    text: "m-0 whitespace-pre-wrap break-words text-[15px] leading-7 text-current",
-    codeWrapper: "overflow-hidden rounded-xl border border-[#4f493f] bg-transparent",
+    text: "m-0 whitespace-pre-wrap break-words text-[14px] leading-6 text-current",
+    codeWrapper: "overflow-hidden rounded-xl border border-[#1F2229] bg-[#111317]",
     codeLanguage:
-      "border-b border-[#595245] bg-[#23221f] px-2.5 py-1 text-[10px] font-normal lowercase tracking-wide text-[#b5aea1]",
-    codeBody: "font-mono whitespace-pre text-[13px] leading-5 text-[#f7f2e9]",
+      "border-b border-[#1F2229] bg-[#16181E] px-3 py-1.5 text-[11px] font-medium text-[#8B92A0]",
+    codeBody: "font-mono whitespace-pre text-[12.5px] leading-5 text-[#F3F4F6]",
   },
   terminal: {
     frameLanding: "w-full px-4 pb-2 sm:px-6",
-    frameDocked: "px-4 pb-2 pt-2 sm:px-6",
+    frameDocked: "border-t border-[#1F2229] px-4 pb-2 pt-2 sm:px-6",
   },
   copy: {
-    heroHeading: "How can I support you today?",
-    promptPlaceholder: "Send a message...",
+    heroHeading: "What can I help you build?",
+    promptPlaceholder: "Ask anything, @ to mention, / for actions",
     startConversationTitle: "Start a conversation",
     startConversationSubtitle: "Choose a model and share what you need.",
-    generatingLabel: "Generating response...",
+    generatingLabel: "Working…",
   },
-};
+  extra: {
+    fontFamily: FONT_STACK,
+    composerHintButton:
+      "inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[#D1D5DB] transition hover:bg-[#1E222B]",
+    timestamp: "shrink-0 text-[11px] tabular-nums text-[#6B7280]",
+    hairline: "border-[#1F2229]",
+    elevatedSurface: "bg-[#16181E]",
+    activePill: "bg-[#1E222B]",
+    hoverSurface: "hover:bg-[#181B22]",
+  },
+} as ProviderTheme & { extra: Record<string, string> };
 
 const CLAUDE_LIGHT_THEME_SNAPSHOT = JSON.stringify(claudeTheme);
 const CLAUDE_DARK_THEME_SNAPSHOT = JSON.stringify(claudeDarkTheme);

@@ -170,28 +170,21 @@ function MessageContentView({
   }, [segments]);
   const [copiedSegmentKey, setCopiedSegmentKey] = useState("");
   const isDark = theme.isDark;
-  const codeButtonClass = isDark
-    ? "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-[#4f493f] bg-[#2b2a27]/92 px-2 text-[11px] text-[#d8d2c6] transition hover:bg-[#34322e]"
-    : "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-[#d6d5d2] bg-[#f3f1ea] px-2 text-[11px] text-[#5d584f] transition hover:bg-[#e9e6df]";
-  const floatingCodeButtonClass =
-    codeButtonClass + (isDark ? " shadow-[0_4px_14px_rgba(0,0,0,0.35)]" : " shadow-[0_4px_14px_rgba(34,30,22,0.14)]");
-  const blockquoteClass = isDark
-    ? "m-0 border-l-2 border-[#4a4841] pl-3 text-[15px] leading-7 text-[#b8b1a5]"
-    : "m-0 border-l-2 border-[#d6d5d2] pl-3 text-[15px] leading-7 text-[#5f5b53]";
-  const linkClass = isDark
-    ? "text-[#8cb9ff] underline decoration-[#5d7ca5] underline-offset-2 hover:text-[#b2d0ff]"
-    : "text-[#1f5fa9] underline decoration-[#8fb3dd] underline-offset-2 hover:text-[#154881]";
-  const inlineCodeClass = isDark
-    ? "rounded-md border border-[#4a4841] bg-[#2c2a26] px-1.5 py-[1px] font-mono text-[0.92em] text-[#e5dfd3]"
-    : "rounded-md border border-[#d6d5d2] bg-[#f2f1ed] px-1.5 py-[1px] font-mono text-[0.92em] text-[#37342f]";
-  const preClass = isDark
-    ? "m-0 overflow-x-auto rounded-xl border border-[#4f493f] bg-transparent p-3"
-    : "m-0 overflow-x-auto rounded-xl border border-[#d6d5d2] bg-transparent p-3";
-  const tableHeadClass = isDark
-    ? "border border-[#4a4841] bg-[#2c2a26] px-2 py-1 text-left font-semibold"
-    : "border border-[#d6d5d2] bg-[#f2f1ed] px-2 py-1 text-left font-semibold";
-  const tableCellClass = isDark ? "border border-[#4a4841] px-2 py-1" : "border border-[#d6d5d2] px-2 py-1";
-  const hrClass = isDark ? "border-0 border-t border-[#4a4841]" : "border-0 border-t border-[#d6d5d2]";
+  const codeButtonClass =
+    "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/95 px-2 text-[11px] text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
+  const floatingCodeButtonClass = codeButtonClass + " shadow-sm";
+  const blockquoteClass =
+    "m-0 border-l-2 border-[var(--border-strong)] pl-3 text-[14px] leading-6 text-[var(--text-muted)]";
+  const linkClass =
+    "text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-2 hover:opacity-80";
+  const inlineCodeClass =
+    "rounded-md border border-[var(--border-hairline)] bg-[var(--bg-hover)] px-1.5 py-[1px] font-mono text-[0.9em] text-[var(--text-primary)]";
+  const preClass =
+    "m-0 overflow-x-auto rounded-xl border border-[var(--border-hairline)] bg-transparent p-3";
+  const tableHeadClass =
+    "border border-[var(--border-hairline)] bg-[var(--bg-rail)] px-2.5 py-1.5 text-left font-medium";
+  const tableCellClass = "border border-[var(--border-hairline)] px-2.5 py-1.5";
+  const hrClass = "border-0 border-t border-[var(--border-hairline)]";
 
   async function copyCodeSegment(key: string, code: string) {
     if (!code.trim()) return;

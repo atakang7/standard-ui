@@ -19,24 +19,18 @@ function attachmentUrl(id: string) {
   return `/api/uploads/${encodeURIComponent(id)}`;
 }
 
-export function buildArtifactClasses(isDark: boolean) {
+export function buildArtifactClasses(_isDark: boolean) {
   return {
-    card: isDark
-      ? "mb-2 overflow-hidden rounded-md border border-[#4a4841] bg-[#23221f]"
-      : "mb-2 overflow-hidden rounded-md border border-[#d6d5d2] bg-[#f8f6f0]",
-    summary: isDark
-      ? "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[#ded7cb] hover:bg-[#2d2c28]"
-      : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[#4a453d] hover:bg-[#efede6]",
-    meta: isDark ? "text-[#a9a193]" : "text-[#7a756b]",
-    panel: isDark
-      ? "border-t border-[#4a4841] bg-[#1f1f1d] px-3 py-2"
-      : "border-t border-[#d6d5d2] bg-[#fbfaf6] px-3 py-2",
+    card: "mb-2 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]",
+    summary:
+      "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]",
+    meta: "text-[var(--text-muted)]",
+    panel: "border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2",
   };
 }
 
 export function AttachmentStrip({
   attachments,
-  isDark,
 }: {
   attachments: ChatAttachment[];
   isDark: boolean;
@@ -46,15 +40,12 @@ export function AttachmentStrip({
   const images = attachments.filter((a) => a.kind === "image" && a.mimeType.startsWith("image/"));
   const files = attachments.filter((a) => !(a.kind === "image" && a.mimeType.startsWith("image/")));
 
-  const fileChipClass = isDark
-    ? "inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#4a4841] bg-[#2a2926] px-2 py-1 text-xs text-[#d8d2c6] hover:bg-[#33322e]"
-    : "inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#d6d5d2] bg-[#fbfaf6] px-2 py-1 text-xs text-[#5d584f] hover:bg-[#f1eee7]";
-  const imageCardClass = isDark
-    ? "relative block h-28 w-40 overflow-hidden rounded-xl border border-[#4a4841] bg-[#1f1f1d]"
-    : "relative block h-28 w-40 overflow-hidden rounded-xl border border-[#d6d5d2] bg-[#fbfaf6]";
-  const imageCaptionClass = isDark
-    ? "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#171613f2] to-[#17161300] px-2 py-1 text-[11px] text-[#ece7dd]"
-    : "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#fbfaf6f2] to-[#fbfaf600] px-2 py-1 text-[11px] text-[#4a453d]";
+  const fileChipClass =
+    "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]";
+  const imageCardClass =
+    "relative block h-28 w-40 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]";
+  const imageCaptionClass =
+    "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 py-1 text-[11px] text-white";
 
   return (
     <div className="mb-2 w-fit max-w-full bg-transparent px-0 py-0">
