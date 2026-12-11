@@ -102,45 +102,90 @@ export function AxonProjectsSettings({
   }
 
   const inputClass =
-    "w-full rounded-xl border px-3 py-2 text-sm outline-none " +
+    "w-full rounded-lg border px-3 py-2 text-[13px] outline-none transition " +
     (isDark
-      ? "border-[#4a4841] bg-[#2d2b27] text-[#efe9de] placeholder:text-[#918a7f]"
-      : "border-[#d6d2c9] bg-[#fffdf9] text-[#3b3832] placeholder:text-[#8b8478]");
+      ? "border-[#2A2B2F] bg-[#131314] text-[#F1F3F4] placeholder:text-[#757B82] focus:border-[#8AB4F8]"
+      : "border-[#E2E2E0] bg-white text-[#1F1F1F] placeholder:text-[#8E8E8E] focus:border-[#1A73E8]");
 
   return (
     <>
-      <h3 className={"text-lg font-semibold " + (isDark ? "text-[#efebe3]" : "text-[#34322d]")}>Axon projects</h3>
-      <p className={"mt-1 text-sm " + (isDark ? "text-[#a9a193]" : "text-[#6e675c]")}>Add local coding projects. When Axon is selected in chat, the model picker becomes a project picker.</p>
+      <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>
+        Workspaces
+      </h3>
+      <p className={"mt-1 text-[13px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+        Add local coding workspaces. Each workspace can run multiple isolated Axon agents from the sidebar or tab strip.
+      </p>
 
-      <div className="mt-5 space-y-2">
+      <div className="mt-4 space-y-2">
         {projects.map((project) => (
-          <article key={project.id} className={"flex items-start justify-between gap-3 rounded-xl border px-4 py-3 " + (isDark ? "border-[#43413c] bg-[#2a2926]" : "border-[#ddd9d1] bg-[#fbfaf6]")}>
+          <article
+            key={project.id}
+            className={
+              "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 " +
+              (isDark ? "border-[#2A2B2F] bg-[#1F2023]" : "border-[#E2E2E0] bg-[#F5F5F4]")
+            }
+          >
             <div className="min-w-0">
-              <p className={"text-sm font-semibold " + (isDark ? "text-[#efe9de]" : "text-[#3a362f]")}>{project.name}</p>
-              <p className={"mt-1 break-all text-xs " + (isDark ? "text-[#b5aea0]" : "text-[#6a6257]")}>{project.path}</p>
+              <p className={"text-[13px] font-medium " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>{project.name}</p>
+              <p className={"mt-0.5 break-all text-[12px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>{project.path}</p>
             </div>
-            {project.managed === false ? <span className={"text-xs " + (isDark ? "text-[#9f988b]" : "text-[#756f63]")}>Default</span> : (
-              <button type="button" disabled={busy} onClick={() => void removeProject(project)} className={"rounded-lg border px-3 py-1.5 text-xs " + (isDark ? "border-[#5c463d] text-[#d8aa94]" : "border-[#e3c7bb] text-[#9f5134]")}>Remove</button>
+            {project.managed === false ? (
+              <span className={"text-[11px] font-medium " + (isDark ? "text-[#757B82]" : "text-[#8E8E8E]")}>Default</span>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void removeProject(project)}
+                className={
+                  "rounded-lg border px-2.5 py-1 text-[12px] font-medium transition " +
+                  (isDark
+                    ? "border-[#5C2B29] text-[#F28B82] hover:bg-[#2A1718]"
+                    : "border-[#F5C2C0] text-[#B3261E] hover:bg-[#FCE8E6]")
+                }
+              >
+                Remove
+              </button>
             )}
           </article>
         ))}
       </div>
 
-      <form className="mt-6 grid gap-3 sm:grid-cols-2" onSubmit={addProject}>
+      <form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={addProject}>
         <label className="space-y-1.5">
-          <span className={"text-xs font-medium " + (isDark ? "text-[#c4bdb2]" : "text-[#655f54]")}>Name (optional)</span>
+          <span className={"text-[12px] font-medium " + (isDark ? "text-[#DADCE0]" : "text-[#3C4043]")}>Name (optional)</span>
           <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} placeholder="My app" />
         </label>
         <label className="space-y-1.5">
-          <span className={"text-xs font-medium " + (isDark ? "text-[#c4bdb2]" : "text-[#655f54]")}>Absolute project path</span>
+          <span className={"text-[12px] font-medium " + (isDark ? "text-[#DADCE0]" : "text-[#3C4043]")}>Absolute project path</span>
           <input className={inputClass} value={projectPath} onChange={(event) => setProjectPath(event.target.value)} placeholder="C:\\code\\my-app" required />
         </label>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <button type="button" disabled={busy} onClick={() => void chooseFolder()} className={"rounded-xl px-4 py-2 text-sm font-semibold " + (isDark ? "bg-[#d8d0c2] text-[#1f1d1a]" : "bg-[#2f2d28] text-[#f7f3eb]")}>{busy ? "Opening…" : "Choose folder…"}</button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void chooseFolder()}
+            className={
+              "rounded-lg px-3.5 py-2 text-[13px] font-medium transition " +
+              (isDark ? "bg-[#F1F3F4] text-[#131314] hover:bg-white" : "bg-[#1F1F1F] text-white hover:bg-[#3C4043]")
+            }
+          >
+            {busy ? "Opening…" : "Choose folder…"}
+          </button>
           {projectPath.trim() ? (
-            <button type="submit" disabled={busy} className={"rounded-xl border px-4 py-2 text-sm font-medium " + (isDark ? "border-[#4a4841] text-[#d8d0c2]" : "border-[#d6d2c9] text-[#2f2d28]")}>Add from path</button>
+            <button
+              type="submit"
+              disabled={busy}
+              className={
+                "rounded-lg border px-3.5 py-2 text-[13px] font-medium transition " +
+                (isDark
+                  ? "border-[#2A2B2F] text-[#DADCE0] hover:bg-[#222326]"
+                  : "border-[#E2E2E0] text-[#1F1F1F] hover:bg-[#EFEFED]")
+              }
+            >
+              Add from path
+            </button>
           ) : null}
-          {status ? <p className={"w-full text-sm " + (isDark ? "text-[#bcb6aa]" : "text-[#655f54]")}>{status}</p> : null}
+          {status ? <p className={"w-full text-[12px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>{status}</p> : null}
         </div>
       </form>
     </>

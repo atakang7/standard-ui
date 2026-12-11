@@ -3,7 +3,7 @@
 export type Role = "user" | "assistant";
 export type AttachmentKind = "image" | "document" | "audio" | "video" | "text" | "binary";
 export type AppearanceMode = "light" | "dark" | "system";
-export type AppView = "chat" | "settings";
+export type AppView = "chat" | "settings" | "orchestrator";
 
 // ─── Attachments & artifacts ──────────────────────────────────────────────────
 

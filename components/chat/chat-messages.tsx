@@ -202,7 +202,7 @@ function splitReasoningSections(text: string) {
 // ─── Metrics rows ─────────────────────────────────────────────────────────────
 
 function MetricsRows({ metrics, isDark }: { metrics: ChatMessageMetrics | undefined; isDark: boolean }) {
-  const label = "font-medium " + (isDark ? "text-[#b9b2a6]" : "text-[#5f5b53]");
+  const label = "font-medium " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]");
   if (!metrics) {
     return (<><span className={label}>Timing:</span><span>Pending</span></>);
   }
@@ -230,25 +230,25 @@ function ReasoningBlock({ reasoning, theme }: { reasoning: string; theme: Provid
   const isDark = theme.isDark;
 
   const detailsClass = isDark
-    ? "mb-2 overflow-hidden rounded-md border border-[#4a4841] bg-[#23221f]"
-    : "mb-2 overflow-hidden rounded-md border border-[#d6d5d2] bg-[#f8f6f0]";
+    ? "mb-2 overflow-hidden rounded-xl border border-[#2A2B2F] bg-[#18181A]"
+    : "mb-2 overflow-hidden rounded-xl border border-[#E2E2E0] bg-white";
   const summaryClass = isDark
-    ? "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d6cfc3] hover:bg-[#2d2c28]"
-    : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5d584f] hover:bg-[#efede6]";
+    ? "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-[#9AA0A6] hover:bg-[#1F2023]"
+    : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-[#5F6368] hover:bg-[#F5F5F4]";
   const bodyClass = isDark
-    ? "space-y-2 border-t border-[#4a4841] bg-[#1f1f1d] px-3 py-2"
-    : "space-y-2 border-t border-[#d6d5d2] bg-[#fbfaf6] px-3 py-2";
-  const chunkClass = isDark ? "text-[13px] leading-6 text-[#d6cfc3]" : "text-[13px] leading-6 text-[#4a453d]";
-  const dividerClass = isDark ? "border-t border-[#4a4841] pt-2" : "border-t border-[#d6d5d2] pt-2";
+    ? "space-y-2 border-t border-[#2A2B2F] bg-[#131314] px-3 py-2.5"
+    : "space-y-2 border-t border-[#E2E2E0] bg-[#FAFAFA] px-3 py-2.5";
+  const chunkClass = isDark ? "text-[13px] leading-6 text-[#DADCE0]" : "text-[13px] leading-6 text-[#3C4043]";
+  const dividerClass = isDark ? "border-t border-[#2A2B2F] pt-2" : "border-t border-[#E2E2E0] pt-2";
 
   return (
     <details className={detailsClass} onToggle={(e) => setIsOpen(e.currentTarget.open)}>
       <summary className={summaryClass}>
         <span className="inline-flex items-center gap-2">
-          <span className={"h-1.5 w-1.5 rounded-full " + (isDark ? "bg-[#bfb8ab]" : "bg-[#847e73]")} />
+          <span className={"h-1.5 w-1.5 rounded-full " + (isDark ? "bg-[#8AB4F8]" : "bg-[#1A73E8]")} />
           <span>Thinking</span>
         </span>
-        <span className={isDark ? "text-[#b8b1a5]" : "text-[#7a756b]"}>{isOpen ? "Hide" : "Show"}</span>
+        <span className={isDark ? "text-[#9AA0A6]" : "text-[#8E8E8E]"}>{isOpen ? "Hide" : "Show"}</span>
       </summary>
       <div className={bodyClass}>
         {sections.map((section, i) => (
@@ -459,12 +459,7 @@ const ChatMessageRow = memo(
             <div className={bubbleClass}>
               {isEditing ? (
                 <textarea
-                  className={
-                    "w-full max-w-[58ch] resize-y rounded-xl border px-3 py-2 text-[14px] leading-6 outline-none " +
-                    (isDark
-                      ? "border-[#4a4841] bg-[#1f1f1d] text-[#e9e6df] focus:border-[#6a675f]"
-                      : "border-[#d6d5d2] bg-[#fffdf9] text-[#2f2f2d] focus:border-[#bdbcb9]")
-                  }
+                  className="w-full max-w-[58ch] resize-y rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14px] leading-6 text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                   value={editingDraft}
                   onChange={(e) => onEditingDraftChange(e.target.value)}
                   rows={3}
@@ -710,9 +705,8 @@ export function ChatMessages({
 
   const renderedMessages = visibleMessages.slice(virtual.renderStart, virtual.renderEnd);
 
-  const jumpToBottomClass = theme.isDark
-    ? "absolute bottom-4 right-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#4a4841] bg-[#2f2e2a] text-[#e6dfd1] shadow-[0_8px_18px_rgba(0,0,0,0.35)] transition hover:bg-[#393833]"
-    : "absolute bottom-4 right-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#d6d5d2] bg-[#fbfaf6] text-[#5d584f] shadow-[0_8px_18px_rgba(34,30,22,0.14)] transition hover:bg-[#f0eee8]";
+  const jumpToBottomClass =
+    "absolute bottom-4 right-4 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] shadow-md transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
   return (
     <div ref={scrollViewportRef} className={theme.messages.container + " relative"} aria-busy={isStreaming} onScroll={handleScroll}>

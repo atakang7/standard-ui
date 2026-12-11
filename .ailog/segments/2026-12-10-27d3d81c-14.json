@@ -1,0 +1,18 @@
+{
+ "id": "27d3d81c-14",
+ "session": "27d3d81c-6482-4407-84bf-fc35573f43c3",
+ "tool": "claude-code",
+ "session_title": "Capable AI engineer system design",
+ "repo": "standard-ui",
+ "start": "2026-12-10T02:32",
+ "end": "2026-12-10T02:41",
+ "active_min": 9,
+ "prompts": [
+  "standardui always runs one agent it doesn't have to fix it fast",
+  "clicked one ready sentence it started an agent than that instruction is gone and put me into a latest conversation its a bug"
+ ],
+ "commits": [
+  "ede292c axon workspace: show the resumed session before the agent starts; start it before adding the first prompt so the",
+  "5d07318 axon workspace: start the agent on the first command, not when the page opens"
+ ]
+}

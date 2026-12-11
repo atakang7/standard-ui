@@ -1,10 +1,17 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
+import { Inter } from "next/font/google";
+
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
 
 export const metadata = {
   title: "OAI",
-  description: "Open-source, provider-agnostic OAI interface",
+  description: "Clean, extensible workspace and AI agent interface",
 };
 
 const APPEARANCE_MODE_KEY = "standard_llm_appearance_mode_v1";
@@ -16,7 +23,7 @@ function normalizeAppearanceMode(value: string | undefined): AppearanceMode {
   if (value === "light" || value === "dark" || value === "system") {
     return value;
   }
-  return "light";
+  return "dark";
 }
 
 function resolveServerMode(mode: AppearanceMode): ResolvedMode {
@@ -58,6 +65,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
+      className={inter.variable}
       data-color-mode={initialResolvedMode}
       style={{ colorScheme: initialResolvedMode }}
       suppressHydrationWarning

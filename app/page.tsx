@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ClipboardEvent as ReactClipboardEvent,
   KeyboardEvent,
   useCallback,
   useEffect,
@@ -9,41 +8,30 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChatComposer } from "../components/chat/chat-composer";
-import { ChatMessages } from "../components/chat/chat-messages";
-import { OllamaTerminal } from "../components/chat/ollama-terminal";
+import { ChatView } from "../components/chat/chat-view";
+import { OrchestratorView } from "../components/chat/orchestrator-view";
 import { ChatSidebar } from "../components/chat/chat-sidebar";
 import { ChatTopbar } from "../components/chat/chat-topbar";
 import { SettingsView } from "../components/chat/settings-view";
+import { ToastBanner } from "../components/shell/toast-banner";
 import { AxonWorkbench, type AxonSessionSummary } from "../components/chat/axon-workbench";
+import { useAttachments } from "../hooks/use-attachments";
+import { useAxonWorkspaces } from "../hooks/use-axon-workspaces";
 import type {
   AppView,
-  ChatAttachment,
   UiError,
   UiErrorContext,
   UiErrorScope,
 } from "../lib/types";
 import { getProviderTheme } from "../components/chat/providers";
-import {
-  BOOT_PROMPT_MAX_CHARS,
-  UPLOAD_MAX_FILES_PER_BATCH,
-  UPLOAD_MAX_TOTAL_BATCH_BYTES,
-} from "../lib/constants";
-import {
-  areAttachmentsEqual,
-  createFriendlyUiError,
-  formatBytes,
-  normalizeAttachments,
-  supportsAttachmentKind,
-} from "../lib/utils";
-import { extractInlineDraftArtifacts } from "../lib/message-artifacts";
+import { BOOT_PROMPT_MAX_CHARS } from "../lib/constants";
+import { areAttachmentsEqual, createFriendlyUiError, supportsAttachmentKind } from "../lib/utils";
 import { useChatPreferences } from "../hooks/use-chat-preferences";
 import { useChatStreaming, useChatStreamingController } from "../hooks/use-chat-streaming";
 import { useChatThreads } from "../hooks/use-chat-threads";
 import { useProviderSelection } from "../hooks/use-provider-selection";
 
 export default function Page() {
-  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [hasBootedUi, setHasBootedUi] = useState(false);
   const [bootPromptBuffer, setBootPromptBuffer] = useState("");
   const [uiError, setUiError] = useState<UiError | null>(null);
@@ -122,6 +110,25 @@ export default function Page() {
   } = useChatPreferences(selectedBackend);
 
   const {
+    isUploadingAttachments,
+    handleRemoveAttachment,
+    handleAttachFiles,
+    handlePromptPaste,
+  } = useAttachments({
+    isStreaming,
+    selectedBackend,
+    selectedModel,
+    modelCapabilities: activeModelCapabilities,
+    composerAttachments,
+    setComposerAttachments,
+    promptRef,
+    applyPromptValue,
+    appendPromptArtifacts,
+    showUiError,
+    clearUiError,
+  });
+
+  const {
     canSend,
     submitMessage,
     regenerateFromAssistantMessage,
@@ -150,6 +157,7 @@ export default function Page() {
   const activeMessages = activeThread?.messages ?? [];
   const hasMessages = activeMessages.length > 0;
   const isSettingsView = activeView === "settings";
+  const isOrchestratorView = activeView === "orchestrator";
   const isWorkMode = selectedBackend === "axon";
   const preferredChatBackend = useMemo(
     () => backends.find((backend) => backend.id !== "axon" && backend.label === "OpenRouter") ?? backends.find((backend) => backend.id !== "axon") ?? null,
@@ -371,6 +379,15 @@ export default function Page() {
     });
   }, []);
 
+  const handleOpenOrchestrator = useCallback(() => {
+    if (selectedBackendRef.current === "axon" && preferredChatBackend) {
+      selectBackend(preferredChatBackend.id);
+    }
+    setActiveView("orchestrator");
+    setMobileSidebarOpen(false);
+    clearUiError("chat");
+  }, [preferredChatBackend, selectBackend, selectedBackendRef]);
+
   const handleNewChat = useCallback(() => {
     const nextBackend =
       selectedBackendRef.current === "axon" && preferredChatBackend
@@ -436,19 +453,65 @@ export default function Page() {
     clearUiError("chat");
   }, [isStreaming, preferredChatBackend, selectBackend]);
 
-  const handleSelectProject = useCallback((projectId: string) => {
+  const [selectedAgentId, setSelectedAgentId] = useState("main");
+  const {
+    projects,
+    agentsByProject,
+    getProjectAgents,
+    projectBusy,
+    spawningProjectId,
+    workspaceError,
+    clearWorkspaceError,
+    addWorkspaceFromPicker,
+    removeWorkspace,
+    spawnAgent,
+    removeAgent,
+  } = useAxonWorkspaces({ onProjectsChanged: reloadBackends });
+
+  const handleToggleAppearance = useCallback(() => {
+    selectAppearanceMode(resolvedAppearanceMode === "dark" ? "light" : "dark");
+  }, [resolvedAppearanceMode, selectAppearanceMode]);
+
+  const handleSelectProjectAgent = useCallback((projectId: string, agentId: string) => {
     if (!projectId || isStreaming) return;
     if (selectedBackendRef.current !== "axon" || selectedModelRef.current !== projectId) {
       setProjectSessions([]);
       setActiveProjectSessionPath("");
       setSessionSelectRequest(null);
     }
+    setSelectedAgentId(agentId || "main");
     selectBackend("axon");
     selectModel(projectId);
     setActiveView("chat");
     setMobileSidebarOpen(false);
     clearUiError("chat");
   }, [isStreaming, selectBackend, selectModel, selectedBackendRef, selectedModelRef]);
+
+  const handleAddWorkspace = useCallback(() => {
+    void addWorkspaceFromPicker().then((added) => {
+      if (added) handleSelectProjectAgent(added.id, "main");
+    });
+  }, [addWorkspaceFromPicker, handleSelectProjectAgent]);
+
+  const handleRemoveWorkspace = useCallback((projectId: string) => {
+    void removeWorkspace(projectId).then((removed) => {
+      if (removed && selectedBackendRef.current === "axon" && selectedModelRef.current === projectId) {
+        handleOpenChatMode();
+      }
+    });
+  }, [handleOpenChatMode, removeWorkspace, selectedBackendRef, selectedModelRef]);
+
+  const handleSpawnAgent = useCallback((projectId: string) => {
+    void spawnAgent(projectId);
+  }, [spawnAgent]);
+
+  const handleRemoveAgent = useCallback((projectId: string, agentId: string) => {
+    void removeAgent(projectId, agentId).then((stopped) => {
+      if (stopped && selectedBackendRef.current === "axon" && selectedModelRef.current === projectId && selectedAgentId === agentId) {
+        setSelectedAgentId("main");
+      }
+    });
+  }, [removeAgent, selectedAgentId, selectedBackendRef, selectedModelRef]);
 
   const handleProjectSessionsChange = useCallback((sessions: AxonSessionSummary[], activePath: string) => {
     setProjectSessions(sessions);
@@ -463,101 +526,6 @@ export default function Page() {
     setSessionSelectRequest((current) => ({ path: sessionPath, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
 
-  function handleRemoveAttachment(attachmentId: string) {
-    if (!attachmentId || isStreaming || isUploadingAttachments) return;
-    setComposerAttachments((current) => {
-      if (!current.some((attachment) => attachment.id === attachmentId)) return current;
-      return current.filter((attachment) => attachment.id !== attachmentId);
-    });
-  }
-
-  async function uploadAttachmentFiles(files: File[]) {
-    if (!files.length) return;
-    if (isStreaming || isUploadingAttachments) return;
-
-    if (!selectedBackend || !selectedModel) {
-      showUiError("chat", "Choose a provider and model before attaching files.");
-      return;
-    }
-
-    const maxAttachments = Math.max(1, activeModelCapabilities.maxAttachments);
-    const maxSingleFileBytes = Math.max(1, activeModelCapabilities.maxAttachmentBytes);
-
-    if (files.length > UPLOAD_MAX_FILES_PER_BATCH) {
-      showUiError("chat", `You can upload up to ${UPLOAD_MAX_FILES_PER_BATCH} files at once.`);
-      return;
-    }
-
-    if (composerAttachments.length + files.length > maxAttachments) {
-      showUiError(
-        "chat",
-        `This model allows up to ${maxAttachments} attachments per message.`
-      );
-      return;
-    }
-
-    const totalBatchBytes = files.reduce((sum, file) => sum + file.size, 0);
-    if (totalBatchBytes > UPLOAD_MAX_TOTAL_BATCH_BYTES) {
-      showUiError(
-        "chat",
-        `Total upload size exceeds ${formatBytes(UPLOAD_MAX_TOTAL_BATCH_BYTES)}.`
-      );
-      return;
-    }
-
-    const oversizedFile = files.find((file) => file.size > maxSingleFileBytes);
-    if (oversizedFile) {
-      showUiError(
-        "chat",
-        `"${oversizedFile.name}" exceeds this model's file size limit of ${formatBytes(maxSingleFileBytes)}.`
-      );
-      return;
-    }
-
-    setIsUploadingAttachments(true);
-    clearUiError("chat");
-
-    try {
-      const formData = new FormData();
-      files.forEach((file) => formData.append("files", file));
-
-      const response = await fetch("/api/uploads", {
-        method: "POST",
-        body: formData,
-      });
-
-      const payload = (await response.json()) as { attachments?: unknown; error?: string };
-      if (!response.ok) {
-        throw new Error(payload.error || `Upload failed (${response.status})`);
-      }
-
-      const uploaded = normalizeAttachments(payload.attachments);
-      if (!uploaded.length) {
-        throw new Error("No files were uploaded.");
-      }
-
-      setComposerAttachments((current) => {
-        const dedupedById = new Map<string, ChatAttachment>();
-        [...current, ...uploaded].forEach((attachment) => {
-          dedupedById.set(attachment.id, attachment);
-        });
-
-        const merged = Array.from(dedupedById.values()).slice(0, maxAttachments);
-        return areAttachmentsEqual(current, merged) ? current : merged;
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Attachment upload failed.";
-      showUiError("chat", message);
-    } finally {
-      setIsUploadingAttachments(false);
-    }
-  }
-
-  async function handleAttachFiles(fileList: FileList | null) {
-    if (!fileList || !fileList.length) return;
-    await uploadAttachmentFiles(Array.from(fileList));
-  }
-
   function handleRefreshModels() {
     void refreshModels();
   }
@@ -568,45 +536,6 @@ export default function Page() {
       const form = event.currentTarget.form;
       form?.requestSubmit();
     }
-  }
-
-  function handlePromptPaste(event: ReactClipboardEvent<HTMLTextAreaElement>) {
-    const items = Array.from(event.clipboardData?.items ?? []);
-    const pastedText = event.clipboardData?.getData("text/plain") ?? "";
-
-    const pastedFiles = items
-      .map((item) => (item.kind === "file" ? item.getAsFile() : null))
-      .filter((file): file is File => file instanceof File && file.size > 0);
-
-    if (pastedFiles.length) {
-      event.preventDefault();
-      void uploadAttachmentFiles(pastedFiles);
-      return;
-    }
-
-    if (!pastedText.trim()) return;
-
-    const extracted = extractInlineDraftArtifacts(pastedText, "user");
-    if (!extracted.artifacts.length) return;
-
-    event.preventDefault();
-    appendPromptArtifacts(extracted.artifacts);
-
-    const target = event.currentTarget;
-    const start = target.selectionStart ?? promptRef.current.length;
-    const end = target.selectionEnd ?? start;
-    const nextPromptRaw =
-      promptRef.current.slice(0, start) +
-      extracted.remainingText +
-      promptRef.current.slice(end);
-    const nextPrompt = nextPromptRaw.slice(0, BOOT_PROMPT_MAX_CHARS);
-    applyPromptValue(nextPrompt);
-
-    const nextCursor = Math.min(nextPrompt.length, start + extracted.remainingText.length);
-    window.requestAnimationFrame(() => {
-      target.focus();
-      target.setSelectionRange(nextCursor, nextCursor);
-    });
   }
 
   // ── Render ─────────────────────────────────────────────────────────
@@ -633,8 +562,8 @@ export default function Page() {
             (mobileSidebarOpen ? "translate-x-0" : "-translate-x-full") +
             " " +
             (sidebarCollapsed
-              ? "md:w-[56px] md:translate-x-0 md:opacity-100 md:pointer-events-auto"
-              : "md:w-[248px] md:translate-x-0 md:opacity-100")
+              ? "md:w-[52px] md:translate-x-0 md:opacity-100 md:pointer-events-auto"
+              : "md:w-[252px] md:translate-x-0 md:opacity-100")
           }
           threads={sortedThreads}
           selectedThreadId={selectedThreadId}
@@ -645,15 +574,27 @@ export default function Page() {
           isCollapsed={sidebarCollapsed}
           onToggleCollapse={handleToggleDesktopSidebar}
           isSettingsOpen={isSettingsView}
+          isOrchestratorOpen={isOrchestratorView}
           onOpenSettings={handleOpenSettings}
+          onOpenOrchestrator={handleOpenOrchestrator}
+          onToggleAppearance={handleToggleAppearance}
           isWorkMode={isWorkMode}
+          projects={projects}
+          agentsByProject={agentsByProject}
+          projectBusy={projectBusy}
+          spawningProjectId={spawningProjectId}
+          workspaceError={workspaceError}
           selectedProjectId={isWorkMode ? selectedModel : ""}
+          selectedAgentId={selectedAgentId}
           projectSessions={isWorkMode ? projectSessions : []}
           activeProjectSessionPath={isWorkMode ? activeProjectSessionPath : ""}
           onOpenChat={handleOpenChatMode}
-          onSelectProject={handleSelectProject}
+          onAddWorkspace={handleAddWorkspace}
+          onRemoveWorkspace={handleRemoveWorkspace}
+          onSelectProjectAgent={handleSelectProjectAgent}
+          onSpawnAgent={handleSpawnAgent}
+          onRemoveAgent={handleRemoveAgent}
           onSelectProjectSession={handleSelectProjectSession}
-          onProjectsChanged={reloadBackends}
         />
 
         <div
@@ -667,56 +608,22 @@ export default function Page() {
         />
 
         <section className={"relative flex min-w-0 flex-1 flex-col overflow-hidden " + providerTheme.layout.content}>
-          <ChatTopbar
-            theme={providerTheme}
-            providerLabel={activeBackend?.label || "Provider"}
-            threadTitle={
-              isSettingsView
-                ? "Settings"
-                : isWorkMode
-                  ? models.find((model) => model.id === selectedModel)?.meta?.split(" — ")[0] || "Work"
-                  : activeThread?.title || "New chat"
-            }
-            onOpenMobileSidebar={handleOpenMobileSidebar}
-          />
-
-          {uiError ? (
-            <div
-              className="pointer-events-none absolute inset-x-3 top-16 z-40 sm:inset-x-auto sm:right-4 sm:w-[440px]"
-              role="status"
-              aria-live="polite"
-            >
-              <div
-                className={
-                  "pointer-events-auto rounded-2xl border px-4 py-3 shadow-[0_14px_34px_rgba(47,47,45,0.12)] " +
-                  (providerTheme.isDark ? "border-[#4a4841] bg-[#2a2926]" : "border-[#d6d5d2] bg-[#fbfaf6]")
-                }
-              >
-                <div className="flex items-start gap-3">
-                  <span className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[#a35b39]" />
-                  <div className="min-w-0 flex-1">
-                    <p className={"text-sm font-semibold " + providerTheme.layout.errorText}>{uiError.title}</p>
-                    <p className={"mt-0.5 text-sm " + (providerTheme.isDark ? "text-[#c8c1b5]" : "text-[#625c51]")}>
-                      {uiError.message}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => clearUiError(uiError.scope)}
-                    className={
-                      "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[15px] leading-none transition " +
-                      (providerTheme.isDark
-                        ? "border-[#4a4841] text-[#b7afa3] hover:bg-[#34322e] hover:text-[#ece7dd]"
-                        : "border-[#d6d5d2] text-[#847f74] hover:bg-[#f2f1ed] hover:text-[#4f4b43]")
-                    }
-                    aria-label="Dismiss notification"
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
-            </div>
+          {!(isWorkMode && selectedModel && !isSettingsView && !isOrchestratorView) ? (
+            <ChatTopbar
+              theme={providerTheme}
+              providerLabel={isOrchestratorView ? "Control Plane" : activeBackend?.label || "Provider"}
+              threadTitle={
+                isSettingsView
+                  ? "Settings"
+                  : isOrchestratorView
+                    ? "Orchestrator"
+                    : activeThread?.title || "New conversation"
+              }
+              onOpenMobileSidebar={handleOpenMobileSidebar}
+            />
           ) : null}
+
+          <ToastBanner error={uiError} onDismiss={clearUiError} />
 
           <div className="flex min-h-0 flex-1 flex-col">
             {isSettingsView ? (
@@ -728,126 +635,80 @@ export default function Page() {
                 onStreamReadabilityPaceChange={selectStreamReadabilityPace}
                 onProvidersChanged={reloadBackends}
               />
+            ) : isOrchestratorView ? (
+              <OrchestratorView
+                theme={providerTheme}
+                backends={backends}
+                selectedBackend={selectedBackend}
+                models={models}
+                selectedModel={selectedModel}
+                selectedEndpoint={selectedEndpoint}
+                onSelectBackend={handleSelectBackend}
+                onSelectModel={selectModel}
+                onSelectEndpoint={selectEndpoint}
+                onRefreshModels={handleRefreshModels}
+                onOpenProjectAgent={handleSelectProjectAgent}
+              />
             ) : isWorkMode && selectedModel ? (
               <AxonWorkbench
                 key={selectedModel}
                 projectId={selectedModel}
                 projectName={models.find((model) => model.id === selectedModel)?.meta?.split(" — ")[0]}
+                agents={getProjectAgents(selectedModel)}
+                selectedAgentId={selectedAgentId}
+                spawning={spawningProjectId === selectedModel}
+                error={workspaceError}
+                onClearError={clearWorkspaceError}
+                onSelectAgent={setSelectedAgentId}
+                onSpawnAgent={() => handleSpawnAgent(selectedModel)}
+                onRemoveAgent={(agentId) => handleRemoveAgent(selectedModel, agentId)}
+                onOpenMobileSidebar={handleOpenMobileSidebar}
                 isDark={providerTheme.isDark}
                 sessionSelectRequest={sessionSelectRequest}
                 onSessionsChange={handleProjectSessionsChange}
               />
-            ) : hasMessages ? (
-              <>
-                <ChatMessages
-                  theme={providerTheme}
-                  threadId={selectedThreadId}
-                  messages={activeMessages}
-                  isStreaming={isStreaming}
-                  streamReadabilityPace={streamReadabilityPace}
-                  onRegenerateFromAssistantMessage={regenerateFromAssistantMessage}
-                  onEditUserMessage={editUserMessage}
-                  streamForActiveThread={streamingThreadId === activeThread?.id}
-                />
-
-                <OllamaTerminal
-                  theme={providerTheme}
-                  isOpen={selectedBackend === "ollama" && ollamaTerminalOpen}
-                  layout="docked"
-                  selectedModel={selectedModel}
-                  onClose={() => setOllamaTerminalOpen(false)}
-                />
-
-                <ChatComposer
-                  theme={providerTheme}
-                  layout="docked"
-                  backends={backends}
-                  selectedBackend={selectedBackend}
-                  models={models}
-                  selectedModel={selectedModel}
-                  capabilities={activeCapabilities}
-                  modelCapabilities={activeModelCapabilities}
-                  settings={activeSettings}
-                  isStreaming={isStreaming}
-                  prompt={prompt}
-                  promptArtifacts={composerPromptArtifacts}
-                  attachments={composerAttachments}
-                  fallbackAttachmentCount={fallbackAttachmentCount}
-                  isUploadingAttachments={isUploadingAttachments}
-                  isDisabled={isStreaming || isUploadingAttachments}
-                  canSend={canSend}
-                  showOllamaTerminal={selectedBackend === "ollama"}
-                  isOllamaTerminalOpen={ollamaTerminalOpen}
-                  onAttachFiles={handleAttachFiles}
-                  onRemoveAttachment={handleRemoveAttachment}
-                  onRemovePromptArtifact={handleRemovePromptArtifact}
-                  onSelectBackend={handleSelectBackend}
-                  onSelectModel={selectModel}
-                  selectedEndpoint={selectedEndpoint}
-                  onSelectEndpoint={selectEndpoint}
-                  onRefreshModels={handleRefreshModels}
-                  onSettingsChange={updateActiveSettings}
-                  onToggleOllamaTerminal={() => setOllamaTerminalOpen((value) => !value)}
-                  onStopStreaming={handleStopStreaming}
-                  onPromptChange={handlePromptChange}
-                  onPromptKeyDown={handlePromptKeyDown}
-                  onPromptPaste={handlePromptPaste}
-                  onSubmit={submitMessage}
-                />
-              </>
             ) : (
-              <section className={providerTheme.layout.emptySection}>
-                <div className="mx-auto w-full max-w-[var(--standard-flow-width)]">
-                  <h2 className={providerTheme.layout.emptyHeading}>
-                    <span>{selectedBackend === "axon" ? "What should we build?" : providerTheme.copy.heroHeading}</span>
-                  </h2>
-                </div>
-
-                <OllamaTerminal
-                  theme={providerTheme}
-                  isOpen={selectedBackend === "ollama" && ollamaTerminalOpen}
-                  layout="landing"
-                  selectedModel={selectedModel}
-                  onClose={() => setOllamaTerminalOpen(false)}
-                />
-
-                <ChatComposer
-                  theme={providerTheme}
-                  layout="landing"
-                  backends={backends}
-                  selectedBackend={selectedBackend}
-                  models={models}
-                  selectedModel={selectedModel}
-                  capabilities={activeCapabilities}
-                  modelCapabilities={activeModelCapabilities}
-                  settings={activeSettings}
-                  isStreaming={isStreaming}
-                  prompt={prompt}
-                  promptArtifacts={composerPromptArtifacts}
-                  attachments={composerAttachments}
-                  fallbackAttachmentCount={fallbackAttachmentCount}
-                  isUploadingAttachments={isUploadingAttachments}
-                  isDisabled={isStreaming || isUploadingAttachments}
-                  canSend={canSend}
-                  showOllamaTerminal={selectedBackend === "ollama"}
-                  isOllamaTerminalOpen={ollamaTerminalOpen}
-                  onAttachFiles={handleAttachFiles}
-                  onRemoveAttachment={handleRemoveAttachment}
-                  onRemovePromptArtifact={handleRemovePromptArtifact}
-                  onSelectBackend={handleSelectBackend}
-                  onSelectModel={selectModel}
-                  selectedEndpoint={selectedEndpoint}
-                  onSelectEndpoint={selectEndpoint}
-                  onRefreshModels={handleRefreshModels}
-                  onSettingsChange={updateActiveSettings}
-                  onToggleOllamaTerminal={() => setOllamaTerminalOpen((value) => !value)}
-                  onStopStreaming={handleStopStreaming}
-                  onPromptChange={handlePromptChange}
-                  onPromptKeyDown={handlePromptKeyDown}
-                  onPromptPaste={handlePromptPaste}
-                  onSubmit={submitMessage}
-                />
-              </section>
+              <ChatView
+                theme={providerTheme}
+                threadId={selectedThreadId}
+                messages={activeMessages}
+                hasMessages={hasMessages}
+                isStreaming={isStreaming}
+                streamForActiveThread={streamingThreadId === activeThread?.id}
+                streamReadabilityPace={streamReadabilityPace}
+                backends={backends}
+                selectedBackend={selectedBackend}
+                models={models}
+                selectedModel={selectedModel}
+                selectedEndpoint={selectedEndpoint}
+                capabilities={activeCapabilities}
+                modelCapabilities={activeModelCapabilities}
+                settings={activeSettings}
+                prompt={prompt}
+                promptArtifacts={composerPromptArtifacts}
+                attachments={composerAttachments}
+                fallbackAttachmentCount={fallbackAttachmentCount}
+                isUploadingAttachments={isUploadingAttachments}
+                canSend={canSend}
+                ollamaTerminalOpen={ollamaTerminalOpen}
+                onCloseOllamaTerminal={() => setOllamaTerminalOpen(false)}
+                onToggleOllamaTerminal={() => setOllamaTerminalOpen((value) => !value)}
+                onRegenerateFromAssistantMessage={regenerateFromAssistantMessage}
+                onEditUserMessage={editUserMessage}
+                onAttachFiles={handleAttachFiles}
+                onRemoveAttachment={handleRemoveAttachment}
+                onRemovePromptArtifact={handleRemovePromptArtifact}
+                onSelectBackend={handleSelectBackend}
+                onSelectModel={selectModel}
+                onSelectEndpoint={selectEndpoint}
+                onRefreshModels={handleRefreshModels}
+                onSettingsChange={updateActiveSettings}
+                onStopStreaming={handleStopStreaming}
+                onPromptChange={handlePromptChange}
+                onPromptKeyDown={handlePromptKeyDown}
+                onPromptPaste={handlePromptPaste}
+                onSubmit={submitMessage}
+              />
             )}
           </div>
         </section>

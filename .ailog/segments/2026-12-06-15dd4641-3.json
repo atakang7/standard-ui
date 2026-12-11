@@ -1,0 +1,15 @@
+{
+ "id": "15dd4641-3",
+ "session": "15dd4641-00c9-4974-bb7a-0a5e655126d5",
+ "tool": "claude-code",
+ "session_title": "Project folder organization strategy",
+ "repo": "standard-ui",
+ "start": "2026-12-06T16:30",
+ "end": "2026-12-06T16:44",
+ "active_min": 14,
+ "prompts": [
+  "oaky they are on hold make sure you keep them in the projects folder and sync fully with remote and put a rule to that dir that never leave work uncommited. and have a simple script that downloads all",
+  "codex shouldn't fkng store projects in its own dirs its stupid potentially commit all work in codex dirs if they include anything new then clone them cleanly under projects that is the way to go clean"
+ ],
+ "commits": []
+}

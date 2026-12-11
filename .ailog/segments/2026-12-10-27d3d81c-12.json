@@ -1,0 +1,18 @@
+{
+ "id": "27d3d81c-12",
+ "session": "27d3d81c-6482-4407-84bf-fc35573f43c3",
+ "tool": "claude-code",
+ "session_title": "Capable AI engineer system design",
+ "repo": "standard-ui",
+ "start": "2026-12-10T01:49",
+ "end": "2026-12-10T02:02",
+ "active_min": 13,
+ "prompts": [
+  "rule 1",
+  "why not restart?",
+  "good one do it"
+ ],
+ "commits": [
+  "0d2d635 axon workspace: pass the axon binary version to the embedded UI"
+ ]
+}

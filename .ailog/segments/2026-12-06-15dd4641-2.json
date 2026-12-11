@@ -1,0 +1,12 @@
+{
+ "id": "15dd4641-2",
+ "session": "15dd4641-00c9-4974-bb7a-0a5e655126d5",
+ "tool": "claude-code",
+ "session_title": "Project folder organization strategy",
+ "repo": "standard-ui",
+ "start": "2026-12-06T16:28",
+ "end": "2026-12-06T16:30",
+ "active_min": 2,
+ "prompts": [],
+ "commits": []
+}

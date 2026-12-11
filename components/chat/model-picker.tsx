@@ -206,24 +206,24 @@ export function ModelPicker({
   }
 
   const menuSurfaceClass = isDark
-    ? "border-[#4a4841] bg-[#2f2f2d] text-[#f0ebe2]"
-    : "border-[#d6d5d2] bg-[#fbfaf6] text-[#2f2f2d]";
+    ? "border-[#2A2B2F] bg-[#1F2023] text-[#F1F3F4]"
+    : "border-[#E2E2E0] bg-white text-[#1F1F1F]";
   const searchInputClass = isDark
-    ? "border-[#4a4841] bg-[#282724] text-[#f0ebe2] placeholder:text-[#8f887b]"
-    : "border-[#d6d5d2] bg-white text-[#2f2f2d] placeholder:text-[#8a8479]";
+    ? "border-[#2A2B2F] bg-[#131314] text-[#F1F3F4] placeholder:text-[#757B82]"
+    : "border-[#E2E2E0] bg-[#F5F5F4] text-[#1F1F1F] placeholder:text-[#8E8E8E]";
   const chipClass = isDark
-    ? "border-[#4a4841] text-[#c8c1b5] hover:bg-[#3a3934]"
-    : "border-[#d6d5d2] text-[#696359] hover:bg-[#f2f1ed]";
+    ? "border-[#2A2B2F] text-[#9AA0A6] hover:bg-[#2A2B2F] hover:text-[#F1F3F4]"
+    : "border-[#E2E2E0] text-[#5F6368] hover:bg-[#EFEFED] hover:text-[#1F1F1F]";
   const chipActiveClass = isDark
-    ? "border-[#f0ece3] bg-[#f0ece3] text-[#2b2925]"
-    : "border-[#30302e] bg-[#30302e] text-[#faf9f5]";
+    ? "border-[#8AB4F8]/40 bg-[#1F2A3C] text-[#8AB4F8]"
+    : "border-[#1F1F1F] bg-[#1F1F1F] text-white";
   const rowBaseClass = isDark
-    ? "hover:bg-[#3a3934]"
-    : "hover:bg-[#f2f1ed]";
-  const rowActiveClass = isDark ? "bg-[#43423d]" : "bg-[#e9e6dd]";
-  const dividerClass = isDark ? "border-[#4a4841]" : "border-[#e6e5e2]";
-  const mutedClass = isDark ? "text-[#a9a193]" : "text-[#7a756b]";
-  const strongClass = isDark ? "text-[#f0ebe2]" : "text-[#2f2f2d]";
+    ? "hover:bg-[#282A2E]"
+    : "hover:bg-[#F5F5F4]";
+  const rowActiveClass = isDark ? "bg-[#1F2A3C]" : "bg-[#EFEFED]";
+  const dividerClass = isDark ? "border-[#2A2B2F]" : "border-[#E2E2E0]";
+  const mutedClass = isDark ? "text-[#9AA0A6]" : "text-[#5F6368]";
+  const strongClass = isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]";
 
   return (
     <div ref={rootRef} className="relative min-w-0" data-model-picker="1">

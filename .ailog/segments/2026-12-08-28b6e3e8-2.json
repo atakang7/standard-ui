@@ -1,0 +1,14 @@
+{
+ "id": "28b6e3e8-2",
+ "session": "28b6e3e8-5443-471b-b777-a052e3a76679",
+ "tool": "claude-code",
+ "session_title": "Axon orchestrator with user context",
+ "repo": "standard-ui",
+ "start": "2026-12-08T12:00",
+ "end": "2026-12-08T12:00",
+ "active_min": 0,
+ "prompts": [
+  "Yes, build step 1"
+ ],
+ "commits": []
+}

@@ -3,6 +3,7 @@ export type ThemeMode = "light" | "dark";
 export type ProviderTheme = {
   providerLabel: string;
   isDark: boolean;
+  extra?: Record<string, string>;
   layout: {
     main: string;
     sidebarShell: string;
