@@ -166,7 +166,7 @@ export function PromptsPanel({
           <button
             type="submit"
             disabled={!newFilename.trim() || saving}
-            className="rounded-md bg-[var(--text-primary)] px-2.5 py-1 text-[12px] font-medium text-[var(--bg-canvas)] disabled:opacity-40"
+            className="rounded-md bg-[var(--accent)] px-2.5 py-1 text-[12px] font-medium text-white disabled:opacity-40"
           >
             Create
           </button>
@@ -236,7 +236,7 @@ export function PromptsPanel({
               type="button"
               disabled={!isDirty || saving}
               onClick={() => void saveCurrent()}
-              className="shrink-0 rounded-md bg-[var(--text-primary)] px-3 py-1 text-[12px] font-medium text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-35"
+              className="shrink-0 rounded-md bg-[var(--accent)] px-3 py-1 text-[12px] font-medium text-white transition hover:opacity-90 disabled:opacity-35"
             >
               {saving ? "Saving…" : "Save"}
             </button>

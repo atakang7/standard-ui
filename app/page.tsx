@@ -37,7 +37,6 @@ export default function Page() {
   const [uiError, setUiError] = useState<UiError | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [ollamaTerminalOpen, setOllamaTerminalOpen] = useState(false);
   const [activeView, setActiveView] = useState<AppView>("chat");
   const [projectSessions, setProjectSessions] = useState<AxonSessionSummary[]>([]);
   const [activeProjectSessionPath, setActiveProjectSessionPath] = useState("");
@@ -355,18 +354,6 @@ export default function Page() {
     selectedModel,
   ]);
 
-  useEffect(() => {
-    if (!selectedBackend || selectedBackend === "ollama") return;
-    setOllamaTerminalOpen(false);
-  }, [selectedBackend]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("ollamaCli") === "1") {
-      setOllamaTerminalOpen(true);
-    }
-  }, []);
 
   // ── Event handlers ─────────────────────────────────────────────────
 
@@ -690,9 +677,6 @@ export default function Page() {
                 fallbackAttachmentCount={fallbackAttachmentCount}
                 isUploadingAttachments={isUploadingAttachments}
                 canSend={canSend}
-                ollamaTerminalOpen={ollamaTerminalOpen}
-                onCloseOllamaTerminal={() => setOllamaTerminalOpen(false)}
-                onToggleOllamaTerminal={() => setOllamaTerminalOpen((value) => !value)}
                 onRegenerateFromAssistantMessage={regenerateFromAssistantMessage}
                 onEditUserMessage={editUserMessage}
                 onAttachFiles={handleAttachFiles}

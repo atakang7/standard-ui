@@ -55,52 +55,52 @@ const AxonAgentFrame = memo(function AxonAgentFrame({
     const versionParam = encodeURIComponent(uiVersion);
     return `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;padding:0;background:${dark ? "#0D0E11" : "#FFFFFF"};color-scheme:${dark ? "dark" : "light"};}</style>
+<style>html,body{margin:0;padding:0;background:${dark ? "#1F1E1D" : "#FAF9F5"};color-scheme:${dark ? "dark" : "light"};}</style>
 <link rel="stylesheet" href="/api/axon/ui/webview.css?v=${versionParam}">
 <style>
   :root, body.vscode-dark {
-    --bg: #0D0E11 !important;
-    --sidebar-bg: #111317 !important;
-    --fg: #F5F7FA !important;
-    --muted: #A8B0BE !important;
-    --surface-1: #16181E !important;
-    --surface-2: #1C1F26 !important;
-    --surface-3: #232730 !important;
-    --user-box-bg: #1C1F26 !important;
-    --line: #1F2229 !important;
-    --line-strong: #2A2E39 !important;
-    --hover: #181B22 !important;
-    --composer-bg: #16181E !important;
-    --composer-border: #2A2E39 !important;
-    --code-bg: #111317 !important;
-    --inline-code-bg: #1C1F26 !important;
-    --focus: #60A5FA !important;
-    --accent: #60A5FA !important;
-    --send-bg: #F3F4F6 !important;
-    --send-fg: #0D0E11 !important;
-    --sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif !important;
+    --bg: #1F1E1D !important;
+    --sidebar-bg: #1A1918 !important;
+    --fg: #F5F4EE !important;
+    --muted: #A6A39A !important;
+    --surface-1: #262624 !important;
+    --surface-2: #2B2A27 !important;
+    --surface-3: #30302E !important;
+    --user-box-bg: #1A1918 !important;
+    --line: #2F2E2B !important;
+    --line-strong: #3E3D39 !important;
+    --hover: #2B2A27 !important;
+    --composer-bg: #262624 !important;
+    --composer-border: #3E3D39 !important;
+    --code-bg: #1A1918 !important;
+    --inline-code-bg: #2B2A27 !important;
+    --focus: #D97757 !important;
+    --accent: #D97757 !important;
+    --send-bg: #D97757 !important;
+    --send-fg: #FFFFFF !important;
+    --sans: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace !important;
   }
   body.vscode-light, body.vscode-high-contrast-light {
-    --bg: #FFFFFF !important;
-    --sidebar-bg: #F7F8FA !important;
-    --fg: #111827 !important;
-    --muted: #6B7280 !important;
-    --surface-1: #F7F8FA !important;
-    --surface-2: #EFF1F4 !important;
-    --surface-3: #E8EBF0 !important;
-    --user-box-bg: #F3F4F6 !important;
-    --line: #E8EAEE !important;
-    --line-strong: #D9DDE4 !important;
-    --hover: #EFF1F4 !important;
+    --bg: #FAF9F5 !important;
+    --sidebar-bg: #F0EEE6 !important;
+    --fg: #141413 !important;
+    --muted: #5E5D59 !important;
+    --surface-1: #FFFFFF !important;
+    --surface-2: #F0EEE6 !important;
+    --surface-3: #E8E6DC !important;
+    --user-box-bg: #F0EEE6 !important;
+    --line: #E3E0D6 !important;
+    --line-strong: #CFCBBE !important;
+    --hover: #E8E6DC !important;
     --composer-bg: #FFFFFF !important;
-    --composer-border: #D9DDE4 !important;
-    --code-bg: #F7F8FA !important;
-    --inline-code-bg: #EFF1F4 !important;
-    --focus: #2563EB !important;
-    --accent: #2563EB !important;
-    --send-bg: #111827 !important;
+    --composer-border: #CFCBBE !important;
+    --code-bg: #F0EEE6 !important;
+    --inline-code-bg: #E8E6DC !important;
+    --focus: #C96442 !important;
+    --accent: #C96442 !important;
+    --send-bg: #C96442 !important;
     --send-fg: #FFFFFF !important;
-    --sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif !important;
+    --sans: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace !important;
   }
   body { background: var(--bg) !important; color: var(--fg) !important; font-family: var(--sans) !important; font-size: 13.5px !important; line-height: 1.55 !important; -webkit-font-smoothing: antialiased !important; }
 </style></head>

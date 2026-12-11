@@ -206,24 +206,24 @@ export function ModelPicker({
   }
 
   const menuSurfaceClass = isDark
-    ? "border-[#2A2B2F] bg-[#1F2023] text-[#F1F3F4]"
-    : "border-[#E2E2E0] bg-white text-[#1F1F1F]";
+    ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+    : "border-[var(--border-hairline)] bg-white text-[var(--text-primary)]";
   const searchInputClass = isDark
-    ? "border-[#2A2B2F] bg-[#131314] text-[#F1F3F4] placeholder:text-[#757B82]"
-    : "border-[#E2E2E0] bg-[#F5F5F4] text-[#1F1F1F] placeholder:text-[#8E8E8E]";
+    ? "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)]"
+    : "border-[var(--border-hairline)] bg-[var(--bg-rail)] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)]";
   const chipClass = isDark
-    ? "border-[#2A2B2F] text-[#9AA0A6] hover:bg-[#2A2B2F] hover:text-[#F1F3F4]"
-    : "border-[#E2E2E0] text-[#5F6368] hover:bg-[#EFEFED] hover:text-[#1F1F1F]";
+    ? "border-[var(--border-hairline)] text-[var(--text-muted)] hover:bg-[var(--border-hairline)] hover:text-[var(--text-primary)]"
+    : "border-[var(--border-hairline)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
   const chipActiveClass = isDark
-    ? "border-[#8AB4F8]/40 bg-[#1F2A3C] text-[#8AB4F8]"
-    : "border-[#1F1F1F] bg-[#1F1F1F] text-white";
+    ? "border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]"
+    : "border-[var(--accent)] bg-[var(--accent)] text-white";
   const rowBaseClass = isDark
-    ? "hover:bg-[#282A2E]"
-    : "hover:bg-[#F5F5F4]";
-  const rowActiveClass = isDark ? "bg-[#1F2A3C]" : "bg-[#EFEFED]";
-  const dividerClass = isDark ? "border-[#2A2B2F]" : "border-[#E2E2E0]";
-  const mutedClass = isDark ? "text-[#9AA0A6]" : "text-[#5F6368]";
-  const strongClass = isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]";
+    ? "hover:bg-[var(--bg-hover)]"
+    : "hover:bg-[var(--bg-rail)]";
+  const rowActiveClass = isDark ? "bg-[var(--accent-soft)]" : "bg-[var(--bg-hover)]";
+  const dividerClass = "border-[var(--border-hairline)]";
+  const mutedClass = "text-[var(--text-muted)]";
+  const strongClass = "text-[var(--text-primary)]";
 
   return (
     <div ref={rootRef} className="relative min-w-0" data-model-picker="1">
@@ -376,8 +376,8 @@ function priceContextSummary(model: ModelOption) {
 
 function modelDetailChips(model: ModelOption, isDark: boolean) {
   const chip = isDark
-    ? "rounded bg-[#282724] px-1.5 py-0.5 font-medium"
-    : "rounded bg-[#efede6] px-1.5 py-0.5 font-medium";
+    ? "rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-medium"
+    : "rounded bg-[var(--bg-rail)] px-1.5 py-0.5 font-medium";
   const input = formatPricePerMillion(model.pricing?.prompt);
   const output = formatPricePerMillion(model.pricing?.completion);
   const ctx = formatContext(model.contextWindow);
@@ -427,10 +427,10 @@ function ProviderTab({
   const badge = (label: string) =>
     isDark
       ? "rounded bg-[#f0ece3] px-1.5 py-0.5 text-[10px] font-semibold text-[#2b2925]"
-      : "rounded bg-[#30302e] px-1.5 py-0.5 text-[10px] font-semibold text-[#faf9f5]";
+      : "rounded bg-[#30302e] px-1.5 py-0.5 text-[10px] font-semibold text-white";
 
   const statChip = (text: string) =>
-    isDark ? "rounded bg-[#282724] px-1.5 py-0.5" : "rounded bg-[#efede6] px-1.5 py-0.5";
+    isDark ? "rounded bg-[var(--bg-elevated)] px-1.5 py-0.5" : "rounded bg-[var(--bg-rail)] px-1.5 py-0.5";
 
   const rows: ModelEndpointDetail[] = endpoints;
 

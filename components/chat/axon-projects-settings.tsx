@@ -104,15 +104,15 @@ export function AxonProjectsSettings({
   const inputClass =
     "w-full rounded-lg border px-3 py-2 text-[13px] outline-none transition " +
     (isDark
-      ? "border-[#2A2B2F] bg-[#131314] text-[#F1F3F4] placeholder:text-[#757B82] focus:border-[#8AB4F8]"
-      : "border-[#E2E2E0] bg-white text-[#1F1F1F] placeholder:text-[#8E8E8E] focus:border-[#1A73E8]");
+      ? "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:border-[var(--accent)]"
+      : "border-[var(--border-hairline)] bg-white text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:border-[var(--accent)]");
 
   return (
     <>
-      <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>
+      <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + "text-[var(--text-primary)]"}>
         Workspaces
       </h3>
-      <p className={"mt-1 text-[13px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+      <p className={"mt-1 text-[13px] " + "text-[var(--text-muted)]"}>
         Add local coding workspaces. Each workspace can run multiple isolated Axon agents from the sidebar or tab strip.
       </p>
 
@@ -122,15 +122,15 @@ export function AxonProjectsSettings({
             key={project.id}
             className={
               "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 " +
-              (isDark ? "border-[#2A2B2F] bg-[#1F2023]" : "border-[#E2E2E0] bg-[#F5F5F4]")
+              (isDark ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)]" : "border-[var(--border-hairline)] bg-[var(--bg-rail)]")
             }
           >
             <div className="min-w-0">
-              <p className={"text-[13px] font-medium " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>{project.name}</p>
-              <p className={"mt-0.5 break-all text-[12px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>{project.path}</p>
+              <p className={"text-[13px] font-medium " + "text-[var(--text-primary)]"}>{project.name}</p>
+              <p className={"mt-0.5 break-all text-[12px] " + "text-[var(--text-muted)]"}>{project.path}</p>
             </div>
             {project.managed === false ? (
-              <span className={"text-[11px] font-medium " + (isDark ? "text-[#757B82]" : "text-[#8E8E8E]")}>Default</span>
+              <span className={"text-[11px] font-medium " + "text-[var(--text-subtle)]"}>Default</span>
             ) : (
               <button
                 type="button"
@@ -152,11 +152,11 @@ export function AxonProjectsSettings({
 
       <form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={addProject}>
         <label className="space-y-1.5">
-          <span className={"text-[12px] font-medium " + (isDark ? "text-[#DADCE0]" : "text-[#3C4043]")}>Name (optional)</span>
+          <span className={"text-[12px] font-medium " + "text-[var(--text-subtle)]"}>Name (optional)</span>
           <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} placeholder="My app" />
         </label>
         <label className="space-y-1.5">
-          <span className={"text-[12px] font-medium " + (isDark ? "text-[#DADCE0]" : "text-[#3C4043]")}>Absolute project path</span>
+          <span className={"text-[12px] font-medium " + "text-[var(--text-subtle)]"}>Absolute project path</span>
           <input className={inputClass} value={projectPath} onChange={(event) => setProjectPath(event.target.value)} placeholder="C:\\code\\my-app" required />
         </label>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
@@ -166,7 +166,7 @@ export function AxonProjectsSettings({
             onClick={() => void chooseFolder()}
             className={
               "rounded-lg px-3.5 py-2 text-[13px] font-medium transition " +
-              (isDark ? "bg-[#F1F3F4] text-[#131314] hover:bg-white" : "bg-[#1F1F1F] text-white hover:bg-[#3C4043]")
+              (isDark ? "bg-[var(--accent)] text-white hover:bg-white" : "bg-[var(--accent)] text-white hover:bg-[var(--border-strong)]")
             }
           >
             {busy ? "Opening…" : "Choose folder…"}
@@ -178,14 +178,14 @@ export function AxonProjectsSettings({
               className={
                 "rounded-lg border px-3.5 py-2 text-[13px] font-medium transition " +
                 (isDark
-                  ? "border-[#2A2B2F] text-[#DADCE0] hover:bg-[#222326]"
-                  : "border-[#E2E2E0] text-[#1F1F1F] hover:bg-[#EFEFED]")
+                  ? "border-[var(--border-hairline)] text-[var(--text-subtle)] hover:bg-[#222326]"
+                  : "border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]")
               }
             >
               Add from path
             </button>
           ) : null}
-          {status ? <p className={"w-full text-[12px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>{status}</p> : null}
+          {status ? <p className={"w-full text-[12px] " + "text-[var(--text-muted)]"}>{status}</p> : null}
         </div>
       </form>
     </>

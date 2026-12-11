@@ -11,7 +11,7 @@ import type {
   ModelCapabilities,
   ModelOption,
 } from "../../lib/types";
-import { CloseIcon, PaperclipIcon, SendIcon, SlidersIcon, StopIcon, TerminalIcon } from "./ui-icons";
+import { CloseIcon, PaperclipIcon, SendIcon, SlidersIcon, StopIcon } from "./ui-icons";
 import { ModelPicker } from "./model-picker";
 import type { ProviderTheme } from "./providers";
 import { ComposerAttachments } from "./composer-attachments";
@@ -35,8 +35,6 @@ type ChatComposerProps = {
   isUploadingAttachments: boolean;
   isDisabled: boolean;
   canSend: boolean;
-  showOllamaTerminal: boolean;
-  isOllamaTerminalOpen: boolean;
   onAttachFiles: (files: FileList | null) => void;
   onRemoveAttachment: (attachmentId: string) => void;
   onRemovePromptArtifact: (artifactId: string) => void;
@@ -46,7 +44,6 @@ type ChatComposerProps = {
   onSelectEndpoint: (endpointTag: string) => void;
   onRefreshModels: () => void;
   onSettingsChange: (settings: Partial<ChatSettings>) => void;
-  onToggleOllamaTerminal: () => void;
   onStopStreaming: () => void;
   onPromptChange: (value: string) => void;
   onPromptKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -107,8 +104,6 @@ function ChatComposerImpl({
   isUploadingAttachments,
   isDisabled,
   canSend,
-  showOllamaTerminal,
-  isOllamaTerminalOpen,
   onAttachFiles,
   onRemoveAttachment,
   onRemovePromptArtifact,
@@ -118,7 +113,6 @@ function ChatComposerImpl({
   onSelectEndpoint,
   onRefreshModels,
   onSettingsChange,
-  onToggleOllamaTerminal,
   onStopStreaming,
   onPromptChange,
   onPromptKeyDown,
@@ -134,7 +128,7 @@ function ChatComposerImpl({
   const isDark = theme.isDark;
   const chatBackends = backends.filter((backend) => backend.id !== "axon");
   const isWorkMode = selectedBackend === "axon";
-  const attachmentHintClass = isDark ? "text-[#9AA0A6]" : "text-[#5F6368]";
+  const attachmentHintClass = "text-[var(--text-muted)]";
 
   const supportsAnyAttachments =
     modelCapabilities.imageInput ||
@@ -220,20 +214,20 @@ function ChatComposerImpl({
     theme.composer.card +
     (isDragOver
       ? isDark
-        ? " ring-2 ring-[#8AB4F8] ring-offset-2 ring-offset-[#131314]"
-        : " ring-2 ring-[#1A73E8] ring-offset-2 ring-offset-[#F5F5F4]"
+        ? " ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]"
+        : " ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-rail)]"
       : "");
   const promptArtifactDockClass = isDark
     ? "mb-2 grid gap-2 sm:grid-cols-2"
     : "mb-2 grid gap-2 sm:grid-cols-2";
   const promptArtifactCardClass = isDark
-    ? "rounded-lg border border-[#2A2B2F] bg-[#18181A] px-3 py-2"
-    : "rounded-lg border border-[#E2E2E0] bg-[#F5F5F4] px-3 py-2";
-  const promptArtifactMetaClass = isDark ? "text-[#9AA0A6]" : "text-[#5F6368]";
-  const promptArtifactTextClass = isDark ? "text-[#DADCE0]" : "text-[#3C4043]";
+    ? "rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2"
+    : "rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] px-3 py-2";
+  const promptArtifactMetaClass = "text-[var(--text-muted)]";
+  const promptArtifactTextClass = "text-[var(--text-subtle)]";
   const promptArtifactRemoveClass = isDark
-    ? "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#2A2B2F] bg-[#1F2023] text-[#DADCE0] hover:bg-[#2A2B2F]"
-    : "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E2E2E0] bg-white text-[#5F6368] hover:bg-[#EFEFED]";
+    ? "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-subtle)] hover:bg-[var(--border-hairline)]"
+    : "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-white text-[var(--text-muted)] hover:bg-[var(--bg-hover)]";
 
   function promptArtifactExtension(artifact: ChatArtifact) {
     if (artifact.source === "auto-code-bundle") {
@@ -367,21 +361,6 @@ function ChatComposerImpl({
             >
               <PaperclipIcon className="h-4 w-4" />
             </button>
-
-            {showOllamaTerminal ? (
-              <button
-                type="button"
-                className={
-                  isOllamaTerminalOpen ? theme.composer.iconButtonActive : theme.composer.iconButton
-                }
-                onClick={onToggleOllamaTerminal}
-                aria-label={isOllamaTerminalOpen ? "Hide Ollama terminal" : "Show Ollama terminal"}
-                aria-expanded={isOllamaTerminalOpen}
-                aria-controls="ollama-terminal-panel"
-              >
-                <TerminalIcon className="h-4 w-4" />
-              </button>
-            ) : null}
 
             <button
               type="button"
@@ -636,8 +615,6 @@ function areComposerPropsEqual(prev: ChatComposerProps, next: ChatComposerProps)
   if (prev.isUploadingAttachments !== next.isUploadingAttachments) return false;
   if (prev.isDisabled !== next.isDisabled) return false;
   if (prev.canSend !== next.canSend) return false;
-  if (prev.showOllamaTerminal !== next.showOllamaTerminal) return false;
-  if (prev.isOllamaTerminalOpen !== next.isOllamaTerminalOpen) return false;
   if (prev.attachments.length !== next.attachments.length) return false;
 
   for (let index = 0; index < prev.attachments.length; index += 1) {

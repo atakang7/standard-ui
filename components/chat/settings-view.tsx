@@ -81,11 +81,11 @@ export function SettingsView({
               "w-full rounded-lg px-3 py-1.5 text-left text-[13px] font-medium transition " +
               (section === "axon"
                 ? isDark
-                  ? "bg-[#1F2A3C] text-[#F1F3F4]"
-                  : "bg-white text-[#1F1F1F] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                  ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                  : "bg-white text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : isDark
-                  ? "text-[#9AA0A6] hover:bg-[#1F2023] hover:text-[#F1F3F4]"
-                  : "text-[#5F6368] hover:bg-[#E6E6E4] hover:text-[#1F1F1F]")
+                  ? "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]")
             }
             onClick={() => setSection("axon")}
             aria-current={section === "axon" ? "page" : undefined}
@@ -98,11 +98,11 @@ export function SettingsView({
               "w-full rounded-lg px-3 py-1.5 text-left text-[13px] font-medium transition " +
               (section === "general"
                 ? isDark
-                  ? "bg-[#1F2A3C] text-[#F1F3F4]"
-                  : "bg-white text-[#1F1F1F] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                  ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                  : "bg-white text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : isDark
-                  ? "text-[#9AA0A6] hover:bg-[#1F2023] hover:text-[#F1F3F4]"
-                  : "text-[#5F6368] hover:bg-[#E6E6E4] hover:text-[#1F1F1F]")
+                  ? "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]")
             }
             onClick={() => setSection("general")}
             aria-current={section === "general" ? "page" : undefined}
@@ -115,11 +115,11 @@ export function SettingsView({
               "w-full rounded-lg px-3 py-1.5 text-left text-[13px] font-medium transition " +
               (section === "integrations"
                 ? isDark
-                  ? "bg-[#1F2A3C] text-[#F1F3F4]"
-                  : "bg-white text-[#1F1F1F] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                  ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                  : "bg-white text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : isDark
-                  ? "text-[#9AA0A6] hover:bg-[#1F2023] hover:text-[#F1F3F4]"
-                  : "text-[#5F6368] hover:bg-[#E6E6E4] hover:text-[#1F1F1F]")
+                  ? "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]")
             }
             onClick={() => setSection("integrations")}
             aria-current={section === "integrations" ? "page" : undefined}
@@ -131,15 +131,15 @@ export function SettingsView({
         <div
           className={
             "rounded-2xl border px-5 py-5 sm:px-6 " +
-            (isDark ? "border-[#2A2B2F] bg-[#18181A]" : "border-[#E2E2E0] bg-white")
+            (isDark ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)]" : "border-[var(--border-hairline)] bg-white")
           }
         >
           {section === "general" ? (
             <>
-              <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>
+              <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + "text-[var(--text-primary)]"}>
                 Appearance
               </h3>
-              <p className={"mt-1 text-[13px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+              <p className={"mt-1 text-[13px] " + "text-[var(--text-muted)]"}>
                 Select the color mode for your interface.
               </p>
 
@@ -154,11 +154,11 @@ export function SettingsView({
                         "rounded-xl border p-3 text-left transition " +
                         (selected
                           ? isDark
-                            ? "border-[#8AB4F8] bg-[#1F2A3C]"
-                            : "border-[#1A73E8] bg-[#E8F0FE]"
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                            : "border-[var(--accent)] bg-[var(--accent-soft)]"
                           : isDark
-                            ? "border-[#2A2B2F] bg-[#1F2023] hover:bg-[#282A2E]"
-                            : "border-[#E2E2E0] bg-[#F5F5F4] hover:bg-[#EFEFED]")
+                            ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-rail)] hover:bg-[var(--bg-hover)]")
                       }
                       onClick={() => onAppearanceModeSelect(choice.id)}
                       aria-pressed={selected}
@@ -167,33 +167,33 @@ export function SettingsView({
                         className={
                           "mb-3 rounded-lg border p-2 " +
                           (choice.id === "dark"
-                            ? "border-[#2A2B2F] bg-[#131314]"
+                            ? "border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
                             : choice.id === "light"
-                              ? "border-[#E2E2E0] bg-[#F5F5F4]"
+                              ? "border-[var(--border-hairline)] bg-[var(--bg-rail)]"
                               : isDark
-                                ? "border-[#2A2B2F] bg-[#18181A]"
-                                : "border-[#E2E2E0] bg-[#EFEFED]")
+                                ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)]"
+                                : "border-[var(--border-hairline)] bg-[var(--bg-hover)]")
                         }
                       >
                         <div
                           className={
                             "h-1.5 w-12 rounded-full " +
-                            (choice.id === "dark" ? "bg-[#5F6368]" : "bg-[#C4C7C5]")
+                            (choice.id === "dark" ? "bg-[var(--text-muted)]" : "bg-[#C4C7C5]")
                           }
                         />
                         <div
                           className={
                             "mt-2 h-5 rounded-md border " +
                             (choice.id === "dark"
-                              ? "border-[#2A2B2F] bg-[#1F2023]"
-                              : "border-[#E2E2E0] bg-white")
+                              ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)]"
+                              : "border-[var(--border-hairline)] bg-white")
                           }
                         />
                       </div>
-                      <p className={"text-[13px] font-medium " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>
+                      <p className={"text-[13px] font-medium " + "text-[var(--text-primary)]"}>
                         {choice.label}
                       </p>
-                      <p className={"mt-0.5 text-[12px] leading-5 " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+                      <p className={"mt-0.5 text-[12px] leading-5 " + "text-[var(--text-muted)]"}>
                         {choice.note}
                       </p>
                     </button>
@@ -204,18 +204,18 @@ export function SettingsView({
               <div
                 className={
                   "mt-5 rounded-xl border px-4 py-4 " +
-                  (isDark ? "border-[#2A2B2F] bg-[#1F2023]" : "border-[#E2E2E0] bg-[#F5F5F4]")
+                  (isDark ? "border-[var(--border-hairline)] bg-[var(--bg-elevated)]" : "border-[var(--border-hairline)] bg-[var(--bg-rail)]")
                 }
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className={"text-[13px] font-medium " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>
+                  <h4 className={"text-[13px] font-medium " + "text-[var(--text-primary)]"}>
                     Streaming readability pace
                   </h4>
-                  <span className={"text-[12px] tabular-nums " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+                  <span className={"text-[12px] tabular-nums " + "text-[var(--text-muted)]"}>
                     {Math.round(streamReadabilityPace * 100)}%
                   </span>
                 </div>
-                <p className={"mt-1 text-[12px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+                <p className={"mt-1 text-[12px] " + "text-[var(--text-muted)]"}>
                   Lower values slow on-screen token reveal for easier reading.
                 </p>
                 <input
@@ -228,10 +228,10 @@ export function SettingsView({
                     const next = Math.max(45, Math.min(110, Number(event.target.value) || 99));
                     onStreamReadabilityPaceChange(next / 100);
                   }}
-                  className="mt-3 w-full accent-[#1A73E8] dark:accent-[#8AB4F8]"
+                  className="mt-3 w-full accent-[var(--accent)] dark:accent-[var(--accent)]"
                   aria-label="Streaming readability pace"
                 />
-                <div className={"mt-1 flex items-center justify-between text-[11px] " + (isDark ? "text-[#757B82]" : "text-[#8E8E8E]")}>
+                <div className={"mt-1 flex items-center justify-between text-[11px] " + "text-[var(--text-subtle)]"}>
                   <span>Slower</span>
                   <span>Balanced</span>
                   <span>Faster</span>
@@ -244,17 +244,17 @@ export function SettingsView({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + (isDark ? "text-[#F1F3F4]" : "text-[#1F1F1F]")}>
+                  <h3 className={"text-[16px] font-medium tracking-[-0.01em] " + "text-[var(--text-primary)]"}>
                     Third-party Integrations
                   </h3>
-                  <p className={"mt-1 text-[13px] " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]")}>
+                  <p className={"mt-1 text-[13px] " + "text-[var(--text-muted)]"}>
                     Add provider plugins without code changes.
                   </p>
                 </div>
                 <span
                   className={
                     "rounded-full border px-2.5 py-0.5 text-[11px] font-medium " +
-                    (isDark ? "border-[#2A2B2F] text-[#9AA0A6]" : "border-[#E2E2E0] text-[#5F6368]")
+                    "border-[var(--border-hairline)] text-[var(--text-muted)]"
                   }
                 >
                   {providerCountLabel}
@@ -423,7 +423,7 @@ export function SettingsView({
                   <button
                     type="submit"
                     disabled={providerSaveState === "saving"}
-                    className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-50"
+                    className="rounded-lg bg-[var(--accent)] px-4 py-2 text-[13px] font-medium text-white transition hover:opacity-90 disabled:opacity-50"
                   >
                     {providerSaveState === "saving" ? "Saving..." : "Save integration"}
                   </button>

@@ -8,6 +8,6 @@ export async function GET() {
   const backends = listAvailableBackends();
   return NextResponse.json({
     backends,
-    defaultBackend: backends[0]?.id || "ollama",
+    defaultBackend: backends[0]?.id || "openai",
   });
 }
