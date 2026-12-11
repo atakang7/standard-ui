@@ -1,0 +1,3 @@
+image: ghcr.io/atakang7/standard-ui
+port: 3000
+path: /
