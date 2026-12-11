@@ -9,6 +9,7 @@ RUN npm ci
 FROM golang:1.26.2-alpine AS axon
 
 ARG AXON_VERSION=main
+ADD https://api.github.com/repos/atakang7/axon/commits/main /tmp/axon-head.json
 RUN apk add --no-cache git && mkdir -p /out && GOPROXY=direct GOBIN=/out go install github.com/atakang7/axon/v2/cmd/axon@${AXON_VERSION}
 
 FROM node:22-alpine AS builder

@@ -11,7 +11,12 @@ type Pending = { resolve: (value: RuntimeMessage) => void; reject: (error: Error
 
 const ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
 const IDLE_CLOSE_MS = 5 * 60_000;
-const BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
+const LOCAL_BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
+
+/** setup-axon's local build when present (dev), else `axon` on PATH (the Docker image installs it there). */
+function axonBinary() {
+  return process.env.AXON_COMMAND?.trim() || (existsSync(LOCAL_BINARY) ? LOCAL_BINARY : "axon");
+}
 
 function isInside(parent: string, candidate: string) {
   const resolvedParent = path.resolve(parent);
@@ -440,7 +445,7 @@ class AxonWorkspaceRuntime {
   async start() {
     if (this.child && this.ready) return;
     if (this.starting) return this.starting;
-    const command = process.env.AXON_COMMAND?.trim() || BINARY;
+    const command = axonBinary();
     execFile(command, ["--version"], { windowsHide: true, timeout: 5000 }, (err, out) => {
       const v = !err && /\bv\d+\.\d+\.\d+\S*/.exec(String(out));
       if (v && this.meta.axonVersion !== v[0]) { this.meta.axonVersion = v[0]; this.changed(); }
@@ -518,7 +523,7 @@ class AxonWorkspaceRuntime {
   }
 
   private openTerminal() {
-    const command = process.env.AXON_COMMAND?.trim() || BINARY;
+    const command = axonBinary();
     if (process.platform === "win32") {
       const child = spawn("powershell.exe", ["-NoExit", "-Command", "& $args[0]", command], {
         cwd: this.cwd, detached: true, stdio: "ignore", windowsHide: false,
