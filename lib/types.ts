@@ -1,6 +1,6 @@
 export type Project = { id: string; name: string; path: string; managed?: boolean };
 
-export type ProjectSession = { id: string; path: string; title: string; current: boolean; updatedAt: string };
+export type ProjectSession = { id: string; path: string; title: string; cwd?: string; current: boolean; updatedAt: string };
 
 export type ToolStatus = "running" | "done" | "error";
 
@@ -46,3 +46,5 @@ export type OrchestratorMessage = {
   tools?: Array<{ id: string; name: string; args: unknown; status: "running" | "ok" | "error"; data?: unknown; error?: string }>;
   error?: string;
 };
+
+export type GitHubRepo = { fullName: string; name: string; description: string; pushedAt: string; private: boolean; localPath: string };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { OrchestratorSummary, Project, ProjectSession } from "../lib/types";
+import type { GitHubRepo, OrchestratorSummary, Project, ProjectSession } from "../lib/types";
 import { ChevronIcon, FolderIcon, MoonIcon, NetworkIcon, PlusIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
 
 export type View = { kind: "session"; projectId: string } | { kind: "orchestrator"; id?: string };
@@ -9,14 +9,15 @@ export type View = { kind: "session"; projectId: string } | { kind: "orchestrato
 type SidebarProps = {
   view: View;
   projects: Project[];
+  repos: GitHubRepo[];
+  cloning: string;
+  onOpenRepo: (fullName: string) => void;
   sessions: Record<string, ProjectSession[]>;
   orchestrations: OrchestratorSummary[];
   dark: boolean;
   onView: (view: View) => void;
   onNewSession: (projectId: string) => void;
   onSelectSession: (projectId: string, path: string) => void;
-  onAddProject: () => void;
-  onRemoveProject: (id: string) => void;
   onDeleteOrchestration: (id: string) => void;
   onToggleTheme: () => void;
   onCollapse: () => void;
@@ -25,6 +26,35 @@ type SidebarProps = {
 const rowBase = "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)]";
 const rowActive = "bg-[var(--active)] text-[var(--fg)]";
+
+const VISIBLE_PROJECTS = 5;
+
+type Entry = { key: string; name: string; project?: Project; repo?: GitHubRepo };
+
+const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
+
+const matches = (project: Project, repo: GitHubRepo) => samePath(project.path, repo.localPath) || project.name.toLowerCase() === repo.name.toLowerCase();
+
+/** Local-only projects first, then GitHub repos by last push; a cloned repo maps to its project. */
+function projectEntries(projects: Project[], repos: GitHubRepo[]): Entry[] {
+  const fromRepos = repos.map((repo) => ({
+    key: repo.fullName,
+    name: repo.name,
+    repo,
+    project: projects.find((project) => matches(project, repo)),
+  }));
+  const localOnly = projects
+    .filter((project) => !repos.some((repo) => matches(project, repo)))
+    .map((project) => ({ key: project.id, name: project.name, project }));
+  return [...localOnly, ...fromRepos];
+}
+
+function relativeTime(iso: string) {
+  const minutes = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)}h`;
+  return `${Math.round(minutes / 1440)}d`;
+}
 
 function SectionLabel({ children, action }: { children: string; action?: React.ReactNode }) {
   return (
@@ -38,7 +68,11 @@ function SectionLabel({ children, action }: { children: string; action?: React.R
 export function Sidebar(props: SidebarProps) {
   const { view, projects, sessions, orchestrations } = props;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [showAll, setShowAll] = useState(false);
   const activeProject = view.kind === "session" ? view.projectId : "";
+  const { repos, cloning } = props;
+  const entries = projectEntries(projects, repos);
+  const visible = showAll ? entries : entries.slice(0, VISIBLE_PROJECTS);
 
   return (
     <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
@@ -74,24 +108,38 @@ export function Sidebar(props: SidebarProps) {
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <SectionLabel
           action={
-            <button type="button" onClick={props.onAddProject} className="rounded p-0.5 hover:bg-[var(--hover)] hover:text-[var(--fg)]" aria-label="Add project">
-              <PlusIcon size={14} />
-            </button>
+            entries.length > VISIBLE_PROJECTS ? (
+              <button type="button" onClick={() => setShowAll((value) => !value)} className="text-[11.5px] hover:text-[var(--fg)]">
+                {showAll ? "Show less" : `All ${entries.length}`}
+              </button>
+            ) : undefined
           }
         >
           Projects
         </SectionLabel>
-        {!projects.length ? (
-          <button type="button" onClick={props.onAddProject} className={`${rowBase} ${rowIdle} text-[var(--muted)]`}>
-            <FolderIcon size={15} /> Add a project folder
-          </button>
-        ) : null}
-        {projects.map((project) => {
+        {visible.map(({ key, name, project, repo }) => {
+          if (!project) {
+            const busy = cloning === repo!.fullName;
+            return (
+              <button
+                key={key}
+                type="button"
+                disabled={Boolean(cloning)}
+                onClick={() => props.onOpenRepo(repo!.fullName)}
+                title={repo!.description || repo!.fullName}
+                className={`${rowBase} ${rowIdle} text-[var(--muted)]`}
+              >
+                <FolderIcon size={14} className="shrink-0 text-[var(--subtle)]" />
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+                <span className={`text-[11.5px] text-[var(--subtle)] ${busy ? "pulse" : ""}`}>{busy ? "cloning" : relativeTime(repo!.pushedAt)}</span>
+              </button>
+            );
+          }
           const list = sessions[project.id] ?? [];
           const open = !collapsed[project.id];
           const isActive = project.id === activeProject;
           return (
-            <div key={project.id} className="mb-0.5">
+            <div key={key} className="mb-0.5">
               <div className={`${rowBase} ${isActive && !list.length ? rowActive : rowIdle} pr-1`}>
                 <button
                   type="button"
@@ -107,29 +155,19 @@ export function Sidebar(props: SidebarProps) {
                   title={project.path}
                   onClick={() => props.onView({ kind: "session", projectId: project.id })}
                 >
-                  {project.name}
+                  {name}
                 </button>
                 <button
                   type="button"
                   onClick={() => props.onNewSession(project.id)}
                   className="rounded p-1 text-[var(--subtle)] opacity-0 hover:bg-[var(--active)] hover:text-[var(--fg)] group-hover:opacity-100"
-                  aria-label={`New session in ${project.name}`}
+                  aria-label={`New session in ${name}`}
                 >
                   <PlusIcon size={13} />
                 </button>
-                {!project.managed ? (
-                  <button
-                    type="button"
-                    onClick={() => props.onRemoveProject(project.id)}
-                    className="rounded p-1 text-[var(--subtle)] opacity-0 hover:bg-[var(--active)] hover:text-[var(--err)] group-hover:opacity-100"
-                    aria-label={`Remove ${project.name}`}
-                  >
-                    <TrashIcon size={13} />
-                  </button>
-                ) : null}
               </div>
               {open
-                ? list.map((session) => (
+                ? list.slice(0, 8).map((session) => (
                     <button
                       key={session.path}
                       type="button"
