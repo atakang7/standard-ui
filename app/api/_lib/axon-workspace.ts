@@ -1,3 +1,4 @@
+import { openRouterKey } from "./openrouter";
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -451,7 +452,7 @@ class AxonWorkspaceRuntime {
     const args = ["-stdio", ...(this.mode === "agile" ? ["-mode", "agile"] : [])];
     const child = spawn(command, args, {
       cwd: this.cwd,
-      env: { ...process.env, AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: sessionPath },
+      env: { ...process.env, OPENROUTER_API_KEY: openRouterKey(), AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: sessionPath },
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -521,7 +522,7 @@ class AxonWorkspaceRuntime {
     if (process.platform === "win32") {
       const child = spawn("powershell.exe", ["-NoExit", "-Command", "& $args[0]", command], {
         cwd: this.cwd, detached: true, stdio: "ignore", windowsHide: false,
-        env: { ...process.env, AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: this.meta.sessionPath || "" },
+        env: { ...process.env, OPENROUTER_API_KEY: openRouterKey(), AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: this.meta.sessionPath || "" },
       });
       child.unref();
       return;
