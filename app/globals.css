@@ -17,20 +17,21 @@
   font-family: "ClaudeSans";
   src: url("/fonts/claude/claude-ui-400.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 500;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "ClaudeSans";
+  font-family: "ClaudeSerif";
   src: url("/fonts/claude/claude-ui-500.woff2") format("woff2");
   font-style: normal;
-  font-weight: 500;
+  font-weight: 400;
   font-display: swap;
 }
 
 :root {
   /* Claude desktop look: sans UI, white canvas, warm sidebar, clay accent. */
+  --font-display: "ClaudeSerif", Georgia, serif;
   --font-ui: "ClaudeSans", var(--font-inter), Inter, "Segoe UI", system-ui, sans-serif;
   --font-code: var(--font-mono-ui), "Cascadia Code", Consolas, ui-monospace, monospace;
   --standard-flow-width: 48rem;

@@ -51,10 +51,10 @@ function buildTheme(isDark: boolean): ProviderTheme {
       formLanding: "w-full px-4 pb-10 sm:px-6",
       formDocked: "bg-[var(--bg-canvas)] px-4 pb-2 pt-2 sm:px-6",
       card:
-        "mx-auto w-full max-w-[var(--standard-flow-width)] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 shadow-[var(--fast-composer-shadow)] transition focus-within:border-[var(--text-subtle)]",
+        "mx-auto w-full max-w-[var(--standard-flow-width)] rounded-[20px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[var(--fast-composer-shadow)] transition focus-within:border-[var(--text-subtle)]",
       textarea:
-        "min-h-[36px] max-h-40 w-full flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[16px] leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] outline-none disabled:opacity-60",
-      controlsDivider: "flex items-end gap-1.5",
+        "min-h-9 max-h-48 w-full flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[16px] leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] outline-none disabled:opacity-60",
+      controlsDivider: "flex items-end gap-1",
       control:
         "h-7 rounded-md border-0 bg-transparent px-2 text-[13px] text-[var(--text-secondary)] outline-none transition hover:bg-[var(--bg-hover)] disabled:opacity-60",
       backendChip:
@@ -63,10 +63,10 @@ function buildTheme(isDark: boolean): ProviderTheme {
       iconButtonActive:
         "inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] transition",
       stopButton:
-        "inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] transition hover:opacity-85",
+        "inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--text-primary)] text-[var(--bg-canvas)] transition hover:opacity-85",
       regenerateButton: `${iconButton} disabled:cursor-not-allowed disabled:opacity-40`,
       sendButton:
-        "inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[var(--text-subtle)]",
+        "inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[var(--text-subtle)]",
       metaRow:
         "mx-auto mt-1.5 flex w-full max-w-[var(--standard-flow-width)] flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] text-[var(--text-subtle)]",
       settingsPanel:

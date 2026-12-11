@@ -239,16 +239,7 @@ export function ModelPicker({
       >
         <span className="flex min-w-0 items-baseline gap-1.5 truncate text-left">
           <span className="truncate">
-            {selectedModelOption ? formatModelLabel(selectedModelOption) : "Select model…"}
-          </span>
-          <span className={"hidden truncate text-[12px] sm:inline " + mutedClass}>
-            {selectedModelOption
-              ? [priceContextSummary(selectedModelOption), selectedEndpoint
-                ? `via ${endpoints.find((e) => e.id === selectedEndpoint)?.providerName ?? selectedEndpoint}`
-                : ""]
-                  .filter(Boolean)
-                  .join(" · ")
-              : ""}
+            {selectedModelOption ? formatModelLabel(selectedModelOption).replace(/^[^:]+:\s*/, "") : "Select model…"}
           </span>
         </span>
         <svg viewBox="0 0 12 12" className="ml-auto h-3 w-3 shrink-0 opacity-60" aria-hidden="true">
