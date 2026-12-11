@@ -2,6 +2,7 @@ import "./globals.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
+import { ErrorReporter } from "../components/error-reporter";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>
+        <ErrorReporter />
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
