@@ -1,70 +1,13 @@
 import { NextResponse } from "next/server";
-import {
-  getModelCapabilitiesForBackend,
-  listAvailableBackends,
-  listModelEndpoints,
-  listModelsForBackend,
-  parseBackendError,
-} from "../_lib/backends";
+import { listModels } from "../_lib/openrouter";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const requestedBackend = searchParams.get("backend")?.trim() || "";
-  const requestedModel = searchParams.get("model")?.trim() || "";
-  const requestedEndpoints = searchParams.get("endpoints")?.trim() || "";
-
-  const availableBackends = listAvailableBackends();
-  const defaultBackend = availableBackends[0]?.id || "ollama";
-  const backendId = requestedBackend || defaultBackend;
-
-  if (!availableBackends.some((backend) => backend.id === backendId)) {
-    return NextResponse.json(
-      {
-        error: `Backend "${backendId}" is not configured.`,
-      },
-      { status: 400 }
-    );
-  }
-
+export async function GET() {
   try {
-    if (requestedEndpoints && requestedModel) {
-      const endpoints = await listModelEndpoints(backendId, requestedModel);
-      return NextResponse.json({
-        backend: backendId,
-        model: requestedModel,
-        endpoints,
-      });
-    }
-
-    if (requestedModel) {
-      const capabilities = await getModelCapabilitiesForBackend({
-        backendId,
-        modelId: requestedModel,
-        signal: request.signal,
-      });
-      return NextResponse.json({
-        backend: backendId,
-        model: requestedModel,
-        capabilities,
-      });
-    }
-
-    const models = await listModelsForBackend(backendId);
-    return NextResponse.json({
-      backend: backendId,
-      models,
-    });
+    return NextResponse.json({ models: await listModels() });
   } catch (error) {
-    const parsed = parseBackendError(error);
-    return NextResponse.json(
-      {
-        error: parsed.error,
-        details: parsed.details,
-      },
-      { status: parsed.status }
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load models." }, { status: 502 });
   }
 }
