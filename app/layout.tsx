@@ -1,7 +1,7 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { ErrorReporter } from "../components/error-reporter";
 
 const inter = Inter({
@@ -10,9 +10,15 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-mono-ui",
+});
+
 export const metadata = {
   title: "OAI",
-  description: "Clean, extensible workspace and AI agent interface",
+  description: "OpenRouter-native coding agent interface",
 };
 
 const APPEARANCE_MODE_KEY = "standard_llm_appearance_mode_v1";
@@ -66,7 +72,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={inter.variable}
+      className={`${inter.variable} ${mono.variable}`}
       data-color-mode={initialResolvedMode}
       style={{ colorScheme: initialResolvedMode }}
       suppressHydrationWarning

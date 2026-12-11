@@ -1550,12 +1550,10 @@ function resolveOllamaBaseUrl() {
   return "http://localhost:11434";
 }
 
+const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+
 function resolveOpenAIBaseUrl() {
-  if (process.env.OPENAI_BASE_URL) return process.env.OPENAI_BASE_URL;
-  if (!process.env.OPENAI_API_KEY && resolveSharedOpenRouterKey()) {
-    return "https://openrouter.ai/api/v1";
-  }
-  return "https://api.openai.com/v1";
+  return OPENROUTER_BASE_URL;
 }
 
 function readEnvFileValue(filePath: string, key: string) {
@@ -1591,7 +1589,7 @@ function resolveSharedOpenRouterKey() {
 }
 
 function resolveOpenAIApiKey() {
-  return process.env.OPENAI_API_KEY?.trim() || resolveSharedOpenRouterKey();
+  return resolveSharedOpenRouterKey();
 }
 
 function applyOpenAIAuth(headers: Record<string, string>) {
@@ -1600,7 +1598,7 @@ function applyOpenAIAuth(headers: Record<string, string>) {
 }
 
 function resolveOpenAIBackendLabel() {
-  return /openrouter\.ai/i.test(resolveOpenAIBaseUrl()) ? "OpenRouter" : "OpenAI";
+  return "OpenRouter";
 }
 
 
@@ -2234,6 +2232,8 @@ function isBuiltInBackendId(backendId: string): backendId is BuiltInBackendId {
 }
 
 function resolveBackend(backendId: string) {
+  // OpenRouter-only build: every other backend is rejected.
+  if (backendId !== "openai") return null;
   if (isBuiltInBackendId(backendId)) {
     return {
       kind: "built-in" as const,
@@ -2421,74 +2421,14 @@ async function listModelsForProviderPlugin(plugin: ProviderPlugin): Promise<Mode
 }
 
 export function listAvailableBackends(): BackendOption[] {
-  const backends: BackendOption[] = [];
-
-  if (process.env.OLLAMA_ENABLED !== "false") {
-    backends.push({
-      id: "ollama",
-      label: "Ollama",
-      meta: resolveOllamaBaseUrl(),
-      capabilities: OLLAMA_CAPABILITIES,
-    });
-  }
-
-  if (
-    process.env.OPENAI_ENABLED === "true" ||
-    resolveOpenAIApiKey() ||
-    process.env.OPENAI_BASE_URL
-  ) {
-    backends.push({
+  return [
+    {
       id: "openai",
-      label: resolveOpenAIBackendLabel(),
-      meta: resolveOpenAIBaseUrl(),
+      label: "OpenRouter",
+      meta: OPENROUTER_BASE_URL,
       capabilities: OPENAI_CAPABILITIES,
-    });
-  }
-
-  if (process.env.ANTHROPIC_ENABLED === "true" || process.env.ANTHROPIC_API_KEY) {
-    backends.push({
-      id: "anthropic",
-      label: "Anthropic",
-      meta: resolveAnthropicBaseUrl(),
-      capabilities: ANTHROPIC_CAPABILITIES,
-    });
-  }
-
-  if (process.env.AXON_ENABLED !== "false" && isAxonRuntimeConfigured()) {
-    backends.push({
-      id: "axon",
-      label: "Axon",
-      meta: axonRuntimeDescription(),
-      capabilities: AXON_CAPABILITIES,
-    });
-  }
-
-  const providerPlugins = listProviderPlugins();
-  if (providerPlugins.length) {
-    backends.push(
-      ...providerPlugins.map((plugin) => ({
-        id: plugin.id,
-        label: plugin.name,
-        meta: plugin.baseUrl,
-        capabilities: plugin.capabilities,
-      }))
-    );
-  }
-
-  if (resolveOpenAIBackendLabel() === "OpenRouter" && resolveOpenAIApiKey()) {
-    backends.sort((left, right) => (left.id === "openai" ? -1 : right.id === "openai" ? 1 : 0));
-  }
-
-  if (!backends.length) {
-    backends.push({
-      id: "ollama",
-      label: "Ollama",
-      meta: resolveOllamaBaseUrl(),
-      capabilities: OLLAMA_CAPABILITIES,
-    });
-  }
-
-  return backends;
+    },
+  ];
 }
 
 export async function listModelsForBackend(backendId: string): Promise<ModelOption[]> {

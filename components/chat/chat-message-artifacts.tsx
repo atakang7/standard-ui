@@ -148,10 +148,10 @@ export function ArtifactCard({
     : artifact.content;
 
   const copyButtonClass = theme.isDark
-    ? "inline-flex h-6 items-center gap-1 rounded-md border border-[#5f584d] bg-[#2a2722] px-2 text-[11px] text-[#e9e3d8] hover:bg-[#3a342d]"
-    : "inline-flex h-6 items-center gap-1 rounded-md border border-[#5f564b] bg-[#2f2b25] px-2 text-[11px] text-[#e9e3d8] hover:bg-[#3a342d]";
+    ? "inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-hover)] px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--border-strong)]"
+    : "inline-flex h-6 items-center gap-1 rounded-md border border-[#5f564b] bg-[#2f2b25] px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--border-strong)]";
   const panelActionClass = theme.isDark
-    ? "inline-flex h-6 items-center rounded-md border border-[#5f584d] bg-[#2a2722] px-2 text-[11px] text-[#d6cfc3] hover:bg-[#3a342d]"
+    ? "inline-flex h-6 items-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-hover)] px-2 text-[11px] text-[#d6cfc3] hover:bg-[var(--border-strong)]"
     : "inline-flex h-6 items-center rounded-md border border-[#c9c7c0] bg-[#f5f3ec] px-2 text-[11px] text-[#5d584f] hover:bg-[#ece9e1]";
 
   useEffect(() => {

@@ -403,7 +403,7 @@ export function ConnectorsPanel({
             <button
               type="submit"
               disabled={saving}
-              className="w-full rounded-lg bg-[var(--text-primary)] py-1.5 text-[12px] font-medium text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-50"
+              className="w-full rounded-lg bg-[var(--accent)] py-1.5 text-[12px] font-medium text-white transition hover:opacity-90 disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save connector"}
             </button>

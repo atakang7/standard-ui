@@ -30,29 +30,30 @@
 }
 
 :root {
-  --font-ui: var(--font-inter), Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --standard-flow-width: 44rem;
+  /* Claude Code look: monospace chrome, warm neutrals, clay accent. */
+  --font-ui: var(--font-mono-ui), "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-prose: var(--font-inter), Inter, "Segoe UI", system-ui, sans-serif;
+  --standard-flow-width: 48rem;
 
-  /* Semantic design tokens — Light (high-legibility Antigravity contrast) */
-  --bg-canvas: #FFFFFF;
-  --bg-rail: #F7F8FA;
+  --bg-canvas: #FAF9F5;
+  --bg-rail: #F0EEE6;
   --bg-elevated: #FFFFFF;
-  --bg-hover: #EFF1F4;
-  --bg-active: #E8EBF0;
-  --border-hairline: #E5E7EC;
-  --border-strong: #D4D8E0;
-  --text-primary: #111318;
-  --text-secondary: #2D333D;
-  --text-muted: #525B6B;
-  --text-subtle: #6E7787;
-  --accent: #2563EB;
-  --accent-soft: #EFF6FF;
-  --danger: #DC2626;
-  --danger-bg: #FEF2F2;
-  --danger-border: #FECACA;
-  --status-idle: #8E95A2;
-  --status-working: #16A34A;
-  --status-done: #D97706;
+  --bg-hover: #E8E6DC;
+  --bg-active: #E3DFD3;
+  --border-hairline: #E3E0D6;
+  --border-strong: #CFCBBE;
+  --text-primary: #141413;
+  --text-secondary: #3D3D3A;
+  --text-muted: #5E5D59;
+  --text-subtle: #87867F;
+  --accent: #C96442;
+  --accent-soft: rgba(201, 100, 66, 0.12);
+  --danger: #B42318;
+  --danger-bg: #FDF0EE;
+  --danger-border: #F2C4BD;
+  --status-idle: #87867F;
+  --status-working: #C96442;
+  --status-done: #4D7C0F;
 
   --fast-surface-bg: var(--bg-canvas);
   --fast-surface-text: var(--text-primary);
@@ -60,35 +61,34 @@
   --fast-composer-border: var(--border-strong);
   --fast-composer-divider: var(--border-hairline);
   --fast-composer-placeholder: var(--text-subtle);
-  --fast-composer-chip-bg: #F3F4F6;
+  --fast-composer-chip-bg: var(--bg-rail);
   --fast-composer-chip-text: var(--text-muted);
-  --fast-composer-send-bg: #E5E7EB;
-  --fast-composer-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.04);
-  --standard-scrollbar-thumb: rgba(107, 114, 128, 0.24);
-  --standard-scrollbar-thumb-hover: rgba(107, 114, 128, 0.42);
+  --fast-composer-send-bg: var(--accent);
+  --fast-composer-shadow: none;
+  --standard-scrollbar-thumb: rgba(94, 93, 89, 0.22);
+  --standard-scrollbar-thumb-hover: rgba(94, 93, 89, 0.4);
 }
 
 html[data-color-mode="dark"] {
-  /* Semantic design tokens — Dark (high-legibility Antigravity contrast) */
-  --bg-canvas: #0D0E11;
-  --bg-rail: #111317;
-  --bg-elevated: #16181E;
-  --bg-hover: #1B1F27;
-  --bg-active: #222733;
-  --border-hairline: #232732;
-  --border-strong: #323846;
-  --text-primary: #F5F7FA;
-  --text-secondary: #E2E6EE;
-  --text-muted: #A8B0BE;
-  --text-subtle: #868E9C;
-  --accent: #60A5FA;
-  --accent-soft: rgba(96, 165, 250, 0.14);
-  --danger: #F87171;
-  --danger-bg: #241416;
-  --danger-border: #5C2B29;
-  --status-idle: #767F8E;
-  --status-working: #22C55E;
-  --status-done: #EAB308;
+  --bg-canvas: #1F1E1D;
+  --bg-rail: #1A1918;
+  --bg-elevated: #262624;
+  --bg-hover: #2B2A27;
+  --bg-active: #30302E;
+  --border-hairline: #2F2E2B;
+  --border-strong: #3E3D39;
+  --text-primary: #F5F4EE;
+  --text-secondary: #DAD8CE;
+  --text-muted: #A6A39A;
+  --text-subtle: #7D7B74;
+  --accent: #D97757;
+  --accent-soft: rgba(217, 119, 87, 0.16);
+  --danger: #EF6F5E;
+  --danger-bg: #2E1C19;
+  --danger-border: #5A2D26;
+  --status-idle: #7D7B74;
+  --status-working: #D97757;
+  --status-done: #8DB35A;
 
   --fast-surface-bg: var(--bg-canvas);
   --fast-surface-text: var(--text-primary);
@@ -96,13 +96,54 @@ html[data-color-mode="dark"] {
   --fast-composer-border: var(--border-strong);
   --fast-composer-divider: var(--border-hairline);
   --fast-composer-placeholder: var(--text-subtle);
-  --fast-composer-chip-bg: #1C1F26;
+  --fast-composer-chip-bg: var(--bg-active);
   --fast-composer-chip-text: var(--text-muted);
-  --fast-composer-send-bg: #232730;
-  --fast-composer-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
-  --standard-scrollbar-thumb: rgba(156, 163, 175, 0.24);
-  --standard-scrollbar-thumb-hover: rgba(156, 163, 175, 0.4);
+  --fast-composer-send-bg: var(--accent);
+  --fast-composer-shadow: none;
+  --standard-scrollbar-thumb: rgba(166, 163, 154, 0.2);
+  --standard-scrollbar-thumb-hover: rgba(166, 163, 154, 0.36);
 }
+
+/* Claude Code transcript glyphs */
+.cc-prompt { position: relative; }
+.cc-prompt::before {
+  content: ">";
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 1.5rem;
+  pointer-events: none;
+}
+.cc-user { position: relative; }
+.cc-user::before {
+  content: ">";
+  position: absolute;
+  left: 0.6rem;
+  top: 0.5rem;
+  color: var(--text-subtle);
+}
+.cc-assistant::before {
+  content: "●";
+  position: absolute;
+  left: 0;
+  top: 0.1rem;
+  color: var(--accent);
+  font-size: 0.7rem;
+  line-height: 1.5rem;
+}
+.cc-spinner::before {
+  content: "✻ ";
+  display: inline-block;
+  animation: cc-spin 2.4s linear infinite;
+}
+@keyframes cc-spin { to { transform: rotate(360deg); } }
+
+/* Assistant prose stays proportional for readability; chrome stays mono. */
+.cc-assistant .prose,
+.cc-assistant p,
+.cc-assistant li { font-family: var(--font-prose); }
 
 * {
   min-width: 0;

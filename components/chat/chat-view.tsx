@@ -13,7 +13,6 @@ import type {
 } from "../../lib/types";
 import type { ProviderTheme } from "./providers";
 import { ChatMessages } from "./chat-messages";
-import { OllamaTerminal } from "./ollama-terminal";
 import { ChatComposer } from "./chat-composer";
 
 type ChatViewProps = {
@@ -38,9 +37,6 @@ type ChatViewProps = {
   fallbackAttachmentCount: number;
   isUploadingAttachments: boolean;
   canSend: boolean;
-  ollamaTerminalOpen: boolean;
-  onCloseOllamaTerminal: () => void;
-  onToggleOllamaTerminal: () => void;
   onRegenerateFromAssistantMessage: (assistantMessageId: string) => Promise<void> | void;
   onEditUserMessage: (messageId: string, content: string) => Promise<void> | void;
   onAttachFiles: (files: FileList | null) => void;
@@ -81,9 +77,6 @@ export function ChatView(props: ChatViewProps) {
     fallbackAttachmentCount,
     isUploadingAttachments,
     canSend,
-    ollamaTerminalOpen,
-    onCloseOllamaTerminal,
-    onToggleOllamaTerminal,
     onRegenerateFromAssistantMessage,
     onEditUserMessage,
     onAttachFiles,
@@ -118,8 +111,6 @@ export function ChatView(props: ChatViewProps) {
     isUploadingAttachments,
     isDisabled: isStreaming || isUploadingAttachments,
     canSend,
-    showOllamaTerminal: selectedBackend === "ollama",
-    isOllamaTerminalOpen: ollamaTerminalOpen,
     onAttachFiles,
     onRemoveAttachment,
     onRemovePromptArtifact,
@@ -129,7 +120,6 @@ export function ChatView(props: ChatViewProps) {
     onSelectEndpoint,
     onRefreshModels,
     onSettingsChange,
-    onToggleOllamaTerminal,
     onStopStreaming,
     onPromptChange,
     onPromptKeyDown,
@@ -151,14 +141,6 @@ export function ChatView(props: ChatViewProps) {
           streamForActiveThread={streamForActiveThread}
         />
 
-        <OllamaTerminal
-          theme={theme}
-          isOpen={selectedBackend === "ollama" && ollamaTerminalOpen}
-          layout="docked"
-          selectedModel={selectedModel}
-          onClose={onCloseOllamaTerminal}
-        />
-
         <ChatComposer layout="docked" {...composerSharedProps} />
       </>
     );
@@ -171,14 +153,6 @@ export function ChatView(props: ChatViewProps) {
           {theme.copy.heroHeading}
         </h2>
       </div>
-
-      <OllamaTerminal
-        theme={theme}
-        isOpen={selectedBackend === "ollama" && ollamaTerminalOpen}
-        layout="landing"
-        selectedModel={selectedModel}
-        onClose={onCloseOllamaTerminal}
-      />
 
       <ChatComposer layout="landing" {...composerSharedProps} />
     </section>

@@ -182,7 +182,10 @@ export const ChatSidebar = memo(function ChatSidebar({
   return (
     <aside className={className} aria-label="Conversation sidebar">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-3">
-        <span className="text-[13px] font-semibold tracking-[0.04em] text-[var(--text-primary)]">OAI</span>
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+          <span aria-hidden="true" className="text-[var(--accent)]">✻</span>
+          OAI
+        </span>
         <button
           type="button"
           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"

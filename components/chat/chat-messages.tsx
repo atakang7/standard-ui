@@ -202,7 +202,7 @@ function splitReasoningSections(text: string) {
 // ─── Metrics rows ─────────────────────────────────────────────────────────────
 
 function MetricsRows({ metrics, isDark }: { metrics: ChatMessageMetrics | undefined; isDark: boolean }) {
-  const label = "font-medium " + (isDark ? "text-[#9AA0A6]" : "text-[#5F6368]");
+  const label = "font-medium " + "text-[var(--text-muted)]";
   if (!metrics) {
     return (<><span className={label}>Timing:</span><span>Pending</span></>);
   }
@@ -230,25 +230,25 @@ function ReasoningBlock({ reasoning, theme }: { reasoning: string; theme: Provid
   const isDark = theme.isDark;
 
   const detailsClass = isDark
-    ? "mb-2 overflow-hidden rounded-xl border border-[#2A2B2F] bg-[#18181A]"
-    : "mb-2 overflow-hidden rounded-xl border border-[#E2E2E0] bg-white";
+    ? "mb-2 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]"
+    : "mb-2 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-white";
   const summaryClass = isDark
-    ? "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-[#9AA0A6] hover:bg-[#1F2023]"
-    : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-[#5F6368] hover:bg-[#F5F5F4]";
+    ? "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
+    : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-rail)]";
   const bodyClass = isDark
-    ? "space-y-2 border-t border-[#2A2B2F] bg-[#131314] px-3 py-2.5"
-    : "space-y-2 border-t border-[#E2E2E0] bg-[#FAFAFA] px-3 py-2.5";
-  const chunkClass = isDark ? "text-[13px] leading-6 text-[#DADCE0]" : "text-[13px] leading-6 text-[#3C4043]";
-  const dividerClass = isDark ? "border-t border-[#2A2B2F] pt-2" : "border-t border-[#E2E2E0] pt-2";
+    ? "space-y-2 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5"
+    : "space-y-2 border-t border-[var(--border-hairline)] bg-[#FAFAFA] px-3 py-2.5";
+  const chunkClass = "text-[13px] leading-6 text-[var(--text-subtle)]";
+  const dividerClass = "border-t border-[var(--border-hairline)] pt-2";
 
   return (
     <details className={detailsClass} onToggle={(e) => setIsOpen(e.currentTarget.open)}>
       <summary className={summaryClass}>
         <span className="inline-flex items-center gap-2">
-          <span className={"h-1.5 w-1.5 rounded-full " + (isDark ? "bg-[#8AB4F8]" : "bg-[#1A73E8]")} />
+          <span className={"h-1.5 w-1.5 rounded-full " + "bg-[var(--accent)]"} />
           <span>Thinking</span>
         </span>
-        <span className={isDark ? "text-[#9AA0A6]" : "text-[#8E8E8E]"}>{isOpen ? "Hide" : "Show"}</span>
+        <span className={isDark ? "text-[var(--text-muted)]" : "text-[var(--text-subtle)]"}>{isOpen ? "Hide" : "Show"}</span>
       </summary>
       <div className={bodyClass}>
         {sections.map((section, i) => (
