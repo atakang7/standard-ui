@@ -14,6 +14,13 @@ const IDLE_CLOSE_MS = 5 * 60_000;
 const LOCAL_BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
 
 /** setup-axon's local build when present (dev), else `axon` on PATH (the Docker image installs it there). */
+/** With no Axon config (e.g. a fresh container), start on OpenRouter; the picker switches models afterwards. */
+function modelDefaults(): Record<string, string> {
+  const config = path.join(homedir(), ".config", "cortex", "config.yaml");
+  if (process.env.LLM_MODEL || existsSync(config)) return {};
+  return { LLM_PROVIDER: process.env.LLM_PROVIDER || "openrouter", LLM_MODEL: "deepseek/deepseek-v3.2" };
+}
+
 function axonBinary() {
   return process.env.AXON_COMMAND?.trim() || (existsSync(LOCAL_BINARY) ? LOCAL_BINARY : "axon");
 }
@@ -457,7 +464,7 @@ class AxonWorkspaceRuntime {
     const args = ["-stdio", ...(this.mode === "agile" ? ["-mode", "agile"] : [])];
     const child = spawn(command, args, {
       cwd: this.cwd,
-      env: { ...process.env, OPENROUTER_API_KEY: openRouterKey(), AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: sessionPath },
+      env: { ...process.env, ...modelDefaults(), OPENROUTER_API_KEY: openRouterKey(), AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: sessionPath },
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -527,7 +534,7 @@ class AxonWorkspaceRuntime {
     if (process.platform === "win32") {
       const child = spawn("powershell.exe", ["-NoExit", "-Command", "& $args[0]", command], {
         cwd: this.cwd, detached: true, stdio: "ignore", windowsHide: false,
-        env: { ...process.env, OPENROUTER_API_KEY: openRouterKey(), AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: this.meta.sessionPath || "" },
+        env: { ...process.env, ...modelDefaults(), OPENROUTER_API_KEY: openRouterKey(), AXON_DATA_DIR: process.env.AXON_DATA_DIR || ROOT, AXON_SESSION_PATH: this.meta.sessionPath || "" },
       });
       child.unref();
       return;
