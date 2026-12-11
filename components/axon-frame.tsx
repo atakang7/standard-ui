@@ -1,0 +1,161 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Project, WorkspaceSnapshot } from "../lib/types";
+
+const POLL_MS = 700;
+
+type Payload = WorkspaceSnapshot & { hostMessages?: unknown[]; uiVersion?: string; error?: string };
+
+/** Theme tokens handed to Axon's VS Code webview so it matches the OAI shell. */
+const THEME_CSS = `
+  body.vscode-light {
+    --bg:#FFFFFF!important;--sidebar-bg:#F9F8F6!important;--fg:#1F1E1D!important;--muted:#6B6A66!important;
+    --surface-1:#FFFFFF!important;--surface-2:#F9F8F6!important;--surface-3:#EFEEEA!important;--user-box-bg:#F0EEEA!important;
+    --line:#ECEBE7!important;--line-strong:#DEDCD5!important;--hover:#F0EFEB!important;--composer-bg:#FFFFFF!important;
+    --composer-border:#DDDBD3!important;--code-bg:#F7F6F3!important;--inline-code-bg:#F0EEEA!important;
+    --focus:#D97757!important;--accent:#D97757!important;--send-bg:#D97757!important;--send-fg:#FFFFFF!important;
+  }
+  body.vscode-dark {
+    --bg:#262624!important;--sidebar-bg:#1F1E1D!important;--fg:#F5F4EE!important;--muted:#A6A39A!important;
+    --surface-1:#30302E!important;--surface-2:#2D2C2A!important;--surface-3:#393836!important;--user-box-bg:#141413!important;
+    --line:#353432!important;--line-strong:#46453F!important;--hover:#2D2C2A!important;--composer-bg:#30302E!important;
+    --composer-border:#46453F!important;--code-bg:#1F1E1D!important;--inline-code-bg:#2D2C2A!important;
+    --focus:#D97757!important;--accent:#D97757!important;--send-bg:#D97757!important;--send-fg:#FFFFFF!important;
+  }
+  body{background:var(--bg)!important;color:var(--fg)!important;-webkit-font-smoothing:antialiased!important;}
+`;
+
+/**
+ * Axon's own webview (the VS Code extension UI), embedded as-is. The iframe posts commands up,
+ * this frame forwards them to /api/axon/workspace, and every newer snapshot is hydrated back in.
+ * Session lists flow out through onSnapshot so the OAI sidebar stays in sync.
+ */
+export function AxonFrame({
+  project,
+  dark,
+  onSnapshot,
+}: {
+  project: Project;
+  dark: boolean;
+  onSnapshot: (projectId: string, snapshot: WorkspaceSnapshot) => void;
+}) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const revision = useRef(-1);
+  const ready = useRef(false);
+  const darkRef = useRef(dark);
+  const loadedVersion = useRef("");
+  const onSnapshotRef = useRef(onSnapshot);
+  const [uiVersion, setUiVersion] = useState("current");
+  const [hydrated, setHydrated] = useState(false);
+  const [error, setError] = useState("");
+  darkRef.current = dark;
+  onSnapshotRef.current = onSnapshot;
+
+  const srcDoc = useMemo(() => {
+    const v = encodeURIComponent(uiVersion);
+    const mode = darkRef.current ? "dark" : "light";
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/api/axon/ui/webview.css?v=${v}"><style>${THEME_CSS}</style></head>
+<body class="vscode-${mode}"><script src="/api/axon/ui/standard-ui-bridge.js"></script><script src="/api/axon/ui/webview.js?v=${v}"></script></body></html>`;
+  }, [uiVersion]);
+
+  useEffect(() => {
+    frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
+  }, [dark]);
+
+  useEffect(() => {
+    let stopped = false;
+    revision.current = -1;
+    ready.current = false;
+    setHydrated(false);
+    const send = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
+
+    function apply(payload: Payload) {
+      if (payload.uiVersion) {
+        if (!loadedVersion.current) loadedVersion.current = payload.uiVersion;
+        else if (payload.uiVersion !== loadedVersion.current && !payload.state?.busy) {
+          // Axon shipped a new webview: reload the frame with it.
+          loadedVersion.current = payload.uiVersion;
+          ready.current = false;
+          revision.current = -1;
+          setHydrated(false);
+          setUiVersion(payload.uiVersion);
+          return;
+        }
+      }
+      if (typeof payload.revision === "number" && payload.revision > revision.current) {
+        revision.current = payload.revision;
+        onSnapshotRef.current(project.id, payload);
+        send({ type: "hydrate", state: payload.state });
+        if (ready.current) requestAnimationFrame(() => !stopped && setHydrated(true));
+      }
+      for (const message of payload.hostMessages ?? []) send(message);
+    }
+
+    async function request(message?: unknown) {
+      const response = message
+        ? await fetch("/api/axon/workspace", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ projectId: project.id, agentId: "main", message }),
+          })
+        : await fetch(`/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=main`, { cache: "no-store" });
+      const payload = (await response.json()) as Payload;
+      if (!response.ok || payload.error) throw new Error(payload.error || "Axon request failed.");
+      if (!stopped) {
+        setError("");
+        apply(payload);
+      }
+    }
+
+    const fail = (reason: unknown) => !stopped && setError(reason instanceof Error ? reason.message : String(reason));
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow || event.data?.source !== "standard-ui-axon") return;
+      const incoming = event.data.message;
+      if (incoming?.type === "ready") {
+        ready.current = true;
+        revision.current = -1;
+        send({ type: "theme", isDark: darkRef.current });
+      }
+      void request(incoming).catch(fail);
+    };
+
+    window.addEventListener("message", onMessage);
+    void request().catch(fail);
+    const timer = setInterval(() => void request().catch(() => undefined), POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [project.id]);
+
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden">
+      <iframe
+        ref={frameRef}
+        title={`Axon · ${project.name}`}
+        srcDoc={srcDoc}
+        sandbox="allow-scripts"
+        className={`h-full w-full border-0 transition-opacity duration-200 ${hydrated ? "opacity-100" : "opacity-0"}`}
+      />
+      {!hydrated ? (
+        <div className="absolute inset-0 flex items-center justify-center gap-2 text-[13px] text-[var(--muted)]">
+          <span className="spark text-[var(--accent)]">✻</span>
+          Opening {project.name}…
+        </div>
+      ) : null}
+      {error ? (
+        <button
+          type="button"
+          onClick={() => setError("")}
+          className="absolute inset-x-6 top-3 whitespace-pre-wrap rounded-lg bg-[var(--err-soft)] px-3 py-2 text-left text-[13px] text-[var(--err)]"
+        >
+          {error}
+        </button>
+      ) : null}
+    </div>
+  );
+}

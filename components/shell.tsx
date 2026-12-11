@@ -5,7 +5,7 @@ import { api, post } from "../lib/api";
 import type { GitHubRepo, OrchestratorSummary, Project, ProjectSession, WorkspaceSnapshot } from "../lib/types";
 import { SidebarIcon } from "./icons";
 import { OrchestratorView } from "./orchestrator-view";
-import { SessionView } from "./session-view";
+import { AxonFrame } from "./axon-frame";
 import { Sidebar, type View } from "./sidebar";
 
 const THEME_KEY = "standard_llm_appearance_mode_v1";
@@ -155,7 +155,7 @@ export function Shell() {
         ) : null}
 
         {project ? (
-          <SessionView key={`${project.id}-${viewKey}`} project={project} onSnapshot={onSnapshot} />
+          <AxonFrame key={project.id} project={project} dark={dark} onSnapshot={onSnapshot} />
         ) : view.kind === "orchestrator" ? (
           <OrchestratorView
             key={view.id ? `o-${view.id}` : `o-new-${viewKey}`}
