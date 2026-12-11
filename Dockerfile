@@ -28,7 +28,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
-RUN addgroup -S standard && adduser -S standard -G standard
+RUN apk add --no-cache git && addgroup -S standard && adduser -S standard -G standard
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
@@ -37,7 +37,7 @@ COPY --from=builder --chown=standard:standard /app/.next ./.next
 COPY --from=builder --chown=standard:standard /app/public ./public
 COPY --from=axon /out/axon /usr/local/bin/axon
 
-RUN mkdir -p .standard-ui/uploads .standard-ui/axon && chown -R standard:standard .standard-ui
+RUN mkdir -p .standard-ui/repos .standard-ui/axon && chown -R standard:standard .standard-ui
 
 USER standard
 EXPOSE 3000

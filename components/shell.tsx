@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, post } from "../lib/api";
-import type { OrchestratorSummary, Project, ProjectSession, WorkspaceSnapshot } from "../lib/types";
+import type { GitHubRepo, OrchestratorSummary, Project, ProjectSession, WorkspaceSnapshot } from "../lib/types";
 import { SidebarIcon } from "./icons";
 import { OrchestratorView } from "./orchestrator-view";
 import { SessionView } from "./session-view";
@@ -24,6 +24,8 @@ export function Shell() {
   const [dark, setDark] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [error, setError] = useState("");
+  const [repos, setRepos] = useState<GitHubRepo[]>([]);
+  const [cloning, setCloning] = useState("");
 
   const loadProjects = useCallback(async () => {
     const body = await api<{ projects: Project[] }>("/api/axon/projects");
@@ -39,6 +41,7 @@ export function Shell() {
   useEffect(() => {
     setDark(document.documentElement.dataset.colorMode === "dark");
     void loadOrchestrations();
+    api<{ repos: GitHubRepo[] }>("/api/github").then((body) => setRepos(body.repos), () => undefined);
     loadProjects()
       .then((list) => {
         const saved = JSON.parse(localStorage.getItem(VIEW_KEY) || "null") as View | null;
@@ -56,6 +59,15 @@ export function Shell() {
     setSessions((current) => ({ ...current, [projectId]: snapshot.projectSessions }));
   }, []);
 
+  // Axon lists every session it knows; each project shows only its own folder's sessions.
+  const projectSessions = Object.fromEntries(
+    projects.map((project) => {
+      const norm = (value = "") => value.replace(/\\/g, "/").toLowerCase();
+      const own = (sessions[project.id] ?? []).filter((session) => !session.cwd || norm(session.cwd) === norm(project.path));
+      return [project.id, own];
+    }),
+  );
+
   async function run(projectId: string, message: Record<string, unknown>) {
     try {
       onSnapshot(projectId, await workspaceCommand(projectId, message));
@@ -66,22 +78,18 @@ export function Shell() {
     }
   }
 
-  async function addProject() {
+  async function openRepo(fullName: string) {
+    setCloning(fullName);
     try {
-      const picked = await post<{ path?: string; cancelled: boolean }>("/api/axon/projects/pick", {});
-      if (picked.cancelled || !picked.path) return;
-      const { project } = await post<{ project: Project }>("/api/axon/projects", { path: picked.path });
+      const { project } = await post<{ project: Project }>("/api/github", { fullName });
       await loadProjects();
       setView({ kind: "session", projectId: project.id });
+      setViewKey((key) => key + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setCloning("");
     }
-  }
-
-  async function removeProject(id: string) {
-    await api(`/api/axon/projects?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
-    const list = await loadProjects();
-    if (view.kind === "session" && view.projectId === id) setView(list[0] ? { kind: "session", projectId: list[0].id } : { kind: "orchestrator" });
   }
 
   async function deleteOrchestration(id: string) {
@@ -106,7 +114,7 @@ export function Shell() {
         <Sidebar
           view={view}
           projects={projects}
-          sessions={sessions}
+          sessions={projectSessions}
           orchestrations={orchestrations}
           dark={dark}
           onView={(next) => {
@@ -115,8 +123,9 @@ export function Shell() {
           }}
           onNewSession={(projectId) => void run(projectId, { type: "newChat" })}
           onSelectSession={(projectId, path) => void run(projectId, { type: "selectSession", path })}
-          onAddProject={() => void addProject()}
-          onRemoveProject={(id) => void removeProject(id)}
+          repos={repos}
+          cloning={cloning}
+          onOpenRepo={(fullName) => void openRepo(fullName)}
           onDeleteOrchestration={(id) => void deleteOrchestration(id)}
           onToggleTheme={toggleTheme}
           onCollapse={() => setSidebarOpen(false)}
