@@ -18,7 +18,7 @@ const mono = JetBrains_Mono({
 
 export const metadata = {
   title: "OAI",
-  description: "OpenRouter-native coding agent interface",
+  description: "Coding agent workspace for Axon, powered by OpenRouter",
 };
 
 const APPEARANCE_MODE_KEY = "standard_llm_appearance_mode_v1";
@@ -82,9 +82,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ErrorReporter />
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
         {children}
       </body>
     </html>

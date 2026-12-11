@@ -1,235 +1,48 @@
-// ─── Core domain types ────────────────────────────────────────────────────────
+export type Project = { id: string; name: string; path: string; managed?: boolean };
 
-export type Role = "user" | "assistant";
-export type AttachmentKind = "image" | "document" | "audio" | "video" | "text" | "binary";
-export type AppearanceMode = "light" | "dark" | "system";
-export type AppView = "chat" | "settings" | "orchestrator";
+export type ProjectSession = { id: string; path: string; title: string; current: boolean; updatedAt: string };
 
-// ─── Attachments & artifacts ──────────────────────────────────────────────────
+export type ToolStatus = "running" | "done" | "error";
 
-export type ChatAttachment = {
-  id: string;
-  name: string;
-  mimeType: string;
-  sizeBytes: number;
-  kind: AttachmentKind;
-  textPreview?: string;
-};
+/** One renderable piece of an assistant turn, shared by Axon sessions and the orchestrator. */
+export type Block =
+  | { kind: "text"; id: string; text: string }
+  | { kind: "thinking"; id: string; text: string }
+  | { kind: "tool"; id: string; name: string; args: unknown; result: unknown; status: ToolStatus; steps?: string[] }
+  | { kind: "error"; id: string; text: string };
 
-export type ChatArtifact = {
-  id: string;
-  source?: "auto-code-bundle" | "auto-text-bundle";
-  title: string;
-  mimeType: string;
-  sizeBytes: number;
-  createdAt: number;
-  content: string;
-  preview?: string;
-  language?: string;
-  lineCount?: number;
-  charCount?: number;
-};
+export type Turn = { id: string; role: "user" | "assistant"; text: string; blocks: Block[]; running: boolean };
 
-// ─── Messages ─────────────────────────────────────────────────────────────────
+export type Usage = { prompt: number; completion: number; cost: number; cached: number };
 
-export type ChatMessageMetrics = {
-  startedAt: number;
-  firstTokenAt?: number;
-  completedAt?: number;
-  latencyMs?: number;
-  timeToFirstTokenMs?: number;
-  promptTokens?: number;
-  completionTokens?: number;
-  totalTokens?: number;
-  estimatedTokens?: number;
-  tokensPerSecond?: number;
-  tokenSource?: "provider" | "estimate";
-  providerId?: string;
-  modelId?: string;
-};
-
-export type ChatMessage = {
-  id: string;
-  role: Role;
-  content: string;
-  modelContent?: string;
-  reasoning?: string;
-  artifacts?: ChatArtifact[];
-  attachments?: ChatAttachment[];
-  createdAt: number;
-  metrics?: ChatMessageMetrics;
-};
-
-// ─── Threads ──────────────────────────────────────────────────────────────────
-
-export type ChatThread = {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt: number;
-  backend?: string;
-  model?: string;
-  messages: ChatMessage[];
-};
-
-export type ThreadPatchOptions = {
-  allowMessageShrink?: boolean;
-  reason?: string;
-};
-
-// ─── Backend & model config ───────────────────────────────────────────────────
-
-export type BackendCapabilities = {
-  systemPrompt: boolean;
-  temperature: boolean;
-  topP: boolean;
-  topK: boolean;
-  maxTokens: boolean;
-  stopSequences: boolean;
-  seed: boolean;
-  jsonMode: boolean;
-  reasoning: boolean;
-  contextWindow: boolean;
-  repeatPenalty: boolean;
-  keepAlive: boolean;
-};
-
-export type ModelCapabilities = {
-  textInput: boolean;
-  imageInput: boolean;
-  documentInput: boolean;
-  audioInput: boolean;
-  videoInput: boolean;
-  binaryInput: boolean;
-  maxAttachments: number;
-  maxAttachmentBytes: number;
-};
-
-export type BackendOption = {
-  id: string;
-  label: string;
-  meta?: string;
-  capabilities?: BackendCapabilities;
-};
-
-export type ModelOption = {
-  id: string;
-  meta?: string;
-  name?: string;
-  provider?: string;
-  contextWindow?: number;
-  pricing?: {
-    prompt?: number;
-    completion?: number;
+export type WorkspaceSnapshot = {
+  revision: number;
+  activeSessionPath: string;
+  projectSessions: ProjectSession[];
+  state: {
+    busy: boolean;
+    messages: AxonMessage[];
+    meta: { status?: string; provider?: string; model?: string; error?: string; usage?: Partial<Usage>; contextLimit?: number };
   };
-  capabilities?: ModelCapabilities;
 };
 
-// ─── Settings ─────────────────────────────────────────────────────────────────
-
-export type ChatSettings = {
-  systemPrompt: string;
-  temperature: number;
-  topP: number;
-  topK: number;
-  maxTokens: number;
-  stopSequences: string;
-  seed: string;
-  jsonMode: boolean;
-  thinking: "auto" | "low" | "medium" | "high" | "off";
-  contextWindow: number;
-  repeatPenalty: number;
-  keepAlive: string;
-};
-
-// ─── Content parsing ──────────────────────────────────────────────────────────
-
-export type ContentSegment =
-  | { type: "text"; value: string }
-  | { type: "code"; value: string; language: string; isUnterminated?: boolean };
-
-// ─── API / streaming protocol ─────────────────────────────────────────────────
-
-export type RequestMessage = {
-  role: Role;
-  content: string;
-  attachments?: ChatAttachment[];
-};
-
-export type StreamChunk = {
-  message?: { role?: string; content?: string };
-  thinking?: { content?: string };
-  usage?: {
-    promptTokens?: number;
-    completionTokens?: number;
-    totalTokens?: number;
-  };
-  prompt_eval_count?: number;
-  eval_count?: number;
-  total_duration?: number;
-  done?: boolean;
-  error?: string;
-};
-
-// ─── API responses ────────────────────────────────────────────────────────────
-
-export type BackendsResponse = {
-  backends?: BackendOption[];
-  defaultBackend?: string;
-  error?: string;
-};
-
-export type ModelsResponse = {
-  backend?: string;
-  model?: string;
-  models?: ModelOption[];
-  capabilities?: ModelCapabilities;
-  error?: string;
-};
-
-// ─── UI ───────────────────────────────────────────────────────────────────────
-
-export type UiErrorScope = "models" | "chat";
-
-export type UiError = {
-  scope: UiErrorScope;
-  title: string;
-  message: string;
-};
-
-export type UiErrorContext = {
-  providerLabel?: string;
-};
-
-export type ModelEndpointDetail = {
+export type AxonMessage = {
   id: string;
-  name?: string;
-  tag?: string;
-  providerName?: string;
-  contextWindow?: number;
-  maxCompletionTokens?: number;
-  pricing?: {
-    prompt?: number;
-    completion?: number;
-    cacheRead?: number;
-    cacheWrite?: number;
-  };
-  quantization?: string;
+  role: "user" | "assistant";
+  content: string;
   status?: string;
-  supportsImplicitCaching?: boolean;
-  uptimeLast30m?: number;
-  uptimeLast1d?: number;
-  latencyLast30m?: {
-    p50?: number;
-    p90?: number;
-  };
-  throughputLast30m?: {
-    p50?: number;
-    p90?: number;
-  };
-  score?: number;
-  bestOverall?: boolean;
-  bestCache?: boolean;
-  bestSpeed?: boolean;
-  bestValue?: boolean;
+  events?: Array<{ id: string; kind: string; text?: string; name?: string; args?: unknown; result?: unknown; status?: string; steps?: string[] }>;
+};
+
+export type Model = { id: string; name: string; contextLength: number; promptPrice: number; completionPrice: number };
+
+export type OrchestratorSummary = { id: string; title: string; updatedAt: string; messageCount: number };
+
+export type OrchestratorMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  notes?: string[];
+  tools?: Array<{ id: string; name: string; args: unknown; status: "running" | "ok" | "error"; data?: unknown; error?: string }>;
+  error?: string;
 };
