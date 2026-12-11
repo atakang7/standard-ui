@@ -14,4 +14,4 @@ jobs:
         with:
           push: true
           platforms: linux/arm64
-          tags: ghcr.io/${{ github.repository }}:latest
+          tags: ghcr.io/${{ github.repository }}:latest,ghcr.io/${{ github.repository }}:${{ github.sha }}
