@@ -209,6 +209,8 @@ function ChatComposerImpl({
     clearDragState();
   }
 
+  const composerIconButton =
+    "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40";
   const composerCardClass =
     "composer-focus-ring " +
     theme.composer.card +
@@ -302,7 +304,7 @@ function ChatComposerImpl({
 
           <button
             type="button"
-            className={theme.composer.iconButton}
+            className={composerIconButton}
             onClick={() => fileInputRef.current?.click()}
             aria-label="Attach files"
             title="Attach files"
@@ -328,11 +330,11 @@ function ChatComposerImpl({
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              className={theme.composer.iconButton}
+              className={composerIconButton}
               onClick={() => setShowSettings((value) => !value)}
               aria-label={showSettings ? "Hide settings" : "Show settings"}
             >
-              <SlidersIcon className="h-4 w-4" />
+              <SlidersIcon className="h-[18px] w-[18px]" />
             </button>
 
             {isStreaming ? (

@@ -149,7 +149,7 @@ export function ChatView(props: ChatViewProps) {
   return (
     <section className={theme.layout.emptySection}>
       <div className="mx-auto w-full max-w-[var(--standard-flow-width)] px-4 text-center sm:px-6">
-        <h2 className="text-[22px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
+        <h2 className="mb-2 font-[family-name:var(--font-display)] text-[34px] font-normal tracking-[-0.01em] text-[var(--text-primary)]">
           {theme.copy.heroHeading}
         </h2>
       </div>

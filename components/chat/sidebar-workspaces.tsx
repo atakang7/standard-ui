@@ -55,13 +55,13 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
 }: SidebarWorkspacesProps) {
   return (
     <section aria-labelledby="sidebar-projects-heading">
-      <div className="mb-1 flex items-center justify-between px-3 pt-2">
+      <div className="group/header mb-0.5 flex items-center justify-between px-3 pt-2">
         <p id="sidebar-projects-heading" className="text-[13px] font-medium text-[var(--text-muted)]">
           Projects
         </p>
         <button
           type="button"
-          className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] opacity-0 transition group-hover/header:opacity-100 focus:opacity-100 hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
           aria-label="New project"
           title="Add workspace folder"
           disabled={projectBusy}
@@ -88,15 +88,15 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
                   type="button"
                   className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[15px] transition ${
                     isProjectActive
-                      ? "font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                      ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
+                      : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   }`}
                   onClick={() => onSelectAgent(project.id, "main")}
                   title={project.path}
                 >
                   <FolderIcon
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isProjectActive ? "text-[var(--accent)]" : "text-[var(--text-muted)]"
+                    className={`h-4 w-4 shrink-0 ${
+                      "text-[var(--text-muted)]"
                     }`}
                   />
                   <span className={`min-w-0 flex-1 truncate ${project.managed !== false ? "pr-11" : "pr-6"}`}>
@@ -107,7 +107,7 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
                 <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
                   <button
                     type="button"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] opacity-75 transition hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] hover:opacity-100 disabled:opacity-35"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] opacity-0 transition hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-35"
                     onClick={(event) => {
                       event.stopPropagation();
                       onSpawnAgent(project.id);
