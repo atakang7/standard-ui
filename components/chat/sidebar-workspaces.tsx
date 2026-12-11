@@ -55,9 +55,9 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
 }: SidebarWorkspacesProps) {
   return (
     <section aria-labelledby="sidebar-projects-heading">
-      <div className="mb-1 flex items-center justify-between px-2">
-        <p id="sidebar-projects-heading" className="text-[11px] font-medium text-[var(--text-muted)]">
-          Workspaces
+      <div className="mb-1 flex items-center justify-between px-3 pt-2">
+        <p id="sidebar-projects-heading" className="text-[13px] font-medium text-[var(--text-muted)]">
+          Projects
         </p>
         <button
           type="button"
@@ -86,7 +86,7 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
               <div className="group relative">
                 <button
                   type="button"
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] transition ${
+                  className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[15px] transition ${
                     isProjectActive
                       ? "font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                       : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
@@ -145,7 +145,7 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
                           type="button"
                           onClick={() => onSelectAgent(project.id, agent.id)}
                           aria-current={isAgentActive ? "page" : undefined}
-                          className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] transition ${
+                          className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[14px] transition ${
                             isAgentActive
                               ? "bg-[var(--bg-active)] font-medium text-[var(--text-primary)]"
                               : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
@@ -182,7 +182,7 @@ export const SidebarWorkspaces = memo(function SidebarWorkspaces({
         })}
 
         {!projects.length ? (
-          <p className="px-2 py-1 text-[12px] text-[var(--text-subtle)]">No workspaces yet</p>
+          <p className="px-3 py-1 text-[13px] text-[var(--text-subtle)]">No projects yet</p>
         ) : null}
       </div>
     </section>

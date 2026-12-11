@@ -11,7 +11,7 @@ import type {
   ModelCapabilities,
   ModelOption,
 } from "../../lib/types";
-import { CloseIcon, PaperclipIcon, SendIcon, SlidersIcon, StopIcon } from "./ui-icons";
+import { CloseIcon, PlusIcon, SendIcon, SlidersIcon, StopIcon } from "./ui-icons";
 import { ModelPicker } from "./model-picker";
 import type { ProviderTheme } from "./providers";
 import { ComposerAttachments } from "./composer-attachments";
@@ -286,82 +286,46 @@ function ChatComposerImpl({
         <label htmlFor="chat-prompt" className="sr-only">
           Message input
         </label>
-        <textarea
-          id="chat-prompt"
-          ref={textareaRef}
-          data-ignore-global-keys="1"
-          className={theme.composer.textarea}
-          value={prompt}
-          onChange={(event) => onPromptChange(event.target.value)}
-          onKeyDown={onPromptKeyDown}
-          onPaste={onPromptPaste}
-          placeholder={isWorkMode ? "Ask Axon to build, fix, or explore this project..." : theme.copy.promptPlaceholder}
-          rows={1}
-          disabled={isDisabled}
-        />
-
         <div className={theme.composer.controlsDivider}>
-          <div className="flex min-w-0 items-center gap-2">
-            {!isWorkMode ? (
-              <select
-                className={theme.composer.control + " min-w-[6.5rem] max-w-[28vw]"}
-                value={selectedBackend}
-                onChange={(event) => onSelectBackend(event.target.value)}
-                disabled={!chatBackends.length || isStreaming}
-                aria-label="Backend"
-              >
-                {chatBackends.map((backend) => (
-                  <option key={backend.id} value={backend.id}>
-                    {backend.label}
-                  </option>
-                ))}
-              </select>
-            ) : null}
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="sr-only"
+            multiple
+            onChange={(event) => {
+              onAttachFiles(event.currentTarget.files);
+              event.currentTarget.value = "";
+            }}
+            disabled={isStreaming || isDisabled || isUploadingAttachments || !supportsAnyAttachments}
+            data-ignore-global-keys="1"
+          />
 
-            {!isWorkMode ? (
-              <ModelPicker
-                theme={{ control: theme.composer.control, backendChip: theme.composer.backendChip }}
-                isDark={isDark}
-                backends={chatBackends}
-                selectedBackend={selectedBackend}
-                models={models}
-                selectedModel={selectedModel}
-                selectedEndpoint={selectedEndpoint}
-                disabled={!models.length || !selectedBackend || isStreaming}
-                onRefreshModels={onRefreshModels}
-                onSelectModel={onSelectModel}
-                onSelectEndpoint={onSelectEndpoint}
-              />
-            ) : (
-              <span className={theme.composer.backendChip}>Axon · {selectedModelOption?.meta?.split(" — ")[0] || "Project"}</span>
-            )}
-          </div>
+          <button
+            type="button"
+            className={theme.composer.iconButton}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Attach files"
+            title="Attach files"
+            disabled={isStreaming || isDisabled || isUploadingAttachments || !supportsAnyAttachments}
+          >
+            <PlusIcon className="h-5 w-5" />
+          </button>
 
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="sr-only"
-              multiple
-              onChange={(event) => {
-                onAttachFiles(event.currentTarget.files);
-                event.currentTarget.value = "";
-              }}
-              disabled={isStreaming || isDisabled || isUploadingAttachments || !supportsAnyAttachments}
-              data-ignore-global-keys="1"
-            />
+          <textarea
+            id="chat-prompt"
+            ref={textareaRef}
+            data-ignore-global-keys="1"
+            className={theme.composer.textarea}
+            value={prompt}
+            onChange={(event) => onPromptChange(event.target.value)}
+            onKeyDown={onPromptKeyDown}
+            onPaste={onPromptPaste}
+            placeholder={isWorkMode ? "Ask Axon to build, fix, or explore this project..." : theme.copy.promptPlaceholder}
+            rows={1}
+            disabled={isDisabled}
+          />
 
-            <button
-              type="button"
-              className={theme.composer.iconButton}
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach files"
-              title="Attach files"
-              disabled={isStreaming || isDisabled || isUploadingAttachments || !supportsAnyAttachments}
-            >
-              <PaperclipIcon className="h-4 w-4" />
-            </button>
-
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               className={theme.composer.iconButton}
@@ -378,17 +342,17 @@ function ChatComposerImpl({
                 onClick={onStopStreaming}
                 aria-label="Stop generating"
               >
-                  <StopIcon className="h-4 w-4" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className={theme.composer.sendButton}
-                  disabled={!canSend}
-                  aria-label="Send message"
-                >
-                  <SendIcon className="h-4 w-4" />
-                </button>
+                <StopIcon className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className={theme.composer.sendButton}
+                disabled={!canSend}
+                aria-label="Send message"
+              >
+                <SendIcon className="h-4 w-4" />
+              </button>
             )}
           </div>
         </div>
@@ -412,6 +376,42 @@ function ChatComposerImpl({
             ) : null}
           </div>
         )}
+      </div>
+
+      <div className="mx-auto mt-1.5 flex w-full max-w-[var(--standard-flow-width)] items-center justify-end gap-1 px-1">
+            {!isWorkMode && chatBackends.length > 1 ? (
+            <select
+              className={theme.composer.control + " min-w-[6.5rem] max-w-[28vw]"}
+              value={selectedBackend}
+              onChange={(event) => onSelectBackend(event.target.value)}
+              disabled={!chatBackends.length || isStreaming}
+              aria-label="Backend"
+            >
+              {chatBackends.map((backend) => (
+                <option key={backend.id} value={backend.id}>
+                  {backend.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          {!isWorkMode ? (
+            <ModelPicker
+              theme={{ control: theme.composer.control, backendChip: theme.composer.backendChip }}
+              isDark={isDark}
+              backends={chatBackends}
+              selectedBackend={selectedBackend}
+              models={models}
+              selectedModel={selectedModel}
+              selectedEndpoint={selectedEndpoint}
+              disabled={!models.length || !selectedBackend || isStreaming}
+              onRefreshModels={onRefreshModels}
+              onSelectModel={onSelectModel}
+              onSelectEndpoint={onSelectEndpoint}
+            />
+          ) : (
+            <span className={theme.composer.backendChip}>Axon · {selectedModelOption?.meta?.split(" — ")[0] || "Project"}</span>
+          )}
       </div>
 
       {showSettings ? (

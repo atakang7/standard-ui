@@ -13,7 +13,6 @@ type ChatTopbarProps = {
 
 export const ChatTopbar = memo(function ChatTopbar({
   theme,
-  providerLabel,
   threadTitle,
   onOpenMobileSidebar,
 }: ChatTopbarProps) {
@@ -32,7 +31,6 @@ export const ChatTopbar = memo(function ChatTopbar({
         <h2 className={theme.topbar.title}>{threadTitle || "New chat"}</h2>
       </div>
 
-      <span className={theme.topbar.providerBadge}>{providerLabel || theme.providerLabel}</span>
     </header>
   );
 });
