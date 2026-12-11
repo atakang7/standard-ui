@@ -30,7 +30,7 @@ function normalizeAppearanceMode(value: string | undefined): AppearanceMode {
   if (value === "light" || value === "dark" || value === "system") {
     return value;
   }
-  return "dark";
+  return "light";
 }
 
 function resolveServerMode(mode: AppearanceMode): ResolvedMode {

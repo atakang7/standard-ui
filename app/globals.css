@@ -30,30 +30,33 @@
 }
 
 :root {
-  /* Claude Code look: monospace chrome, warm neutrals, clay accent. */
-  --font-ui: var(--font-mono-ui), "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
-  --font-prose: var(--font-inter), Inter, "Segoe UI", system-ui, sans-serif;
+  /* Claude desktop look: sans UI, white canvas, warm sidebar, clay accent. */
+  --font-ui: "ClaudeSans", var(--font-inter), Inter, "Segoe UI", system-ui, sans-serif;
+  --font-code: var(--font-mono-ui), "Cascadia Code", Consolas, ui-monospace, monospace;
   --standard-flow-width: 48rem;
 
-  --bg-canvas: #FAF9F5;
-  --bg-rail: #F0EEE6;
+  --bg-canvas: #FFFFFF;
+  --bg-rail: #F9F8F6;
   --bg-elevated: #FFFFFF;
-  --bg-hover: #E8E6DC;
-  --bg-active: #E3DFD3;
-  --border-hairline: #E3E0D6;
-  --border-strong: #CFCBBE;
-  --text-primary: #141413;
-  --text-secondary: #3D3D3A;
-  --text-muted: #5E5D59;
-  --text-subtle: #87867F;
-  --accent: #C96442;
-  --accent-soft: rgba(201, 100, 66, 0.12);
+  --bg-hover: #EFEEEA;
+  --bg-active: #EAE8E3;
+  --bg-bubble: #F0EEEA;
+  --border-hairline: #ECEBE7;
+  --border-strong: #DEDCD5;
+  --text-primary: #1F1E1D;
+  --text-secondary: #3D3C39;
+  --text-muted: #6B6A66;
+  --text-subtle: #8F8D87;
+  --accent: #D97757;
+  --accent-soft: rgba(217, 119, 87, 0.12);
   --danger: #B42318;
   --danger-bg: #FDF0EE;
   --danger-border: #F2C4BD;
-  --status-idle: #87867F;
-  --status-working: #C96442;
-  --status-done: #4D7C0F;
+  --status-idle: #8F8D87;
+  --status-working: #D97757;
+  --status-done: #2F7D32;
+  --diff-add: #2F7D32;
+  --diff-del: #B42318;
 
   --fast-surface-bg: var(--bg-canvas);
   --fast-surface-text: var(--text-primary);
@@ -64,19 +67,20 @@
   --fast-composer-chip-bg: var(--bg-rail);
   --fast-composer-chip-text: var(--text-muted);
   --fast-composer-send-bg: var(--accent);
-  --fast-composer-shadow: none;
-  --standard-scrollbar-thumb: rgba(94, 93, 89, 0.22);
-  --standard-scrollbar-thumb-hover: rgba(94, 93, 89, 0.4);
+  --fast-composer-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --standard-scrollbar-thumb: rgba(107, 106, 102, 0.22);
+  --standard-scrollbar-thumb-hover: rgba(107, 106, 102, 0.4);
 }
 
 html[data-color-mode="dark"] {
-  --bg-canvas: #1F1E1D;
-  --bg-rail: #1A1918;
-  --bg-elevated: #262624;
-  --bg-hover: #2B2A27;
-  --bg-active: #30302E;
-  --border-hairline: #2F2E2B;
-  --border-strong: #3E3D39;
+  --bg-canvas: #262624;
+  --bg-rail: #1F1E1D;
+  --bg-elevated: #30302E;
+  --bg-hover: #2E2D2B;
+  --bg-active: #383735;
+  --bg-bubble: #141413;
+  --border-hairline: #353432;
+  --border-strong: #45443F;
   --text-primary: #F5F4EE;
   --text-secondary: #DAD8CE;
   --text-muted: #A6A39A;
@@ -89,6 +93,8 @@ html[data-color-mode="dark"] {
   --status-idle: #7D7B74;
   --status-working: #D97757;
   --status-done: #8DB35A;
+  --diff-add: #8DB35A;
+  --diff-del: #EF6F5E;
 
   --fast-surface-bg: var(--bg-canvas);
   --fast-surface-text: var(--text-primary);
@@ -99,51 +105,10 @@ html[data-color-mode="dark"] {
   --fast-composer-chip-bg: var(--bg-active);
   --fast-composer-chip-text: var(--text-muted);
   --fast-composer-send-bg: var(--accent);
-  --fast-composer-shadow: none;
+  --fast-composer-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
   --standard-scrollbar-thumb: rgba(166, 163, 154, 0.2);
   --standard-scrollbar-thumb-hover: rgba(166, 163, 154, 0.36);
 }
-
-/* Claude Code transcript glyphs */
-.cc-prompt { position: relative; }
-.cc-prompt::before {
-  content: ">";
-  position: absolute;
-  left: 0.75rem;
-  top: 0.75rem;
-  color: var(--accent);
-  font-weight: 600;
-  line-height: 1.5rem;
-  pointer-events: none;
-}
-.cc-user { position: relative; }
-.cc-user::before {
-  content: ">";
-  position: absolute;
-  left: 0.6rem;
-  top: 0.5rem;
-  color: var(--text-subtle);
-}
-.cc-assistant::before {
-  content: "●";
-  position: absolute;
-  left: 0;
-  top: 0.1rem;
-  color: var(--accent);
-  font-size: 0.7rem;
-  line-height: 1.5rem;
-}
-.cc-spinner::before {
-  content: "✻ ";
-  display: inline-block;
-  animation: cc-spin 2.4s linear infinite;
-}
-@keyframes cc-spin { to { transform: rotate(360deg); } }
-
-/* Assistant prose stays proportional for readability; chrome stays mono. */
-.cc-assistant .prose,
-.cc-assistant p,
-.cc-assistant li { font-family: var(--font-prose); }
 
 * {
   min-width: 0;

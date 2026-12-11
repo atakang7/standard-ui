@@ -237,11 +237,11 @@ export function ModelPicker({
         aria-expanded={open}
         data-ignore-global-keys="1"
       >
-        <span className="truncate text-left">
-          <span className="block truncate font-medium leading-tight">
+        <span className="flex min-w-0 items-baseline gap-1.5 truncate text-left">
+          <span className="truncate">
             {selectedModelOption ? formatModelLabel(selectedModelOption) : "Select model…"}
           </span>
-          <span className={"block truncate text-[11px] leading-tight " + mutedClass}>
+          <span className={"hidden truncate text-[12px] sm:inline " + mutedClass}>
             {selectedModelOption
               ? [priceContextSummary(selectedModelOption), selectedEndpoint
                 ? `via ${endpoints.find((e) => e.id === selectedEndpoint)?.providerName ?? selectedEndpoint}`
