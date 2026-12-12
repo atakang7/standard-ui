@@ -32,6 +32,7 @@ ENV PORT=3000
 RUN apk add --no-cache git && addgroup -S standard && adduser -S standard -G standard
 
 COPY package.json package-lock.json ./
+COPY next.config.mjs ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder --chown=standard:standard /app/.next ./.next
