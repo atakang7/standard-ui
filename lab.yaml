@@ -3,3 +3,11 @@ port: 3000
 path: /standard-ui
 stripPrefix: false
 probePath: /standard-ui
+# Projects, clones, Axon sessions, prefs and config live on a volume, so restarts keep every thread.
+storage: {size: 10Gi, path: /app/.standard-ui}
+env: {HOME: /app/.standard-ui/home}
+# Axon runs one process per agent thread plus sub-agents: give it room.
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "2", memory: 3Gi}
+quota: {cpu: "2", memory: 4Gi, pods: "5"}
