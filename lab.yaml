@@ -7,8 +7,8 @@ probePath: /standard-ui
 storage: {size: 10Gi, path: /app/.standard-ui}
 env:
   HOME: /app/.standard-ui/home
-  # Council and browser tools use the PC Chrome (Tailscale) first, the lab Chrome if it is off.
-  AXON_CHROME_HUB: "100.98.12.102:19335"
+  # Council and browser tools use the PC Chrome (Tailscale) first, the lab agent-browser Chrome if it is off.
+  AXON_CHROME_HUB: "100.98.12.102:19335,chrome.agent-browser:19335"
 # Axon runs one process per agent thread plus sub-agents: give it room.
 resources:
   requests: {cpu: 100m, memory: 256Mi}
