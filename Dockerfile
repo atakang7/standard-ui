@@ -41,7 +41,7 @@ COPY --from=builder --chown=standard:standard /app/public ./public
 COPY --from=axon /out/axon /usr/local/bin/axon
 COPY --from=axon /out/axon.yaml /app/axon.example.yaml
 
-RUN mkdir -p .standard-ui/repos .standard-ui/axon && chown -R standard:standard .standard-ui /home/standard/.config
+RUN mkdir -p .standard-ui/repos .standard-ui/axon && chown -R standard:standard .standard-ui
 
 USER standard
 EXPOSE 3000
