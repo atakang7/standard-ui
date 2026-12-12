@@ -39,7 +39,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder --chown=standard:standard /app/.next ./.next
 COPY --from=builder --chown=standard:standard /app/public ./public
 COPY --from=axon /out/axon /usr/local/bin/axon
-COPY --from=axon /out/axon.yaml /app/axon.example.yaml
+COPY --from=axon --chmod=644 /out/axon.yaml /app/axon.example.yaml
 
 RUN mkdir -p .standard-ui/repos .standard-ui/axon && chown -R standard:standard .standard-ui
 
