@@ -52,13 +52,32 @@ export function AxonFrame({
   darkRef.current = dark;
   onSnapshotRef.current = onSnapshot;
 
-  const srcDoc = useMemo(() => {
+  // The frame is sandboxed (opaque origin), so it cannot fetch from the lab: inline Axon's assets.
+  const [assets, setAssets] = useState<{ css: string; bridge: string; js: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
     const v = encodeURIComponent(uiVersion);
+    const get = (name: string) =>
+      fetch(`/standard-ui/api/axon/ui/${name}?v=${v}`, { cache: "no-store" }).then((r) => {
+        if (!r.ok) throw new Error(`Axon UI asset ${name} failed (${r.status}).`);
+        return r.text();
+      });
+    Promise.all([get("webview.css"), get("standard-ui-bridge.js"), get("webview.js")])
+      .then(([css, bridge, js]) => !cancelled && setAssets({ css, bridge, js }))
+      .catch((reason) => !cancelled && setError(reason instanceof Error ? reason.message : String(reason)));
+    return () => {
+      cancelled = true;
+    };
+  }, [uiVersion]);
+
+  const srcDoc = useMemo(() => {
+    if (!assets) return "";
+    const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/standard-ui/api/axon/ui/webview.css?v=${v}"><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}"><script src="/standard-ui/api/axon/ui/standard-ui-bridge.js"></script><script src="/standard-ui/api/axon/ui/webview.js?v=${v}"></script></body></html>`;
-  }, [uiVersion]);
+<style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
+<body class="vscode-${mode}">${script(assets.bridge)}${script(assets.js)}</body></html>`;
+  }, [assets]);
 
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
