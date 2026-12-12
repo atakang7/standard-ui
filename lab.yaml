@@ -1,4 +1,5 @@
 image: ghcr.io/atakang7/standard-ui
 port: 3000
-host: standard-ui.lab.atakangul.com
-path: /
+path: /standard-ui
+stripPrefix: false
+probePath: /standard-ui

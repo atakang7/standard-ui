@@ -12,7 +12,7 @@ const THEME_KEY = "standard_llm_appearance_mode_v1";
 const VIEW_KEY = "oai_view_v1";
 
 function workspaceCommand(projectId: string, message: Record<string, unknown>) {
-  return post<WorkspaceSnapshot>("/api/axon/workspace", { projectId, agentId: "main", message });
+  return post<WorkspaceSnapshot>("/standard-ui/api/axon/workspace", { projectId, agentId: "main", message });
 }
 
 export function Shell() {
@@ -28,20 +28,20 @@ export function Shell() {
   const [cloning, setCloning] = useState("");
 
   const loadProjects = useCallback(async () => {
-    const body = await api<{ projects: Project[] }>("/api/axon/projects");
+    const body = await api<{ projects: Project[] }>("/standard-ui/api/axon/projects");
     setProjects(body.projects);
     return body.projects;
   }, []);
 
   const loadOrchestrations = useCallback(async () => {
-    const body = await api<{ sessions: OrchestratorSummary[] }>("/api/orchestrator/sessions").catch(() => ({ sessions: [] }));
+    const body = await api<{ sessions: OrchestratorSummary[] }>("/standard-ui/api/orchestrator/sessions").catch(() => ({ sessions: [] }));
     setOrchestrations(body.sessions);
   }, []);
 
   useEffect(() => {
     setDark(document.documentElement.dataset.colorMode === "dark");
     void loadOrchestrations();
-    api<{ repos: GitHubRepo[] }>("/api/github").then((body) => setRepos(body.repos), () => undefined);
+    api<{ repos: GitHubRepo[] }>("/standard-ui/api/github").then((body) => setRepos(body.repos), () => undefined);
     loadProjects()
       .then((list) => {
         const saved = JSON.parse(localStorage.getItem(VIEW_KEY) || "null") as View | null;
@@ -81,7 +81,7 @@ export function Shell() {
   async function openRepo(fullName: string) {
     setCloning(fullName);
     try {
-      const { project } = await post<{ project: Project }>("/api/github", { fullName });
+      const { project } = await post<{ project: Project }>("/standard-ui/api/github", { fullName });
       await loadProjects();
       setView({ kind: "session", projectId: project.id });
       setViewKey((key) => key + 1);
@@ -93,7 +93,7 @@ export function Shell() {
   }
 
   async function deleteOrchestration(id: string) {
-    await api(`/api/orchestrator/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
+    await api(`/standard-ui/api/orchestrator/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
     await loadOrchestrations();
     if (view.kind === "orchestrator" && view.id === id) setView({ kind: "orchestrator" });
   }
