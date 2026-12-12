@@ -56,8 +56,8 @@ export function AxonFrame({
     const v = encodeURIComponent(uiVersion);
     const mode = darkRef.current ? "dark" : "light";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/api/axon/ui/webview.css?v=${v}"><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}"><script src="/api/axon/ui/standard-ui-bridge.js"></script><script src="/api/axon/ui/webview.js?v=${v}"></script></body></html>`;
+<link rel="stylesheet" href="/standard-ui/api/axon/ui/webview.css?v=${v}"><style>${THEME_CSS}</style></head>
+<body class="vscode-${mode}"><script src="/standard-ui/api/axon/ui/standard-ui-bridge.js"></script><script src="/standard-ui/api/axon/ui/webview.js?v=${v}"></script></body></html>`;
   }, [uiVersion]);
 
   useEffect(() => {
@@ -95,12 +95,12 @@ export function AxonFrame({
 
     async function request(message?: unknown) {
       const response = message
-        ? await fetch("/api/axon/workspace", {
+        ? await fetch("/standard-ui/api/axon/workspace", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ projectId: project.id, agentId: "main", message }),
           })
-        : await fetch(`/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=main`, { cache: "no-store" });
+        : await fetch(`/standard-ui/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=main`, { cache: "no-store" });
       const payload = (await response.json()) as Payload;
       if (!response.ok || payload.error) throw new Error(payload.error || "Axon request failed.");
       if (!stopped) {

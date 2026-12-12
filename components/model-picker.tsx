@@ -8,7 +8,7 @@ import { CheckIcon, ChevronIcon, SearchIcon } from "./icons";
 let modelsPromise: Promise<Model[]> | null = null;
 
 function loadModels() {
-  modelsPromise ??= api<{ models: Model[] }>("/api/models")
+  modelsPromise ??= api<{ models: Model[] }>("/standard-ui/api/models")
     .then((body) => body.models)
     .catch((error) => {
       modelsPromise = null;

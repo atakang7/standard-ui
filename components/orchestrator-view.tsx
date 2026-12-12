@@ -40,7 +40,7 @@ export function OrchestratorView({ sessionId, onSession }: { sessionId?: string;
       setMessages([]);
       return;
     }
-    api<{ session: { messages: OrchestratorMessage[] } }>(`/api/orchestrator/sessions?id=${encodeURIComponent(sessionId)}`)
+    api<{ session: { messages: OrchestratorMessage[] } }>(`/standard-ui/api/orchestrator/sessions?id=${encodeURIComponent(sessionId)}`)
       .then((body) => setMessages(body.session.messages))
       .catch(() => setMessages([]));
   }, [sessionId]);
@@ -62,7 +62,7 @@ export function OrchestratorView({ sessionId, onSession }: { sessionId?: string;
     };
 
     try {
-      const response = await fetch("/api/orchestrator", {
+      const response = await fetch("/standard-ui/api/orchestrator", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model, sessionId: ownSession.current, prompt }),
