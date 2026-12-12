@@ -2,14 +2,14 @@
 
 @font-face {
   font-family: "ClaudeSans";
-  src: url("/fonts/claude/claude-ui-400.woff2") format("woff2");
+  src: url("/standard-ui/fonts/claude/claude-ui-400.woff2") format("woff2");
   font-weight: 400 600;
   font-display: swap;
 }
 
 @font-face {
   font-family: "ClaudeSerif";
-  src: url("/fonts/claude/claude-ui-500.woff2") format("woff2");
+  src: url("/standard-ui/fonts/claude/claude-ui-500.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
