@@ -16,9 +16,19 @@ const LOCAL_BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon
 /** setup-axon's local build when present (dev), else `axon` on PATH (the Docker image installs it there). */
 /** With no Axon config (e.g. a fresh container), start on OpenRouter; the picker switches models afterwards. */
 function modelDefaults(): Record<string, string> {
+  ensureAxonCredentials();
   const config = path.join(homedir(), ".config", "cortex", "config.yaml");
   if (process.env.LLM_MODEL || existsSync(config)) return {};
   return { LLM_PROVIDER: process.env.LLM_PROVIDER || "openrouter", LLM_MODEL: "deepseek/deepseek-v3.2" };
+}
+
+/** Axon refuses to start without ~/.config/axon/.env; in a fresh container, write it from the shared key. */
+function ensureAxonCredentials() {
+  const file = path.join(homedir(), ".config", "axon", ".env");
+  const key = openRouterKey();
+  if (!key || existsSync(file)) return;
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `OPENROUTER_API_KEY=${key}\n`, { mode: 0o600 });
 }
 
 function axonBinary() {
