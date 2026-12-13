@@ -5,16 +5,16 @@ import type { Project, WorkspaceSnapshot } from "../lib/types";
 
 const POLL_MS = 700;
 
-type Payload = WorkspaceSnapshot & { hostMessages?: unknown[]; uiVersion?: string; build?: string; error?: string };
+type Payload = WorkspaceSnapshot & { hostMessages?: Array<{ type: string; projectId?: string; agentId?: string }>; uiVersion?: string; build?: string; error?: string };
 
 /** The server build this page belongs to: the first one it hears from. Outlives project switches. */
 let pageBuild = "";
 
 /** The webview's own state (draft, view), kept for this tab so a reload does not lose it. */
-const savedStateKey = (projectId: string) => `axon_webview_state_${projectId}`;
-function savedState(projectId: string) {
+const savedStateKey = (projectId: string, agentId: string) => `axon_webview_state_${projectId}${agentId === "main" ? "" : `#${agentId}`}`;
+function savedState(projectId: string, agentId: string) {
   try {
-    return sessionStorage.getItem(savedStateKey(projectId)) || "{}";
+    return sessionStorage.getItem(savedStateKey(projectId, agentId)) || "{}";
   } catch {
     return "{}";
   }
@@ -27,28 +27,30 @@ const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?fa
 /**
  * Axon's own webview (the VS Code extension UI), embedded as-is. The iframe posts commands up,
  * this frame forwards them to /api/axon/workspace, and every newer snapshot is hydrated back in.
- * Session lists flow out through onSnapshot so the OAI sidebar stays in sync.
+ * Each thread of a project is its own Axon; picking a chat another thread has open goes to that thread.
  */
 export function AxonFrame({
   project,
+  agentId,
   dark,
-  onSnapshot,
+  onOpenThread,
 }: {
   project: Project;
+  agentId: string;
   dark: boolean;
-  onSnapshot: (projectId: string, snapshot: WorkspaceSnapshot) => void;
+  onOpenThread: (projectId: string, agentId: string) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const revision = useRef(-1);
   const ready = useRef(false);
   const darkRef = useRef(dark);
   const loadedVersion = useRef("");
-  const onSnapshotRef = useRef(onSnapshot);
+  const onOpenThreadRef = useRef(onOpenThread);
   const [uiVersion, setUiVersion] = useState("current");
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
   darkRef.current = dark;
-  onSnapshotRef.current = onSnapshot;
+  onOpenThreadRef.current = onOpenThread;
 
   // The frame is sandboxed (opaque origin), so it cannot fetch from the lab: inline Axon's assets.
   const [assets, setAssets] = useState<{ css: string; bridge: string; js: string } | null>(null);
@@ -74,8 +76,8 @@ export function AxonFrame({
     const mode = darkRef.current ? "dark" : "light";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}">${script(`window.axonSavedState=${savedState(project.id).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
-  }, [assets, project.id]);
+<body class="vscode-${mode}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
+  }, [assets, project.id, agentId]);
 
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
@@ -111,11 +113,13 @@ export function AxonFrame({
       }
       if (typeof payload.revision === "number" && payload.revision > revision.current) {
         revision.current = payload.revision;
-        onSnapshotRef.current(project.id, payload);
         send({ type: "hydrate", state: payload.state });
         if (ready.current) requestAnimationFrame(() => !stopped && setHydrated(true));
       }
-      for (const message of payload.hostMessages ?? []) send(message);
+      for (const message of payload.hostMessages ?? []) {
+        if (message.type === "openThread") onOpenThreadRef.current(String(message.projectId), String(message.agentId));
+        else send(message);
+      }
     }
 
     async function request(message?: unknown) {
@@ -123,9 +127,9 @@ export function AxonFrame({
         ? await fetch("/standard-ui/api/axon/workspace", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ projectId: project.id, agentId: "main", message }),
+            body: JSON.stringify({ projectId: project.id, agentId, message }),
           })
-        : await fetch(`/standard-ui/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=main`, { cache: "no-store" });
+        : await fetch(`/standard-ui/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}`, { cache: "no-store" });
       const payload = (await response.json()) as Payload;
       if (!response.ok || payload.error) throw new Error(payload.error || "Axon request failed.");
       if (!stopped) {
@@ -146,7 +150,7 @@ export function AxonFrame({
       }
       if (incoming?.type === "saveState") {
         try {
-          sessionStorage.setItem(savedStateKey(project.id), JSON.stringify(incoming.state || {}));
+          sessionStorage.setItem(savedStateKey(project.id, agentId), JSON.stringify(incoming.state || {}));
         } catch {
           // storage full or off: only the draft is lost
         }
@@ -156,7 +160,7 @@ export function AxonFrame({
       if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
         const open = incoming.type !== "revealFile";
         const link = document.createElement("a");
-        link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&path=${encodeURIComponent(incoming.path || "")}${open ? "&open=1" : ""}`;
+        link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(incoming.path || "")}${open ? "&open=1" : ""}`;
         if (open) link.target = "_blank";
         else link.download = "";
         link.rel = "noopener";
@@ -174,7 +178,7 @@ export function AxonFrame({
       clearInterval(timer);
       window.removeEventListener("message", onMessage);
     };
-  }, [project.id]);
+  }, [project.id, agentId]);
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">

@@ -1,4 +1,4 @@
-import type { AxonMessage, Block, OrchestratorMessage, ToolStatus, Turn } from "./types";
+import type { AxonMessage, Block, ChatMessage, OrchestratorMessage, ToolStatus, Turn } from "./types";
 
 function toolStatus(raw?: string): ToolStatus {
   if (raw === "error") return "error";
@@ -23,6 +23,15 @@ export function axonTurns(messages: AxonMessage[]): Turn[] {
     if (message.content.trim()) blocks.push({ kind: "text", id: `${message.id}-text`, text: message.content });
     return { id: message.id, role: "assistant", text: "", blocks, running: message.status === "running" };
   });
+}
+
+export function chatTurn(message: ChatMessage, running = false): Turn {
+  if (message.role === "user") return { id: message.id, role: "user", text: message.content, blocks: [], running: false };
+  const blocks: Block[] = [];
+  if (message.thinking?.trim()) blocks.push({ kind: "thinking", id: `${message.id}-thinking`, text: message.thinking });
+  if (message.content.trim()) blocks.push({ kind: "text", id: `${message.id}-text`, text: message.content });
+  if (message.error) blocks.push({ kind: "error", id: `${message.id}-error`, text: message.error });
+  return { id: message.id, role: "assistant", text: "", blocks, running };
 }
 
 export function orchestratorTurn(message: OrchestratorMessage, running = false): Turn {

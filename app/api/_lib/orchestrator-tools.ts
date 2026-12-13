@@ -155,7 +155,7 @@ export async function executeOrchestratorTool(
           id: project.id,
           name: project.name,
           path: project.path,
-          agents: await listProjectAgents(project.id, project.path),
+          agents: listProjectAgents(project.id, project.path),
         }))
       );
       return { ok: true, data: { workspaces } };
@@ -163,7 +163,7 @@ export async function executeOrchestratorTool(
 
     if (call.name === "spawn_agent") {
       const project = await resolveProject(String(args.projectId || ""));
-      const result = await spawnProjectAgent(project.id, project.path);
+      const result = spawnProjectAgent(project.id, project.path);
       return { ok: true, data: { projectId: project.id, projectName: project.name, ...result } };
     }
 
@@ -171,11 +171,11 @@ export async function executeOrchestratorTool(
       const project = await resolveProject(String(args.projectId || ""));
       const agentId = String(args.agentId || "").trim();
       if (!agentId) throw new Error("agentId is required.");
-      const stopped = await stopProjectAgent(project.id, agentId);
+      const stopped = stopProjectAgent(project.id, agentId);
       if (!stopped) throw new Error(`Agent ${agentId} is not running or cannot be stopped.`);
       return {
         ok: true,
-        data: { projectId: project.id, agentId, stopped: true, agents: await listProjectAgents(project.id) },
+        data: { projectId: project.id, agentId, stopped: true, agents: listProjectAgents(project.id, project.path) },
       };
     }
 

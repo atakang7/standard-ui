@@ -1,6 +1,7 @@
 export type Project = { id: string; name: string; path: string; managed?: boolean };
 
-export type ProjectSession = { id: string; path: string; title: string; cwd?: string; current: boolean; updatedAt: string };
+/** One Axon on a project: "main", or a thread added to work alongside it. */
+export type Thread = { id: string; title: string; busy: boolean; status: "idle" | "working" | "done" };
 
 export type ToolStatus = "running" | "done" | "error";
 
@@ -17,8 +18,6 @@ export type Usage = { prompt: number; completion: number; cost: number; cached: 
 
 export type WorkspaceSnapshot = {
   revision: number;
-  activeSessionPath: string;
-  projectSessions: ProjectSession[];
   state: {
     busy: boolean;
     messages: AxonMessage[];
@@ -36,7 +35,8 @@ export type AxonMessage = {
 
 export type Model = { id: string; name: string; contextLength: number; promptPrice: number; completionPrice: number };
 
-export type OrchestratorSummary = { id: string; title: string; updatedAt: string; messageCount: number };
+/** A stored conversation as the sidebar lists it. */
+export type SessionSummary = { id: string; title: string; updatedAt: string; messageCount: number };
 
 export type OrchestratorMessage = {
   id: string;
@@ -46,5 +46,8 @@ export type OrchestratorMessage = {
   tools?: Array<{ id: string; name: string; args: unknown; status: "running" | "ok" | "error"; data?: unknown; error?: string }>;
   error?: string;
 };
+
+/** A plain model chat: no project, no tools. */
+export type ChatMessage = { id: string; role: "user" | "assistant"; content: string; thinking?: string; error?: string; createdAt?: string };
 
 export type GitHubRepo = { fullName: string; name: string; description: string; pushedAt: string; private: boolean; localPath: string };

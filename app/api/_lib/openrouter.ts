@@ -4,6 +4,8 @@ import path from "node:path";
 
 const BASE_URL = "https://openrouter.ai/api/v1";
 const MODELS_TTL_MS = 10 * 60 * 1000;
+/** OpenRouter holds credits for the longest answer allowed, so an open-ended request fails on a low balance. */
+const MAX_ANSWER_TOKENS = 8000;
 
 export type OpenRouterModel = {
   id: string;
@@ -77,4 +79,37 @@ export async function complete(options: { model: string; messages: ChatTurn[]; s
     throw new Error(body.error?.message || `OpenRouter request failed (${response.status}).`);
   }
   return String(body.choices?.[0]?.message?.content ?? "");
+}
+
+/** A completion as it is written: pieces of the model's thinking and of its answer. */
+export async function* streamChat(options: { model: string; messages: ChatTurn[]; signal?: AbortSignal }) {
+  const response = await fetch(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ model: options.model, messages: options.messages, max_tokens: MAX_ANSWER_TOKENS, stream: true }),
+    signal: options.signal,
+  });
+  if (!response.ok || !response.body) {
+    const body = (await response.json().catch(() => ({}))) as any;
+    throw new Error(body.error?.message || `OpenRouter request failed (${response.status}).`);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+      if (!data || data === "[DONE]") continue; // the rest are keep-alive comments
+      const chunk = JSON.parse(data) as any;
+      if (chunk.error) throw new Error(chunk.error.message || "The model stopped with an error.");
+      const delta = chunk.choices?.[0]?.delta ?? {};
+      const part = { text: String(delta.content ?? ""), thinking: String(delta.reasoning ?? "") };
+      if (part.text || part.thinking) yield part;
+    }
+  }
 }

@@ -1,149 +1,74 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import {
-  closeAxonWorkspaceRuntime,
-  getAxonWorkspaceRuntime,
-  peekAxonWorkspaceRuntime,
-} from "./axon-workspace";
+import { closeAxonWorkspaceRuntime, getAxonWorkspaceRuntime, peekAxonWorkspaceRuntime } from "./axon-workspace";
 
-const ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
-const AGENTS_DIR = path.join(ROOT, "agents");
+/**
+ * One Axon runs one chat at a time, so parallel work in a project means more Axons: "main" plus any
+ * number of threads, each its own process and chat in the same folder. A thread stays until it is
+ * closed; its process comes and goes with use, also across server restarts.
+ */
+const THREADS_DIR = path.resolve(process.cwd(), ".standard-ui", "axon", "agents");
 
-type AgentRecord = { id: string; pid: number | null; createdAt: string };
+type ThreadRecord = { id: string; createdAt: string };
 
 export type AgentStatus = "idle" | "working" | "done";
-export type AgentInfo = { id: string; alive: boolean; busy: boolean; status: AgentStatus };
+export type AgentInfo = { id: string; title: string; alive: boolean; busy: boolean; status: AgentStatus };
 
-function globalStore() {
-  const g = globalThis as typeof globalThis & { __standardUiAxonAgents?: Map<string, Map<string, AgentRecord>> };
-  g.__standardUiAxonAgents ??= new Map();
-  return g.__standardUiAxonAgents;
-}
+const threadsFile = (projectId: string) => path.join(THREADS_DIR, `${projectId}.json`);
 
-function agentsFile(projectId: string) {
-  return path.join(AGENTS_DIR, `${projectId}.json`);
-}
-
-function readAgents(projectId: string): Map<string, AgentRecord> {
-  const store = globalStore();
-  if (!store.has(projectId)) {
-    const map = new Map<string, AgentRecord>();
-    try {
-      for (const rec of JSON.parse(readFileSync(agentsFile(projectId), "utf8")) as AgentRecord[]) {
-        if (rec?.id && rec.id !== "main") map.set(rec.id, rec);
-      }
-    } catch {
-      /* first run */
-    }
-    store.set(projectId, map);
-  }
-  return store.get(projectId)!;
-}
-
-function writeAgents(projectId: string) {
-  mkdirSync(AGENTS_DIR, { recursive: true });
-  writeFileSync(agentsFile(projectId), JSON.stringify(Array.from(readAgents(projectId).values()), null, 2));
-}
-
-function isPidAlive(pid: number | null) {
-  if (!pid) return false;
+function readThreads(projectId: string): ThreadRecord[] {
   try {
-    process.kill(pid, 0);
-    return true;
+    const records = JSON.parse(readFileSync(threadsFile(projectId), "utf8")) as ThreadRecord[];
+    return records.filter((record) => record?.id && record.id !== "main");
   } catch {
-    return false;
+    return [];
   }
 }
 
-function nextAgentIndex(agents: Map<string, AgentRecord>): number {
-  let max = 0;
-  for (const id of Array.from(agents.keys())) {
-    const match = /^agent-(\d+)-/.exec(id);
-    if (match) {
-      const n = Number.parseInt(match[1], 10);
-      if (Number.isFinite(n) && n > max) max = n;
-    }
-  }
-  return max + 1;
+function writeThreads(projectId: string, records: ThreadRecord[]) {
+  mkdirSync(THREADS_DIR, { recursive: true });
+  writeFileSync(threadsFile(projectId), JSON.stringify(records, null, 2));
 }
 
-export async function spawnProjectAgent(projectId: string, cwd: string) {
-  const agents = readAgents(projectId);
-  for (const [id, record] of Array.from(agents.entries())) {
-    const runtime = peekAxonWorkspaceRuntime(projectId, id);
-    if (!runtime?.isAlive && !isPidAlive(record.pid)) {
-      agents.delete(id);
-    }
-  }
+function info(projectId: string, cwd: string, id: string): AgentInfo {
+  const runtime = getAxonWorkspaceRuntime(projectId, cwd, id);
+  return { id, title: runtime.title, alive: runtime.isAlive, busy: runtime.isBusy, status: runtime.status };
+}
 
-  const index = nextAgentIndex(agents);
+export function listProjectAgents(projectId: string, cwd: string): AgentInfo[] {
+  return ["main", ...readThreads(projectId).map((record) => record.id)].map((id) => info(projectId, cwd, id));
+}
+
+/** Adds a thread. Its Axon process starts with its first message. */
+export function spawnProjectAgent(projectId: string, cwd: string) {
+  const threads = readThreads(projectId);
+  const index = Math.max(0, ...threads.map((record) => Number(/^agent-(\d+)-/.exec(record.id)?.[1]) || 0)) + 1;
   const agentId = `agent-${index}-${Date.now().toString(36)}`;
-
-  const runtime = getAxonWorkspaceRuntime(projectId, cwd, agentId);
-  await runtime.start();
-  const pid = runtime.child?.pid ?? null;
-
-  agents.set(agentId, { id: agentId, pid, createdAt: new Date().toISOString() });
-  writeAgents(projectId);
-  return { agentId, agents: await listProjectAgents(projectId) };
+  writeThreads(projectId, [...threads, { id: agentId, createdAt: new Date().toISOString() }]);
+  return { agentId, agents: listProjectAgents(projectId, cwd) };
 }
 
-export async function stopProjectAgent(projectId: string, agentId: string) {
+/** The thread nobody has written in yet, or a new one: "+" pressed twice gives one empty thread. */
+export function openProjectThread(projectId: string, cwd: string) {
+  const agents = listProjectAgents(projectId, cwd);
+  const empty = agents.find((agent) => getAxonWorkspaceRuntime(projectId, cwd, agent.id).isEmpty);
+  return empty ? { agentId: empty.id, agents } : spawnProjectAgent(projectId, cwd);
+}
+
+/** Closes a thread and its process. The chat itself stays in Axon's history. */
+export function stopProjectAgent(projectId: string, agentId: string) {
   if (!agentId || agentId === "main") return false;
-  const agents = readAgents(projectId);
-  const record = agents.get(agentId);
-  const closedRuntime = closeAxonWorkspaceRuntime(projectId, agentId);
-  if (record?.pid) {
-    try {
-      process.kill(record.pid);
-    } catch {
-      /* already gone */
-    }
-  }
-  const existed = Boolean(record) || closedRuntime;
-  if (record) {
-    agents.delete(agentId);
-    writeAgents(projectId);
-  }
-  return existed;
+  const threads = readThreads(projectId);
+  const rest = threads.filter((record) => record.id !== agentId);
+  const closed = closeAxonWorkspaceRuntime(projectId, agentId);
+  if (rest.length !== threads.length) writeThreads(projectId, rest);
+  return closed || rest.length !== threads.length;
 }
 
-export async function listProjectAgents(projectId: string, _cwd?: string): Promise<AgentInfo[]> {
-  const agents = readAgents(projectId);
-  let mutated = false;
-  for (const [id, record] of Array.from(agents.entries())) {
-    const runtime = peekAxonWorkspaceRuntime(projectId, id);
-    if (!runtime?.isAlive && !isPidAlive(record.pid)) {
-      agents.delete(id);
-      mutated = true;
-    }
-  }
-  if (mutated) writeAgents(projectId);
-
-  const mainRuntime = peekAxonWorkspaceRuntime(projectId, "main");
-  const list: AgentInfo[] = [
-    {
-      id: "main",
-      alive: mainRuntime?.isAlive ?? false,
-      busy: mainRuntime?.isBusy ?? false,
-      status: mainRuntime?.status ?? "idle",
-    },
-  ];
-
-  for (const record of Array.from(agents.values())) {
-    const runtime = peekAxonWorkspaceRuntime(projectId, record.id);
-    list.push({
-      id: record.id,
-      alive: runtime?.isAlive ?? isPidAlive(record.pid),
-      busy: runtime?.isBusy ?? false,
-      status: runtime?.status ?? "idle",
-    });
-  }
-
-  return list;
+export function hasProjectAgent(projectId: string, agentId: string) {
+  return agentId === "main" || readThreads(projectId).some((record) => record.id === agentId);
 }
 
 export function agentStatus(projectId: string, agentId: string): AgentStatus {
-  const runtime = peekAxonWorkspaceRuntime(projectId, agentId);
-  return runtime?.status ?? "idle";
+  return peekAxonWorkspaceRuntime(projectId, agentId)?.status ?? "idle";
 }

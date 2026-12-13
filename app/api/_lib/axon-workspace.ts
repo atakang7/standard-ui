@@ -2,7 +2,7 @@ import { imagePreview, producedFiles, toolImage, type ToolImage } from "./axon-f
 import { openRouterKey } from "./openrouter";
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -202,12 +202,32 @@ function scanDiskSessions(): DiskSessionMeta[] {
   return results;
 }
 
-/** The project's chat written to last, so a server restart (every update) returns to it. */
-function lastSession(projectId: string): string {
+/** Names an agent's files: the project's main Axon has its plain id, every other thread adds its own. */
+const fileBase = (projectId: string, agentId: string) => (agentId === "main" ? projectId : `${projectId}#${agentId}`);
+const sameFile = (a: string, b: string) => {
+  const key = (file: string) => (process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file));
+  return Boolean(a && b) && key(a) === key(b);
+};
+
+/** Which chat an agent has open, kept on disk so a server restart (every update) returns to it. */
+const openFile = (base: string) => path.join(ROOT, "agents", `${base}.open`);
+function rememberOpen(base: string, sessionPath: string) {
+  mkdirSync(path.join(ROOT, "agents"), { recursive: true });
+  writeFileSync(openFile(base), sessionPath);
+}
+
+/** The chat the agent had open, else its own chat written to last. */
+function lastSession(base: string): string {
+  try {
+    const open = readFileSync(openFile(base), "utf8").trim();
+    if (open && existsSync(open)) return open;
+  } catch {
+    // never switched chats
+  }
   const folder = path.join(ROOT, "workbench");
-  let last = path.join(folder, `${projectId}.json`);
+  let last = path.join(folder, `${base}.json`);
   let newest = 0;
-  const own = new RegExp(`^${projectId}(?:-[0-9a-f]{12})?\\.json$`);
+  const own = new RegExp(`^${base}(?:-[0-9a-f]{12})?\\.json$`);
   try {
     for (const name of readdirSync(folder)) {
       if (!own.test(name)) continue;
@@ -221,12 +241,12 @@ function lastSession(projectId: string): string {
   return last;
 }
 
-/** A chat of this project nobody has written in yet, if there is one. */
-function emptySession(projectId: string, cwd: string): string {
-  const own = new RegExp(`^${projectId}(?:-[0-9a-f]{12})?\\.json$`);
+/** A chat of this agent nobody has written in yet, if there is one. */
+function emptySession(base: string, cwd: string): string {
+  const own = new RegExp(`^${base}(?:-[0-9a-f]{12})?\\.json$`);
   const folder = path.resolve(ROOT, "workbench");
   return scanDiskSessions().find((item) =>
-    item.messageCount === 0 && path.dirname(item.path) === folder && own.test(path.basename(item.path)) && path.resolve(item.cwd || cwd) === path.resolve(cwd),
+    item.messageCount === 0 && path.dirname(item.path) === folder && own.test(path.basename(item.path)) && !agentShowing(item.path) && path.resolve(item.cwd || cwd) === path.resolve(cwd),
   )?.path || "";
 }
 
@@ -248,16 +268,35 @@ class AxonWorkspaceRuntime {
   private messages: any[] = [];
   private events: any[] = [];
   private meta: any;
+  private readonly base: string;
+  private readonly idleTimer: ReturnType<typeof setInterval>;
 
-  constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd, private readonly agentId = "main") {
+  constructor(readonly projectId: string, private cwd: string, private readonly projectRoot = cwd, readonly agentId = "main") {
+    this.base = fileBase(projectId, agentId);
     this.meta = { status: "Ready", cwd, sessions: [], providers: {}, edits: [], usage: {} };
     // Show the session the agent will resume before its process starts.
-    this.meta.sessionPath = agentId === "main" ? lastSession(projectId) : path.join(ROOT, "workbench", `${projectId}#${agentId}.json`);
+    this.meta.sessionPath = lastSession(this.base);
     try { this.loadSessionHistory(); } catch { this.messages = []; }
     // An agent idle for 5 minutes is closed; the next message starts it again.
-    setInterval(() => {
+    this.idleTimer = setInterval(() => {
       if (this.child && !this.runtimeState?.busy && Date.now() - this.lastActive > IDLE_CLOSE_MS) this.close();
-    }, 30_000).unref?.();
+    }, 30_000);
+    this.idleTimer.unref?.();
+  }
+
+  get sessionPath(): string {
+    return this.meta.sessionPath || "";
+  }
+
+  get isEmpty(): boolean {
+    return !this.messages.length;
+  }
+
+  /** The chat's title, or its first words until Axon has named it. */
+  get title(): string {
+    const named = String(this.meta.sessionTitle || "").trim();
+    if (named && named !== "New chat") return named;
+    return extractFirstUserText(this.messages) || "New chat";
   }
 
   get isBusy(): boolean {
@@ -363,8 +402,6 @@ class AxonWorkspaceRuntime {
     };
     return {
       revision: this.revision,
-      projectSessions: sessions,
-      activeSessionPath: this.meta.sessionPath ? path.resolve(this.meta.sessionPath) : "",
       state: { messages: this.messages, busy: Boolean(this.runtimeState.busy), meta: mergedMeta, events: this.events },
     };
   }
@@ -430,6 +467,7 @@ class AxonWorkspaceRuntime {
     if (!sessionPath || !existsSync(sessionPath)) { this.messages = []; return; }
     try {
       const session = JSON.parse(readFileSync(sessionPath, "utf8"));
+      if (session.title) this.meta.sessionTitle = session.title;
       this.messages = (session.messages || []).flatMap((item: any, index: number) => {
         if (item.role !== "user" && item.role !== "assistant") return [];
         const content = typeof item.content === "string"
@@ -493,6 +531,7 @@ class AxonWorkspaceRuntime {
         item = { ...normalized, kind: "tool", reply: this.reply, status: "running", startedAt: Date.now() };
         list.push(item);
       }
+      if (kind !== "tool_call" && item.startedAt) item.ms = Date.now() - item.startedAt;
       if (normalized.name && normalized.name !== "tool") item.name = normalized.name;
       if (normalized.args) item.args = normalized.args;
       if (item.name === "view_image") this.attachImage(item, toolPath(item.args));
@@ -577,7 +616,7 @@ class AxonWorkspaceRuntime {
     const isPathCommand = path.isAbsolute(command) || command.includes("/") || command.includes("\\");
     if (isPathCommand && !existsSync(command)) throw new Error(`Axon executable not found: ${command}`);
     this.starting = new Promise<void>((resolve, reject) => { this.resolveStart = resolve; this.rejectStart = reject; });
-    const sessionPath = this.meta.sessionPath || path.join(ROOT, "workbench", this.agentId === "main" ? `${this.projectId}.json` : `${this.projectId}#${this.agentId}.json`);
+    const sessionPath = this.meta.sessionPath || path.join(ROOT, "workbench", `${this.base}.json`);
     const args = ["-stdio", ...(this.mode === "agile" ? ["-mode", "agile"] : [])];
     const child = spawn(command, args, {
       cwd: this.cwd,
@@ -638,6 +677,13 @@ class AxonWorkspaceRuntime {
     this.ready = false;
   }
 
+  /** Closes for good: the agent is removed, not only idle. */
+  dispose() {
+    clearInterval(this.idleTimer);
+    this.close();
+    rmSync(openFile(this.base), { force: true });
+  }
+
   private openPath(target: unknown, message: string, allowedRoot?: string) {
     const resolved = path.resolve(String(target || ""));
     if (!target || !existsSync(resolved)) throw new Error(message);
@@ -688,19 +734,25 @@ class AxonWorkspaceRuntime {
     else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
     else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
     else if (type === "newChat") {
-      // One empty chat per project: stay in it, or go back to it, before making another.
+      // One empty chat per agent: stay in it, or go back to it, before making another.
       if (!this.messages.length && this.meta.sessionPath) {
         hostMessages.push({ type: "sessionHistory", messages: this.messages });
         return hostMessages;
       }
-      const next = emptySession(this.projectId, this.cwd) || path.join(ROOT, "workbench", `${this.projectId}-${randomBytes(6).toString("hex")}.json`);
-      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; this.changed();
+      const next = emptySession(this.base, this.cwd) || path.join(ROOT, "workbench", `${this.base}-${randomBytes(6).toString("hex")}.json`);
+      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; rememberOpen(this.base, next); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     } else if (type === "selectSession") {
       const sessionPath = path.resolve(String(message.path || ""));
       const dataDir = process.env.AXON_DATA_DIR || ROOT;
       if (!isInside(ROOT, sessionPath) && !isInside(dataDir, sessionPath)) throw new Error("That session is outside the Axon data directory.");
-      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); this.changed();
+      // Two Axons writing one chat would overwrite each other: go to the one that has it open.
+      const holder = agentShowing(sessionPath);
+      if (holder && holder !== this) {
+        hostMessages.push({ type: "openThread", projectId: holder.projectId, agentId: holder.agentId });
+        return hostMessages;
+      }
+      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); rememberOpen(this.base, sessionPath); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     }
     else if (type === "selectModel") await this.command("select_model", { provider: message.provider, model: message.model });
@@ -806,12 +858,13 @@ if (!globalRuntime.__standardUiAxonCleanupRegistered) {
   });
 }
 
-function runtimeKey(projectId: string, agentId = "main") {
-  return agentId === "main" ? projectId : `${projectId}#${agentId}`;
+/** The agent that has this chat open, if any. */
+function agentShowing(sessionPath: string): AxonWorkspaceRuntime | undefined {
+  return Array.from(runtimes.values(), (managed) => managed.runtime).find((runtime) => sameFile(runtime.sessionPath, sessionPath));
 }
 
 export function getAxonWorkspaceRuntime(projectId: string, cwd: string, agentId = "main") {
-  const key = runtimeKey(projectId, agentId);
+  const key = fileBase(projectId, agentId);
   let managed = runtimes.get(key);
   if (!managed) {
     const runtime = new AxonWorkspaceRuntime(projectId, cwd, cwd, agentId);
@@ -822,14 +875,14 @@ export function getAxonWorkspaceRuntime(projectId: string, cwd: string, agentId 
 }
 
 export function peekAxonWorkspaceRuntime(projectId: string, agentId = "main"): AxonWorkspaceRuntime | null {
-  return runtimes.get(runtimeKey(projectId, agentId))?.runtime ?? null;
+  return runtimes.get(fileBase(projectId, agentId))?.runtime ?? null;
 }
 
 export function closeAxonWorkspaceRuntime(projectId: string, agentId = "main"): boolean {
-  const key = runtimeKey(projectId, agentId);
+  const key = fileBase(projectId, agentId);
   const managed = runtimes.get(key);
   if (!managed) return false;
-  managed.runtime.close();
+  managed.runtime.dispose();
   runtimes.delete(key);
   return true;
 }

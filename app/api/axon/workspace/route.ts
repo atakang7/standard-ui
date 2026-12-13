@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { hasProjectAgent } from "../../_lib/axon-agents";
 import { getAxonProject } from "../../_lib/axon-projects";
 import { getAxonUiVersion } from "../../_lib/axon-ui-updater";
 import { getAxonWorkspaceRuntime } from "../../_lib/axon-workspace";
@@ -20,6 +21,7 @@ const BUILD = (() => {
 async function resolveRuntime(projectId: string, agentId = "main") {
   const project = await getAxonProject(projectId);
   if (!project) throw new Error("Axon project not found.");
+  if (!hasProjectAgent(project.id, agentId)) throw new Error("That thread was closed.");
   return getAxonWorkspaceRuntime(project.id, project.path, agentId);
 }
 

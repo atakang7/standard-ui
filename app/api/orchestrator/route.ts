@@ -1,12 +1,10 @@
 import { complete, type ChatTurn } from "../_lib/openrouter";
 import {
-  createOrchestratorSession,
-  deriveSessionTitle,
-  getOrchestratorSession,
-  saveOrchestratorSession,
+  orchestratorSessions,
   type OrchestratorSessionMessage,
   type OrchestratorToolStep,
 } from "../_lib/orchestrator-sessions";
+import { titleFrom } from "../_lib/session-store";
 import {
   buildOrchestratorSystemPrompt,
   executeOrchestratorTool,
@@ -27,15 +25,15 @@ export async function POST(request: Request) {
   if (!model || !prompt) return Response.json({ error: "Model and prompt are required." }, { status: 400 });
 
   let session =
-    (body.sessionId && (await getOrchestratorSession(body.sessionId))) ||
-    (await createOrchestratorSession(deriveSessionTitle(prompt)));
+    (body.sessionId && (await orchestratorSessions.get(body.sessionId))) ||
+    (await orchestratorSessions.create(titleFrom(prompt)));
   const userRecord: OrchestratorSessionMessage = {
     id: `u-${Date.now().toString(36)}`,
     role: "user",
     content: prompt,
     createdAt: new Date().toISOString(),
   };
-  session = await saveOrchestratorSession({ ...session, messages: [...session.messages, userRecord] });
+  session = await orchestratorSessions.save({ ...session, messages: [...session.messages, userRecord] });
 
   const history: ChatTurn[] = session.messages
     .filter((m) => m.content.trim())
@@ -98,8 +96,8 @@ export async function POST(request: Request) {
         error = caught instanceof Error ? caught.message : "Orchestrator failed.";
         emit({ type: "error", message: error });
       } finally {
-        const latest = (await getOrchestratorSession(started.id)) ?? started;
-        await saveOrchestratorSession({
+        const latest = (await orchestratorSessions.get(started.id)) ?? started;
+        await orchestratorSessions.save({
           ...latest,
           messages: [
             ...latest.messages,

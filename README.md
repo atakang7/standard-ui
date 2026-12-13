@@ -3,11 +3,13 @@
 A Claude Code-style web UI for [Axon](https://github.com/atakang7/axon) coding agents, powered only by OpenRouter.
 
 ```
-browser ── Shell ─┬─ Session view ──► /api/axon/workspace ──► Axon (latest @main) ──► OpenRouter
+browser ── Shell ─┬─ Axon frame ───► /api/axon/workspace ──► one Axon per thread ──► OpenRouter
+                  ├─ Chat ─────────► /api/chat ────────────► OpenRouter
                   └─ Orchestrator ──► /api/orchestrator ──► OpenRouter ⇄ tools ──► Axon agents
 ```
 
-- **Sessions:** one Axon agent per project folder. The transcript shows every thinking block, tool call (args and output) and reply.
+- **Projects:** Axon's own UI on a project folder, history included. `+` runs another Axon on the same folder; each thread is its own process and chat, and stays until closed.
+- **Chats:** a plain conversation with a model: no project, no tools.
 - **Orchestrator:** an OpenRouter model that plans work and drives Axon agents across your projects.
 - **Models:** any OpenRouter model, searchable from the composer.
 
@@ -25,9 +27,11 @@ The OpenRouter key is read from `~/.config/axon/.env`, the same file Axon uses. 
 | Path | What |
 | --- | --- |
 | `components/shell.tsx` | Layout, view state, projects |
-| `components/session-view.tsx` | Axon session: polls snapshots, sends commands |
+| `components/axon-frame.tsx` | Axon's webview for one thread: polls snapshots, sends commands |
+| `components/chat-view.tsx` | Plain model chat |
 | `components/orchestrator-view.tsx` | Streams orchestrator NDJSON |
 | `components/transcript.tsx` | Claude Code-style turns, tool rows, status line |
+| `app/api/_lib/axon-agents.ts` | A project's threads |
 | `app/api/_lib/axon-workspace.ts` | Axon process runtime |
 | `app/api/_lib/orchestrator-tools.ts` | Tools the orchestrator can call |
 | `app/api/_lib/openrouter.ts` | Key, model list, completions |

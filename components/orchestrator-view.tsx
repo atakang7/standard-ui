@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
+import { streamLines } from "../lib/ndjson";
 import { orchestratorTurn } from "../lib/turns";
 import type { OrchestratorMessage, Turn } from "../lib/types";
 import { Composer } from "./composer";
@@ -62,44 +63,25 @@ export function OrchestratorView({ sessionId, onSession }: { sessionId?: string;
     };
 
     try {
-      const response = await fetch("/standard-ui/api/orchestrator", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, sessionId: ownSession.current, prompt }),
-        signal: controller.signal,
+      await streamLines<StreamEvent>("/standard-ui/api/orchestrator", { model, sessionId: ownSession.current, prompt }, controller.signal, (event) => {
+        if (event.type === "session") {
+          ownSession.current = event.id;
+          onSession(event.id);
+        } else if (event.type === "status") setStatus(event.text);
+        else if (event.type === "note") update((m) => ({ ...m, notes: [...(m.notes ?? []), event.text] }));
+        else if (event.type === "tool_call") {
+          setStatus(`Running ${event.name}`);
+          update((m) => ({ ...m, tools: [...(m.tools ?? []), { id: event.id, name: event.name, args: event.args, status: "running" }] }));
+        } else if (event.type === "tool_result") {
+          update((m) => ({
+            ...m,
+            tools: (m.tools ?? []).map((tool) =>
+              tool.id === event.id ? { ...tool, status: event.ok ? "ok" : "error", data: event.data, error: event.error } : tool,
+            ),
+          }));
+        } else if (event.type === "reply") update((m) => ({ ...m, content: event.text }));
+        else if (event.type === "error") update((m) => ({ ...m, error: event.message }));
       });
-      if (!response.ok || !response.body) throw new Error((await response.json().catch(() => ({}))).error || `Request failed (${response.status})`);
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const event = JSON.parse(line) as StreamEvent;
-          if (event.type === "session") {
-            ownSession.current = event.id;
-            onSession(event.id);
-          } else if (event.type === "status") setStatus(event.text);
-          else if (event.type === "note") update((m) => ({ ...m, notes: [...(m.notes ?? []), event.text] }));
-          else if (event.type === "tool_call") {
-            setStatus(`Running ${event.name}`);
-            update((m) => ({ ...m, tools: [...(m.tools ?? []), { id: event.id, name: event.name, args: event.args, status: "running" }] }));
-          } else if (event.type === "tool_result") {
-            update((m) => ({
-              ...m,
-              tools: (m.tools ?? []).map((tool) =>
-                tool.id === event.id ? { ...tool, status: event.ok ? "ok" : "error", data: event.data, error: event.error } : tool,
-              ),
-            }));
-          } else if (event.type === "reply") update((m) => ({ ...m, content: event.text }));
-          else if (event.type === "error") update((m) => ({ ...m, error: event.message }));
-        }
-      }
     } catch (caught) {
       const aborted = controller.signal.aborted;
       update((m) => ({ ...m, error: aborted ? "Interrupted" : caught instanceof Error ? caught.message : String(caught) }));
