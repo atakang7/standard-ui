@@ -188,7 +188,8 @@ function scanDiskSessions(): DiskSessionMeta[] {
           cwd: String(parsed?.cwd || "").trim(),
           updatedAt: String(parsed?.updated_at || stat.mtime.toISOString()),
           mtimeMs: stat.mtimeMs,
-          messageCount: msgs.length,
+          // A chat nobody wrote in still holds the system prompt, so only the user's messages count.
+          messageCount: msgs.filter((item: any) => item?.role === "user").length,
         };
         diskSessionCache.set(fullPath, { mtimeMs: stat.mtimeMs, meta });
         results.push(meta);
@@ -218,6 +219,15 @@ function lastSession(projectId: string): string {
     // no chats yet
   }
   return last;
+}
+
+/** A chat of this project nobody has written in yet, if there is one. */
+function emptySession(projectId: string, cwd: string): string {
+  const own = new RegExp(`^${projectId}(?:-[0-9a-f]{12})?\\.json$`);
+  const folder = path.resolve(ROOT, "workbench");
+  return scanDiskSessions().find((item) =>
+    item.messageCount === 0 && path.dirname(item.path) === folder && own.test(path.basename(item.path)) && path.resolve(item.cwd || cwd) === path.resolve(cwd),
+  )?.path || "";
 }
 
 class AxonWorkspaceRuntime {
@@ -329,6 +339,7 @@ class AxonWorkspaceRuntime {
         cwd: String(item.cwd || "").trim(),
         updatedAt,
         sortMs: Number.isFinite(parsedMs) ? parsedMs : 0,
+        messageCount: typeof item.turn === "number" ? item.turn : undefined,
         current: Boolean(item.current),
       });
     }
@@ -677,7 +688,12 @@ class AxonWorkspaceRuntime {
     else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
     else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
     else if (type === "newChat") {
-      const next = path.join(ROOT, "workbench", `${this.projectId}-${randomBytes(6).toString("hex")}.json`);
+      // One empty chat per project: stay in it, or go back to it, before making another.
+      if (!this.messages.length && this.meta.sessionPath) {
+        hostMessages.push({ type: "sessionHistory", messages: this.messages });
+        return hostMessages;
+      }
+      const next = emptySession(this.projectId, this.cwd) || path.join(ROOT, "workbench", `${this.projectId}-${randomBytes(6).toString("hex")}.json`);
       await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     } else if (type === "selectSession") {
