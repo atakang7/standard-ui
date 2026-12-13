@@ -23,9 +23,9 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition";
+const rowBase = "group flex h-7 w-full items-center gap-2 px-2.5 text-left text-[13px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)]";
-const rowActive = "bg-[var(--active)] text-[var(--fg)]";
+const rowActive = "bg-[var(--fg)] text-[var(--canvas)]";
 
 const VISIBLE_PROJECTS = 5;
 
@@ -75,10 +75,10 @@ export function Sidebar(props: SidebarProps) {
   const visible = showAll ? entries : entries.slice(0, VISIBLE_PROJECTS);
 
   return (
-    <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
-      <div className="flex h-12 items-center justify-between px-4">
-        <span className="font-[family-name:var(--font-display)] text-[19px] tracking-tight">OAI</span>
-        <button type="button" onClick={props.onCollapse} className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Hide sidebar">
+    <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
+      <div className="flex h-11 items-center justify-between px-4">
+        <span className="text-[14px] font-semibold tracking-tight">OAI</span>
+        <button type="button" onClick={props.onCollapse} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Hide sidebar">
           <SidebarIcon size={16} />
         </button>
       </div>
@@ -90,9 +90,7 @@ export function Sidebar(props: SidebarProps) {
           onClick={() => props.onNewSession(activeProject || projects[0]?.id)}
           className={`${rowBase} ${rowIdle} disabled:opacity-50`}
         >
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-white">
-            <PlusIcon size={12} strokeWidth={2.4} />
-          </span>
+          <PlusIcon size={16} className="text-[var(--muted)]" />
           New session
         </button>
         <button
@@ -160,7 +158,7 @@ export function Sidebar(props: SidebarProps) {
                 <button
                   type="button"
                   onClick={() => props.onNewSession(project.id)}
-                  className="rounded p-1 text-[var(--subtle)] opacity-0 hover:bg-[var(--active)] hover:text-[var(--fg)] group-hover:opacity-100"
+                  className="p-1 text-[var(--subtle)] opacity-0 hover:bg-[var(--active)] hover:text-[var(--fg)] group-hover:opacity-100"
                   aria-label={`New session in ${name}`}
                 >
                   <PlusIcon size={13} />
@@ -191,7 +189,7 @@ export function Sidebar(props: SidebarProps) {
             <button
               type="button"
               onClick={() => props.onDeleteOrchestration(item.id)}
-              className="rounded p-1 text-[var(--subtle)] opacity-0 hover:bg-[var(--active)] hover:text-[var(--err)] group-hover:opacity-100"
+              className="p-1 text-[var(--subtle)] opacity-0 hover:bg-[var(--active)] hover:text-[var(--err)] group-hover:opacity-100"
               aria-label="Delete orchestration"
             >
               <TrashIcon size={13} />
@@ -200,10 +198,10 @@ export function Sidebar(props: SidebarProps) {
         ))}
       </div>
 
-      <div className="flex items-center gap-2.5 border-t border-[var(--line)] px-3 py-2.5">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fg)] text-[12px] font-semibold text-[var(--canvas)]">A</span>
+      <div className="flex items-center gap-2.5 h-11 border-t border-[var(--line)] px-4">
+        <span className="h-[7px] w-[7px] bg-[var(--ok)]" />
         <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fg-2)]">OpenRouter</span>
-        <button type="button" onClick={props.onToggleTheme} className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Toggle theme">
+        <button type="button" onClick={props.onToggleTheme} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Toggle theme">
           {props.dark ? <SunIcon size={15} /> : <MoonIcon size={15} />}
         </button>
       </div>

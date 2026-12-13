@@ -81,7 +81,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
         type="button"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[13.5px] text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)] disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1 px-2.5 text-[13.5px] text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)] disabled:opacity-50"
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -90,7 +90,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
       </button>
 
       {open ? (
-        <div className="absolute bottom-full right-0 z-30 mb-2 w-[26rem] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--raised)] shadow-[var(--pop-shadow)]">
+        <div className="absolute bottom-full right-0 z-30 mb-2 w-[26rem] overflow-hidden border border-[var(--line)] bg-[var(--raised)] shadow-[var(--pop-shadow)]">
           <div className="flex items-center gap-2 border-b border-[var(--line)] px-3">
             <SearchIcon size={15} className="text-[var(--subtle)]" />
             <input
@@ -128,7 +128,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
                 aria-selected={model.id === value}
                 onMouseEnter={() => setCursor(index)}
                 onClick={() => choose(model)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${index === cursor ? "bg-[var(--hover)]" : ""}`}
+                className={`flex w-full items-center gap-3 px-3 py-2 text-left ${index === cursor ? "bg-[var(--hover)]" : ""}`}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] text-[var(--fg)]">{shortModelName(model.name)}</span>

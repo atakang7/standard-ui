@@ -1,27 +1,14 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
-import { Inter, JetBrains_Mono } from "next/font/google";
 import { ErrorReporter } from "../components/error-reporter";
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-inter",
-});
-
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-mono-ui",
-});
 
 export const metadata = {
   title: "OAI",
   description: "Coding agent workspace for Axon, powered by OpenRouter",
 };
 
-const APPEARANCE_MODE_KEY = "standard_llm_appearance_mode_v1";
+const APPEARANCE_MODE_KEY = "standard_llm_appearance_mode_v2";
 
 type AppearanceMode = "light" | "dark" | "system";
 type ResolvedMode = "light" | "dark";
@@ -30,11 +17,11 @@ function normalizeAppearanceMode(value: string | undefined): AppearanceMode {
   if (value === "light" || value === "dark" || value === "system") {
     return value;
   }
-  return "light";
+  return "dark";
 }
 
 function resolveServerMode(mode: AppearanceMode): ResolvedMode {
-  return mode === "dark" ? "dark" : "light";
+  return mode === "light" ? "light" : "dark";
 }
 
 function createThemeBootstrapScript(serverMode: AppearanceMode) {
@@ -57,8 +44,8 @@ function createThemeBootstrapScript(serverMode: AppearanceMode) {
     document.documentElement.style.colorScheme = resolvedMode;
     document.cookie = key + "=" + mode + "; Path=/; Max-Age=31536000; SameSite=Lax";
   } catch {
-    document.documentElement.dataset.colorMode = "light";
-    document.documentElement.style.colorScheme = "light";
+    document.documentElement.dataset.colorMode = "dark";
+    document.documentElement.style.colorScheme = "dark";
   }
 })();
 `;
@@ -72,12 +59,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${mono.variable}`}
       data-color-mode={initialResolvedMode}
       style={{ colorScheme: initialResolvedMode }}
       suppressHydrationWarning
     >
       <head>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap"
+        />
         <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>

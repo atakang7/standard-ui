@@ -146,8 +146,7 @@ export function OrchestratorView({ sessionId, onSession }: { sessionId?: string;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-8 pb-24">
         <div className="text-center">
-          <h1 className="flex items-center justify-center gap-3 font-[family-name:var(--font-display)] text-[32px]">
-            <span className="text-[var(--accent)]">✻</span>
+          <h1 className="flex items-center justify-center gap-3 text-[28px] font-medium tracking-[-.03em]">
             Orchestrator
           </h1>
           <p className="mt-2 text-[14px] text-[var(--muted)]">Plans the work and runs Axon agents in your projects.</p>

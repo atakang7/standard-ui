@@ -1,66 +1,52 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "ClaudeSans";
-  src: url("/standard-ui/fonts/claude/claude-ui-400.woff2") format("woff2");
-  font-weight: 400 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "ClaudeSerif";
-  src: url("/standard-ui/fonts/claude/claude-ui-500.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
 :root {
-  --font-ui: "ClaudeSans", var(--font-inter), "Segoe UI", system-ui, sans-serif;
-  --font-display: "ClaudeSerif", Georgia, serif;
-  --font-code: var(--font-mono-ui), "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-ui: "Geist", "Segoe UI", system-ui, sans-serif;
+  --font-code: "Geist Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --canvas: #ffffff;
-  --rail: #f9f8f6;
+  --rail: #ffffff;
   --raised: #ffffff;
-  --hover: #f0efeb;
-  --active: #e9e7e1;
-  --bubble: #f0eeea;
-  --code-bg: #f7f6f3;
-  --line: #ecebe7;
-  --line-strong: #dddbd3;
-  --fg: #1f1e1d;
-  --fg-2: #3d3c39;
-  --muted: #6b6a66;
-  --subtle: #8f8d87;
-  --accent: #d97757;
-  --accent-soft: rgba(217, 119, 87, 0.12);
-  --ok: #2f7d32;
-  --err: #b42318;
+  --hover: #f4f4f4;
+  --active: #e6e6e6;
+  --bubble: #f4f4f4;
+  --code-bg: #fafafa;
+  --line: #e6e6e6;
+  --line-strong: #c8c8c8;
+  --fg: #0a0a0a;
+  --fg-2: #2a2a2a;
+  --muted: #6a6a6a;
+  --subtle: #8c8c8c;
+  --accent: #0a0a0a;
+  --accent-soft: #f4f4f4;
+  --ok: #12924a;
+  --err: #d1361f;
   --err-soft: #fdf0ee;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 24px rgba(0, 0, 0, 0.05);
-  --pop-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --shadow: none;
+  --pop-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
 }
 
 html[data-color-mode="dark"] {
-  --canvas: #262624;
-  --rail: #1f1e1d;
-  --raised: #30302e;
-  --hover: #2d2c2a;
-  --active: #393836;
-  --bubble: #141413;
-  --code-bg: #1f1e1d;
-  --line: #353432;
-  --line-strong: #46453f;
-  --fg: #f5f4ee;
-  --fg-2: #dad8ce;
-  --muted: #a6a39a;
-  --subtle: #7d7b74;
-  --accent-soft: rgba(217, 119, 87, 0.18);
-  --ok: #8db35a;
-  --err: #ef6f5e;
-  --err-soft: #2e1c19;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
-  --pop-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --canvas: #0a0a0a;
+  --rail: #0a0a0a;
+  --raised: #0a0a0a;
+  --hover: #141414;
+  --active: #242424;
+  --bubble: #141414;
+  --code-bg: #111111;
+  --line: #242424;
+  --line-strong: #3a3a3a;
+  --fg: #fafafa;
+  --fg-2: #d0d0d0;
+  --muted: #8c8c8c;
+  --subtle: #6a6a6a;
+  --accent: #fafafa;
+  --accent-soft: #141414;
+  --ok: #3ecf6e;
+  --err: #ff5c45;
+  --err-soft: #1d0f0c;
+  --shadow: none;
+  --pop-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
 * {
@@ -80,14 +66,18 @@ body {
   font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.5;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
 }
 
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
+/* In the base layer, so a size or colour class on a button still wins. */
+@layer base {
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 button {
@@ -103,7 +93,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 1px solid var(--fg);
   outline-offset: 1px;
 }
 
@@ -113,10 +103,10 @@ kbd {
   font-family: var(--font-code);
 }
 
-/* Assistant markdown, sized like Claude: 15px body, roomy lists, quiet code. */
+/* Assistant markdown, sized like the lab pages: 14px body, roomy lists, quiet code. */
 .prose {
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.65;
   color: var(--fg);
   overflow-wrap: anywhere;
 }
@@ -134,11 +124,10 @@ kbd {
 .prose li::marker { color: var(--subtle); }
 .prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .prose strong { font-weight: 600; }
-.prose blockquote { margin: 0 0 0.85em; padding-left: 1em; border-left: 3px solid var(--line-strong); color: var(--muted); }
+.prose blockquote { margin: 0 0 0.85em; padding-left: 1em; border-left: 1px solid var(--line-strong); color: var(--muted); }
 .prose hr { margin: 1.4em 0; border: 0; border-top: 1px solid var(--line); }
 .prose :not(pre) > code {
   padding: 0.1em 0.35em;
-  border-radius: 5px;
   background: var(--code-bg);
   border: 1px solid var(--line);
   font-size: 0.86em;
@@ -146,7 +135,6 @@ kbd {
 .prose pre {
   margin: 0 0 0.85em;
   padding: 12px 14px;
-  border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--code-bg);
   overflow-x: auto;
@@ -158,8 +146,8 @@ kbd {
 .prose th { background: var(--rail); font-weight: 600; }
 
 @keyframes spark {
-  0%, 100% { transform: rotate(0deg) scale(1); opacity: 1; }
-  50% { transform: rotate(90deg) scale(0.85); opacity: 0.7; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
 }
 .spark { display: inline-block; animation: spark 1.6s ease-in-out infinite; }
 

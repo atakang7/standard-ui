@@ -48,7 +48,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6">
-      <div className="rounded-[22px] border border-[var(--line-strong)] bg-[var(--raised)] p-2 shadow-[var(--shadow)] transition focus-within:border-[color-mix(in_srgb,var(--fg)_25%,transparent)]">
+      <div className="border border-[var(--line-strong)] bg-[var(--raised)] p-2 shadow-[var(--shadow)] transition focus-within:border-[color-mix(in_srgb,var(--fg)_25%,transparent)]">
         <textarea
           ref={ref}
           rows={1}
@@ -62,7 +62,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               send();
             }
           }}
-          className="block max-h-[280px] min-h-[44px] w-full resize-none bg-transparent px-2.5 pt-2 text-[15px] leading-6 placeholder:text-[var(--subtle)] disabled:opacity-60"
+          className="block max-h-[280px] min-h-[44px] w-full resize-none bg-transparent px-2.5 pt-2 text-[14px] leading-6 placeholder:text-[var(--subtle)] disabled:opacity-60"
         />
         <div className="flex items-center gap-1 pt-1">
           <div className="flex min-w-0 flex-1 items-center gap-1">{left}</div>
@@ -71,7 +71,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
             <button
               type="button"
               onClick={onStop}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--fg)] text-[var(--canvas)] transition hover:opacity-85"
+              className="inline-flex h-8 w-8 items-center justify-center bg-[var(--fg)] text-[var(--canvas)] transition hover:opacity-85"
               aria-label="Stop"
               title="Stop (Esc)"
             >
@@ -82,7 +82,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               type="button"
               onClick={send}
               disabled={!canSend}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white transition hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)]"
+              className="inline-flex h-8 w-8 items-center justify-center bg-[var(--fg)] text-[var(--canvas)] transition hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)]"
               aria-label="Send"
             >
               <ArrowUpIcon size={16} strokeWidth={2.2} />

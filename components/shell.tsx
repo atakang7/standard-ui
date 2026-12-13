@@ -8,7 +8,7 @@ import { OrchestratorView } from "./orchestrator-view";
 import { AxonFrame } from "./axon-frame";
 import { Sidebar, type View } from "./sidebar";
 
-const THEME_KEY = "standard_llm_appearance_mode_v1";
+const THEME_KEY = "standard_llm_appearance_mode_v2";
 const VIEW_KEY = "oai_view_v1";
 
 function workspaceCommand(projectId: string, message: Record<string, unknown>) {
@@ -133,13 +133,13 @@ export function Shell() {
       ) : null}
 
       <main className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 px-3">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] px-4">
           {!sidebarOpen ? (
-            <button type="button" onClick={() => setSidebarOpen(true)} className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
+            <button type="button" onClick={() => setSidebarOpen(true)} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
               <SidebarIcon size={16} />
             </button>
           ) : null}
-          <span className="truncate text-[13.5px] text-[var(--fg-2)]">
+          <span className="truncate text-[13px] font-medium">
             {project
               ? (sessions[project.id] ?? []).find((session) => session.current)?.title || project.name
               : view.kind === "orchestrator" && view.id
@@ -149,7 +149,7 @@ export function Shell() {
         </header>
 
         {error ? (
-          <button type="button" onClick={() => setError("")} className="mx-auto mb-2 rounded-lg bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
+          <button type="button" onClick={() => setError("")} className="mx-auto mb-2 bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
             {error}
           </button>
         ) : null}

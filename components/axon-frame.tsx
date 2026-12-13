@@ -21,23 +21,8 @@ function savedState(projectId: string) {
 }
 
 /** Theme tokens handed to Axon's VS Code webview so it matches the OAI shell. */
-const THEME_CSS = `
-  body.vscode-light {
-    --bg:#FFFFFF!important;--sidebar-bg:#F9F8F6!important;--fg:#1F1E1D!important;--muted:#6B6A66!important;
-    --surface-1:#FFFFFF!important;--surface-2:#F9F8F6!important;--surface-3:#EFEEEA!important;--user-box-bg:#F0EEEA!important;
-    --line:#ECEBE7!important;--line-strong:#DEDCD5!important;--hover:#F0EFEB!important;--composer-bg:#FFFFFF!important;
-    --composer-border:#DDDBD3!important;--code-bg:#F7F6F3!important;--inline-code-bg:#F0EEEA!important;
-    --focus:#D97757!important;--accent:#D97757!important;--send-bg:#D97757!important;--send-fg:#FFFFFF!important;
-  }
-  body.vscode-dark {
-    --bg:#262624!important;--sidebar-bg:#1F1E1D!important;--fg:#F5F4EE!important;--muted:#A6A39A!important;
-    --surface-1:#30302E!important;--surface-2:#2D2C2A!important;--surface-3:#393836!important;--user-box-bg:#141413!important;
-    --line:#353432!important;--line-strong:#46453F!important;--hover:#2D2C2A!important;--composer-bg:#30302E!important;
-    --composer-border:#46453F!important;--code-bg:#1F1E1D!important;--inline-code-bg:#2D2C2A!important;
-    --focus:#D97757!important;--accent:#D97757!important;--send-bg:#D97757!important;--send-fg:#FFFFFF!important;
-  }
-  body{background:var(--bg)!important;color:var(--fg)!important;-webkit-font-smoothing:antialiased!important;}
-`;
+const THEME_CSS = `body{--vscode-font-size:13px}`;
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap">`;
 
 /**
  * Axon's own webview (the VS Code extension UI), embedded as-is. The iframe posts commands up,
@@ -87,7 +72,7 @@ export function AxonFrame({
     if (!assets) return "";
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
 <body class="vscode-${mode}">${script(`window.axonSavedState=${savedState(project.id).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets, project.id]);
@@ -202,7 +187,7 @@ export function AxonFrame({
       />
       {!hydrated ? (
         <div className="absolute inset-0 flex items-center justify-center gap-2 text-[13px] text-[var(--muted)]">
-          <span className="spark text-[var(--accent)]">✻</span>
+          <span className="spark text-[var(--accent)]">■</span>
           Opening {project.name}…
         </div>
       ) : null}
@@ -210,7 +195,7 @@ export function AxonFrame({
         <button
           type="button"
           onClick={() => setError("")}
-          className="absolute inset-x-6 top-3 whitespace-pre-wrap rounded-lg bg-[var(--err-soft)] px-3 py-2 text-left text-[13px] text-[var(--err)]"
+          className="absolute inset-x-6 top-3 whitespace-pre-wrap bg-[var(--err-soft)] px-3 py-2 text-left text-[13px] text-[var(--err)]"
         >
           {error}
         </button>

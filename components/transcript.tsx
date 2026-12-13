@@ -56,10 +56,10 @@ const ToolRow = memo(function ToolRow({ block }: { block: Extract<Block, { kind:
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="group flex w-full items-start gap-2.5 rounded-md text-left"
+        className="group flex w-full items-start gap-2.5 text-left"
         aria-expanded={open}
       >
-        <span className={`mt-[9px] h-2 w-2 shrink-0 rounded-full ${dot}`} />
+        <span className={`mt-[9px] h-[7px] w-[7px] shrink-0 ${dot}`} />
         <span className="min-w-0 flex-1 truncate">
           <span className="font-semibold text-[var(--fg)]">{block.name}</span>
           <span className="text-[var(--muted)]">({primaryArg(block.args)})</span>
@@ -85,7 +85,7 @@ const ToolRow = memo(function ToolRow({ block }: { block: Extract<Block, { kind:
       ) : null}
 
       {open ? (
-        <div className="mb-2 ml-[18px] mt-1 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--code-bg)]">
+        <div className="mb-2 ml-[18px] mt-1 overflow-hidden border border-[var(--line)] bg-[var(--code-bg)]">
           {args ? (
             <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words border-b border-[var(--line)] px-3 py-2 text-[var(--fg-2)]">{args}</pre>
           ) : null}
@@ -108,7 +108,7 @@ function ThinkingRow({ text, live }: { text: string; live: boolean }) {
         className="flex items-center gap-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--fg)]"
         aria-expanded={open}
       >
-        <span className={live ? "spark text-[var(--accent)]" : "text-[var(--subtle)]"}>✻</span>
+        <span className={live ? "spark text-[9px] text-[var(--accent)]" : "text-[9px] text-[var(--subtle)]"}>■</span>
         {live ? "Thinking" : "Thought"}
         <ChevronIcon size={12} className={`transition ${open ? "rotate-180" : ""}`} />
       </button>
@@ -126,7 +126,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--subtle)] opacity-0 transition hover:bg-[var(--hover)] hover:text-[var(--fg)] group-hover/turn:opacity-100"
+      className="inline-flex h-7 w-7 items-center justify-center text-[var(--subtle)] opacity-0 transition hover:bg-[var(--hover)] hover:text-[var(--fg)] group-hover/turn:opacity-100"
       onClick={() => {
         void navigator.clipboard.writeText(text);
         setCopied(true);
@@ -149,7 +149,7 @@ function AssistantTurn({ turn }: { turn: Turn }) {
         if (block.kind === "thinking") return <ThinkingRow key={block.id} text={block.text} live={turn.running && index === lastIndex} />;
         if (block.kind === "tool") return <ToolRow key={block.id} block={block} />;
         return (
-          <div key={block.id} className="rounded-lg border border-[color-mix(in_srgb,var(--err)_30%,transparent)] bg-[var(--err-soft)] px-3 py-2 text-[14px] text-[var(--err)]">
+          <div key={block.id} className="border border-[color-mix(in_srgb,var(--err)_30%,transparent)] bg-[var(--err-soft)] px-3 py-2 text-[14px] text-[var(--err)]">
             {block.text}
           </div>
         );
@@ -181,7 +181,7 @@ export function StatusLine({ busy, status }: { busy: boolean; status?: string })
   if (!busy) return null;
   return (
     <div className="flex items-center gap-2 text-[13.5px] text-[var(--muted)]">
-      <span className="spark text-[15px] text-[var(--accent)]">✻</span>
+      <span className="spark text-[9px] text-[var(--accent)]">■</span>
       <span className="text-[var(--fg-2)]">{status || "Working"}…</span>
       <span className="text-[var(--subtle)]">
         ({seconds}s · <kbd className="font-[family-name:var(--font-ui)]">esc</kbd> to interrupt)
@@ -211,7 +211,7 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-6 pb-6 pt-8">
         {turns.map((turn) =>
           turn.role === "user" ? (
-            <div key={turn.id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--bubble)] px-4 py-2.5 text-[15px] leading-7">
+            <div key={turn.id} className="ml-auto max-w-[85%] whitespace-pre-wrap bg-[var(--bubble)] px-4 py-2.5 text-[14px] leading-7">
               {turn.text}
             </div>
           ) : (
