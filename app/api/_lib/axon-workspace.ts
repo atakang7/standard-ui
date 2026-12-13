@@ -1,3 +1,4 @@
+import { imagePreview, producedFiles, toolImage, type ToolImage } from "./axon-files";
 import { openRouterKey } from "./openrouter";
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -70,6 +71,28 @@ function tool(raw: any) {
     args: raw?.Args ?? raw?.args ?? "",
     result: raw?.Result ?? raw?.result ?? "",
   };
+}
+
+/** Tools whose output only lists or quotes file names. */
+const READ_ONLY = new Set(["read", "read_file", "search", "grep", "glob", "view_image", "todo_write", "explore", "brother", "council"]);
+
+/** A call's arguments as plain text, so escaped quotes do not hide a path. */
+function argText(args: unknown): string {
+  try {
+    const parsed = typeof args === "string" ? JSON.parse(args) : args;
+    return Object.values((parsed as Record<string, unknown>) || {}).filter((value) => typeof value === "string").join("\n");
+  } catch {
+    return String(args || "");
+  }
+}
+
+function toolPath(args: unknown): string {
+  try {
+    const parsed = (typeof args === "string" ? JSON.parse(args) : args) as { path?: unknown } | null;
+    return String(parsed?.path || "");
+  } catch {
+    return "";
+  }
 }
 
 function normalizeUsage(usage: any = {}) {
@@ -369,11 +392,35 @@ class AxonWorkspaceRuntime {
           : Array.isArray(item.content)
             ? item.content.map((part: any) => typeof part === "string" ? part : part?.text || "").join("")
             : item.content?.text || "";
-        return [{ id: item.id || `history-${index}`, role: item.role, content, events: [], status: "done", createdAt: session.started_at || "" }];
+        const message: any = { id: item.id || `history-${index}`, role: item.role, content, events: [], status: "done", createdAt: session.started_at || "" };
+        // The session log has no cards: show again what the answer names, if this session made it.
+        const since = Date.parse(session.started_at || "");
+        const files = item.role === "assistant" && since ? producedFiles(content, this.cwd, since) : [];
+        if (files.length) message.events = [{ id: `files-${index}`, kind: "text", text: "", files }];
+        return [message];
       });
     } catch {
       this.messages = [];
     }
+  }
+
+  /** Puts new files on a tool call, once each per answer. */
+  private attach(assistant: any, item: any, text: string, since: number) {
+    const known = new Set((assistant.events || []).flatMap((entry: any) => (entry.files || []).map((file: any) => file.path)));
+    const added = producedFiles(text, this.meta.cwd || this.cwd, since).filter((file) => !known.has(file.path));
+    if (added.length) item.files = [...(item.files || []), ...added];
+  }
+
+  private attachImage(item: any, file: string) {
+    const image = toolImage(file, this.meta.cwd || this.cwd);
+    if (!image || (item.images || []).some((known: ToolImage) => known.key === image.key)) return;
+    item.images = [...(item.images || []), image];
+  }
+
+  /** True for a file this chat shows; only those may be downloaded. */
+  shows(file: string): boolean {
+    return this.messages.some((message) => (message.events || []).some((entry: any) =>
+      [...(entry.files || []), ...(entry.images || [])].some((known: any) => known.path === file)) || (message.attachments || []).some((known: any) => known.path === file));
   }
 
   private handleEvent(event: any) {
@@ -398,12 +445,18 @@ class AxonWorkspaceRuntime {
           list.push({ id: uid("text"), kind: "text", reply: this.reply, text: assistant.content });
           assistant.content = "";
         }
-        item = { ...normalized, kind: "tool", reply: this.reply, status: "running" };
+        item = { ...normalized, kind: "tool", reply: this.reply, status: "running", startedAt: Date.now() };
         list.push(item);
       }
       if (normalized.name && normalized.name !== "tool") item.name = normalized.name;
       if (normalized.args) item.args = normalized.args;
-      if (kind === "tool_result") { item.status = "done"; item.result = normalized.result; }
+      if (item.name === "view_image") this.attachImage(item, toolPath(item.args));
+      if (kind === "tool_result") {
+        item.status = "done";
+        item.result = normalized.result;
+        for (const match of Array.from(String(item.result).matchAll(/\[screenshot saved to ([^\]]+)\]/g))) this.attachImage(item, match[1].trim());
+        if (!READ_ONLY.has(item.name)) this.attach(assistant, item, `${argText(item.args)}\n${item.result}`, (item.startedAt || Date.now()) - 1000);
+      }
       if (kind === "tool_error") { item.status = "error"; item.result = event.error || normalized.result || "Tool failed"; }
       this.meta.status = kind === "tool_call" ? `Running ${item.name}` : `Finished ${item.name}`;
     } else if (kind === "tool_progress" && assistant) {
@@ -454,6 +507,9 @@ class AxonWorkspaceRuntime {
       const assistant = this.messages.find((item) => item.id === this.activeAssistantId);
       if (assistant) {
         assistant.status = message.ok || message.interrupted ? "done" : "failed";
+        const calls = (assistant.events || []).filter((entry: any) => entry.kind === "tool");
+        // The answer names what it hands over; any file written in this turn counts.
+        if (calls.length) this.attach(assistant, calls[calls.length - 1], assistant.content, Date.parse(assistant.createdAt) - 1000);
         if (message.error) assistant.notice = message.error;
         if (message.interrupted) assistant.notice = "Stopped";
       }
@@ -656,6 +712,9 @@ class AxonWorkspaceRuntime {
         throw new Error("That attachment is outside the allowed directories.");
       }
       this.openPath(resolved, "That attachment no longer exists.");
+    } else if (type === "loadImage") {
+      const file = String(message.path || "");
+      hostMessages.push({ type: "image", key: message.key, preview: this.shows(file) ? imagePreview(file) : "" });
     } else if (type === "openTerminal") {
       this.openTerminal();
     } else if (type === "restart") await this.restart();

@@ -138,6 +138,17 @@ export function AxonFrame({
         revision.current = -1;
         send({ type: "theme", isDark: darkRef.current });
       }
+      // The agent's disk is the server's: its files reach the user as downloads.
+      if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
+        const open = incoming.type !== "revealFile";
+        const link = document.createElement("a");
+        link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&path=${encodeURIComponent(incoming.path || "")}${open ? "&open=1" : ""}`;
+        if (open) link.target = "_blank";
+        else link.download = "";
+        link.rel = "noopener";
+        link.click();
+        return;
+      }
       void request(incoming).catch(fail);
     };
 

@@ -89,9 +89,10 @@
 
   const els = {};
   els.titleText = h("span", { class: "title-text", text: "Cortex" });
+  els.version = h("span", { class: "title-version" });
   els.stateDot = h("span", { class: "state-dot", "aria-hidden": "true" });
   els.titleButton = h("button", { class: "title-button", "aria-label": "Past conversations", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => openPanel("history") },
-    els.stateDot, els.titleText, h("span", { class: "title-chevron" }, icon("chevron")));
+    els.stateDot, els.titleText, els.version, h("span", { class: "title-chevron" }, icon("chevron")));
   els.activityButton = iconButton("pulse", "Activity", () => setView(ui.view === "activity" ? "chat" : "activity"), { "aria-pressed": "false" });
   els.contextButton = iconButton("layers", "Context", () => setView(ui.view === "context" ? "chat" : "context"), { "aria-pressed": "false" });
   els.tuiButton = iconButton("terminal", "Terminal TUI", () => post("openTerminal"));
@@ -204,7 +205,7 @@
     explore: "Explore", checkpoint: "Checkpoint", recall: "Recall", goal: "Goal",
     task: "Plan", todo_write: "Plan", bash_output: "Output", kill_shell: "Stop process",
     new_page: "Open tab", navigate_page: "Navigate", select_page: "Switch tab", close_page: "Close tab", list_pages: "List tabs",
-    take_snapshot: "Inspect page", take_screenshot: "Screenshot", click: "Click", hover: "Hover", drag: "Drag",
+    take_snapshot: "Inspect page", take_screenshot: "Screenshot", screenshot: "Screenshot", view_image: "Look at image", click: "Click", hover: "Hover", drag: "Drag",
     fill: "Fill", fill_form: "Fill form", type_text: "Type", press_key: "Press key", wait_for: "Wait for",
     evaluate_script: "Page script", list_console_messages: "Console logs", list_network_requests: "Network", handle_dialog: "Dialog",
     council: "Frontier Council", mentor_consult: "Frontier Council", ideal_maximizer: "Frontier Council", direction_checkpoint: "Direction",
@@ -242,6 +243,7 @@
     if (ev.name === "type_text") return a.text ? JSON.stringify(String(a.text).slice(0, 40)) : "";
     if (ev.name === "press_key") return a.key || "";
     if (ev.name === "wait_for") return Array.isArray(a.text) ? a.text.join(", ") : (a.text || "");
+    if (ev.name === "screenshot") return a.target || "";
     if (ev.name === "take_screenshot") return a.filePath ? relPath(a.filePath) : "viewport";
     if (Array.isArray(a.files) && a.files.length) return a.files.length === 1 ? String((a.files[0] && a.files[0].path) || a.files[0]) : a.files.length + " files: " + a.files.map((f) => fileName((f && f.path) || f)).join(", ");
     if (a.command) return shortCommand(a.command);
@@ -403,6 +405,8 @@
     const text = h("div", { class: "text" });
     if (m.content) markdown(text, m.content);
     art.append(text);
+    const files = new Map(events.flatMap((e) => e.files || []).map((f) => [f.path, f]));
+    if (files.size) art.append(h("div", { class: "files", role: "group", "aria-label": "Files" }, [...files.values()].map(fileCard)));
     if (m.notice) art.append(h("div", { class: "notice" + (m.status === "failed" ? " failed" : ""), text: m.notice }));
     if (m.content && m.status !== "running") {
       const copy = h("button", { class: "ghost", text: "Copy", "aria-label": "Copy response" });
@@ -506,11 +510,43 @@
       body.append(actions);
     }
     d.append(body);
-    const shotCard = ev.screenshotPreview
-      ? h("button", { class: "browser-shot", title: "Open screenshot in editor", "aria-label": "Open browser screenshot", onclick: () => ev.screenshotPath && post("openAttachment", { path: ev.screenshotPath }) },
-          h("img", { src: ev.screenshotPreview, alt: "Browser viewport screenshot" }))
-      : null;
-    return (live || shotCard) ? h("div", { class: "step-wrap" }, d, live, shotCard) : d;
+    const shots = (ev.images || []).length ? h("div", { class: "shots" }, ev.images.map(shotCard)) : null;
+    return (live || shots) ? h("div", { class: "step-wrap" }, d, live, shots) : d;
+  }
+
+  // Pictures the agent takes or looks at. Rows are rebuilt while a turn
+  // streams, so the pixels are kept here by key and asked for only once.
+  const MAX_PICTURES = 80;
+  const pictures = new Map();
+  function shotCard(image) {
+    const img = h("img", { alt: image.name, "data-shot": image.key });
+    const data = pictures.get(image.key);
+    if (data) img.src = data;
+    else if (data === undefined) {
+      pictures.set(image.key, null);
+      if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value);
+      post("loadImage", { path: image.path, key: image.key });
+    }
+    return h("button", { class: "browser-shot", title: image.path, "aria-label": "Open image " + image.name, onclick: () => post("openAttachment", { path: image.path }) }, img);
+  }
+  function pictureLoaded(key, preview) {
+    pictures.set(key, preview || "");
+    if (preview) for (const img of document.querySelectorAll("img[data-shot]")) if (img.dataset.shot === key) img.src = preview;
+  }
+
+  // A file the agent made or downloaded: click for its folder, or open it. In
+  // the web chat the agent is on another machine, so the same click downloads.
+  function fileCard(file) {
+    const remote = Boolean(window.axonRemoteFiles);
+    const type = /\.([^.]+)$/.exec(file.name);
+    const size = file.size < 1024 ? file.size + " B" : file.size < 1048576 ? Math.round(file.size / 1024) + " KB" : (file.size / 1048576).toFixed(1) + " MB";
+    return h("div", { class: "file-card" },
+      h("button", { class: "file-main", title: file.path, "aria-label": remote ? "Download " + file.name : "Show " + file.name + " in folder", onclick: () => post("revealFile", { path: file.path }) },
+        icon("file"),
+        h("span", { class: "file-name", text: file.name }),
+        h("span", { class: "file-info", text: (type ? type[1].toUpperCase() + " · " : "") + size })),
+      file.openable ? h("button", { class: "btn", text: "Open", "aria-label": "Open " + file.name, onclick: () => post("openFile", { path: file.path }) }) : null,
+      h("button", { class: "btn", text: remote ? "Download" : "Show in folder", "aria-hidden": "true", tabindex: "-1", onclick: () => post("revealFile", { path: file.path }) }));
   }
 
   function changesCard(events) {
@@ -690,7 +726,7 @@
     ["/new", "Start a new conversation"], ["/undo", "Restore the last edit byte for byte"], ["/cd", "Change the working directory"],
     ["/pwd", "Show the working directory"], ["/model", "Choose the model"], ["/pruner", "Choose who decides checkpoints"],
     ["/explorer", "Choose the read-only explorer"], ["/session", "Session details"], ["/switch", "Past conversations"],
-    ["/trace", "Open the trace log"], ["/config", "Open the configuration"], ["/tui", "Open the Cortex terminal UI"],
+    ["/trace", "Open the trace log"], ["/timemap", "Heatmap of where time and tokens went"], ["/config", "Open the configuration"], ["/tui", "Open the Cortex terminal UI"],
     ["/browser", "Connect existing Chrome Tab-Group extension"],
     ["/mentor", "Toggle Frontier Mentor (or /mentor login)"], ["/maximizer", "Toggle 3-Judge Ideal Maximizer"], ["/agile", "Toggle agile mode: fast actions, short thinking"],
     ["/quit", "Stop the Cortex runtime"], ["/help", "Commands and shortcuts"],
@@ -1112,10 +1148,18 @@
       oninput: (e) => { models.query = e.target.value; clearTimeout(models.timer); models.timer = setTimeout(() => { models.asked = ""; askModels(); }, 250); } });
     const filters = h("div", { class: "segments", role: "group", "aria-label": "Model filter" }, [["all", "All"], ["free", "Free"], ["vision", "Vision"]].map(([k, label]) =>
       h("button", { text: label, "aria-pressed": String(models.filter === k), onclick: () => { models.filter = k; models.asked = ""; askModels(); renderPanel(); } })));
+    const REASONING_EFFORTS = [["", "Default"], ["none", "Off"], ["minimal", "Min"], ["low", "Low"], ["medium", "Med"], ["high", "High"], ["xhigh", "XHigh"], ["max", "Max"]];
+    const currentEffort = m.reasoningEffort || "";
+    const reasoningControl = h("div", { class: "section" },
+      h("div", { class: "section-title", text: "Thinking effort" }),
+      h("div", { class: "segments wrap", role: "group", "aria-label": "Thinking effort" }, REASONING_EFFORTS.map(([k, label]) =>
+        h("button", { text: label, "aria-pressed": String(currentEffort === k), disabled: state.busy, onclick: () => { state.meta.reasoningEffort = k; renderPanel(); renderInspector(); post("setReasoningEffort", { effort: k }); } }))),
+      h("div", { class: "field-help", text: "OpenRouter reasoning.effort for thinking models. Default leaves it to the model or config." }));
     return h("div", null,
       h("label", { class: "field" }, h("span", { class: "field-label", text: "Provider" }), providerSelect,
         h("span", { class: "field-help", text: "The configured inference provider. OpenRouter routes are selected separately below." })),
       h("div", { class: "current" }, m.model ? ["Using ", h("strong", { text: m.provider + "/" + m.model }), m.route ? " via " + m.route : "", h("span", { class: "cap-badge" + (m.vision ? "" : " muted"), text: m.vision ? "Vision" : "Text-only" })] : "No model selected"),
+      reasoningControl,
       openrouter && (d.favorites || []).length ? [h("div", { class: "section-title", text: "Favorites" }), modelList(d.favorites, provider)] : null,
       h("div", { class: "section-title", text: "All models" }),
       openrouter ? h("div", { class: "inline" }, search, filters) : null,
@@ -1491,6 +1535,26 @@
           title: m.browserAvailable === false ? "Chrome not found" : "Uses your existing Chrome and creates isolated Tab Groups — zero test browser, zero debugging, zero personal tab access",
           onclick: () => post("setBrowser", { on: !m.browser }),
         }, h("span", { class: "ins-knob" }))),
+      (() => {
+        const currentEffort = m.reasoningEffort || "";
+        const sel = h("select", {
+          class: "ins-select",
+          "aria-label": "Inspector: thinking effort",
+          disabled: state.busy,
+          title: "OpenRouter reasoning.effort level for thinking models",
+          onchange: (e) => {
+            const v = e.target.value;
+            state.meta.reasoningEffort = v;
+            post("setReasoningEffort", { effort: v });
+          },
+        }, [["", "Default"], ["none", "Off"], ["minimal", "Minimal"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "XHigh"], ["max", "Max"]].map(([k, label]) =>
+          h("option", { value: k, text: label, selected: currentEffort === k })));
+        sel.value = currentEffort;
+        return h("div", { class: "ins-env-row ins-switch-row" },
+          icon("spark"),
+          h("span", { class: "ins-env-text", text: "Thinking" }),
+          sel);
+      })(),
       h("div", { class: "ins-env-row ins-switch-row" },
         icon("bolt"),
         h("span", { class: "ins-env-text", text: "Agile mode" }),
@@ -1639,6 +1703,7 @@
     if (busy && !ui.busySince) ui.busySince = Date.now();
     if (!busy) ui.busySince = 0;
     els.titleText.textContent = m.sessionTitle || "Cortex";
+    els.version.textContent = m.axonVersion || "";
     els.stateDot.className = "state-dot" + (m.error ? " error" : busy ? " busy" : "");
     // New chat stays clickable while a turn runs: it opens in the idle chat.
     els.newButton.disabled = false;
@@ -1680,6 +1745,7 @@
         if (m) { m.content = (m.content || "") + msg.text; renderThread(); }
         break;
       }
+      case "image": pictureLoaded(msg.key, msg.preview); break;
       case "messageUpdate": {
         const i = state.messages.findIndex((x) => x.id === msg.message.id);
         if (i >= 0) state.messages[i] = msg.message; else state.messages.push(msg.message);

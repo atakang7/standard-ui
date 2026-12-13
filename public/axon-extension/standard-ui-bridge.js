@@ -45,6 +45,9 @@
     }
   });
 
+  // Axon runs on the server, so its files are downloaded, not shown in a folder.
+  window.axonRemoteFiles = true;
+
   window.acquireVsCodeApi = () => ({
     postMessage(message) {
       if (message && message.type === "pickAttachments") {
