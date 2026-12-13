@@ -35,7 +35,7 @@ The OpenRouter key is read from `~/.config/axon/.env`, the same file Axon uses. 
 | `app/api/_lib/axon-workspace.ts` | Axon process runtime |
 | `app/api/_lib/orchestrator-tools.ts` | Tools the orchestrator can call |
 | `app/api/_lib/openrouter.ts` | Key, model list, completions |
-| `scripts/setup-axon.mjs` | Installs Axon `@main` |
+| `scripts/setup-axon.mjs` | Installs the latest Axon release |
 
 ## License
 

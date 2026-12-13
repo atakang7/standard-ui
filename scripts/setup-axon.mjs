@@ -6,8 +6,8 @@ const root = process.cwd();
 const binDir = path.join(root, ".standard-ui", "axon", "bin");
 const output = path.join(binDir, process.platform === "win32" ? "axon.exe" : "axon");
 const source = process.env.AXON_SOURCE_DIR?.trim();
-// Track the newest Axon commit; standard-ui depends on its latest API.
-const axonRevision = process.env.AXON_VERSION?.trim() || "main";
+// Start from the latest Axon release; it updates itself after that.
+const axonRevision = process.env.AXON_VERSION?.trim() || "latest";
 
 await mkdir(binDir, { recursive: true });
 

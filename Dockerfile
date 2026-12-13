@@ -6,13 +6,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM golang:1.26.2-alpine AS axon
-
-ARG AXON_VERSION=main
-ADD https://api.github.com/repos/atakang7/axon/commits/main /tmp/axon-head.json
-ADD https://raw.githubusercontent.com/atakang7/axon/main/axon.example.yaml /out/axon.yaml
-RUN apk add --no-cache git && mkdir -p /out && GOPROXY=direct GOBIN=/out go install github.com/atakang7/axon/v2/cmd/axon@${AXON_VERSION}
-
 FROM node:22-alpine AS builder
 
 WORKDIR /app
@@ -38,8 +31,13 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder --chown=standard:standard /app/.next ./.next
 COPY --from=builder --chown=standard:standard /app/public ./public
-COPY --from=axon /out/axon /usr/local/bin/axon
-COPY --from=axon --chmod=644 /out/axon.yaml /app/axon.example.yaml
+# Axon's first copy, from its latest release. From then on it updates itself on
+# every start, so the app user owns the folder it lives in.
+ARG TARGETARCH
+ARG AXON_RELEASE=https://github.com/atakang7/axon/releases/latest/download
+ADD --chown=standard:standard --chmod=755 ${AXON_RELEASE}/axon_linux_${TARGETARCH} /opt/axon/axon
+ADD --chmod=644 ${AXON_RELEASE}/axon.example.yaml /app/axon.example.yaml
+RUN chown standard:standard /opt/axon && ln -s /opt/axon/axon /usr/local/bin/axon && AXON_NO_AUTO_UPDATE=1 axon -version
 
 RUN mkdir -p .standard-ui/repos .standard-ui/axon && chown -R standard:standard .standard-ui
 
