@@ -186,6 +186,25 @@ function scanDiskSessions(): DiskSessionMeta[] {
   return results;
 }
 
+/** The project's chat written to last, so a server restart (every update) returns to it. */
+function lastSession(projectId: string): string {
+  const folder = path.join(ROOT, "workbench");
+  let last = path.join(folder, `${projectId}.json`);
+  let newest = 0;
+  const own = new RegExp(`^${projectId}(?:-[0-9a-f]{12})?\\.json$`);
+  try {
+    for (const name of readdirSync(folder)) {
+      if (!own.test(name)) continue;
+      const file = path.join(folder, name);
+      const written = statSync(file).mtimeMs;
+      if (written > newest) [last, newest] = [file, written];
+    }
+  } catch {
+    // no chats yet
+  }
+  return last;
+}
+
 class AxonWorkspaceRuntime {
   child: ChildProcessWithoutNullStreams | null = null;
   private ready = false;
@@ -208,7 +227,7 @@ class AxonWorkspaceRuntime {
   constructor(private readonly projectId: string, private cwd: string, private readonly projectRoot = cwd, private readonly agentId = "main") {
     this.meta = { status: "Ready", cwd, sessions: [], providers: {}, edits: [], usage: {} };
     // Show the session the agent will resume before its process starts.
-    this.meta.sessionPath = path.join(ROOT, "workbench", agentId === "main" ? `${projectId}.json` : `${projectId}#${agentId}.json`);
+    this.meta.sessionPath = agentId === "main" ? lastSession(projectId) : path.join(ROOT, "workbench", `${projectId}#${agentId}.json`);
     try { this.loadSessionHistory(); } catch { this.messages = []; }
     // An agent idle for 5 minutes is closed; the next message starts it again.
     setInterval(() => {
