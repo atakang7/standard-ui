@@ -1,5 +1,5 @@
 (() => {
-  let persisted = {};
+  let persisted = window.axonSavedState || {};
   const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 
   function forward(message) {
@@ -61,6 +61,7 @@
     },
     setState(next) {
       persisted = next || {};
+      forward({ type: "saveState", state: persisted });
       return persisted;
     },
   });

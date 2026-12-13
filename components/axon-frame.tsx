@@ -5,7 +5,20 @@ import type { Project, WorkspaceSnapshot } from "../lib/types";
 
 const POLL_MS = 700;
 
-type Payload = WorkspaceSnapshot & { hostMessages?: unknown[]; uiVersion?: string; error?: string };
+type Payload = WorkspaceSnapshot & { hostMessages?: unknown[]; uiVersion?: string; build?: string; error?: string };
+
+/** The server build this page belongs to: the first one it hears from. Outlives project switches. */
+let pageBuild = "";
+
+/** The webview's own state (draft, view), kept for this tab so a reload does not lose it. */
+const savedStateKey = (projectId: string) => `axon_webview_state_${projectId}`;
+function savedState(projectId: string) {
+  try {
+    return sessionStorage.getItem(savedStateKey(projectId)) || "{}";
+  } catch {
+    return "{}";
+  }
+}
 
 /** Theme tokens handed to Axon's VS Code webview so it matches the OAI shell. */
 const THEME_CSS = `
@@ -76,8 +89,8 @@ export function AxonFrame({
     const mode = darkRef.current ? "dark" : "light";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}">${script(assets.bridge)}${script(assets.js)}</body></html>`;
-  }, [assets]);
+<body class="vscode-${mode}">${script(`window.axonSavedState=${savedState(project.id).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
+  }, [assets, project.id]);
 
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
@@ -91,6 +104,14 @@ export function AxonFrame({
     const send = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
 
     function apply(payload: Payload) {
+      if (payload.build) {
+        if (!pageBuild) pageBuild = payload.build;
+        else if (payload.build !== pageBuild && !payload.state?.busy) {
+          // The server was updated under this page: its old code no longer matches.
+          location.reload();
+          return;
+        }
+      }
       if (payload.uiVersion) {
         if (!loadedVersion.current) loadedVersion.current = payload.uiVersion;
         else if (payload.uiVersion !== loadedVersion.current && !payload.state?.busy) {
@@ -137,6 +158,14 @@ export function AxonFrame({
         ready.current = true;
         revision.current = -1;
         send({ type: "theme", isDark: darkRef.current });
+      }
+      if (incoming?.type === "saveState") {
+        try {
+          sessionStorage.setItem(savedStateKey(project.id), JSON.stringify(incoming.state || {}));
+        } catch {
+          // storage full or off: only the draft is lost
+        }
+        return;
       }
       // The agent's disk is the server's: its files reach the user as downloads.
       if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
