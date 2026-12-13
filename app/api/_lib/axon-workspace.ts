@@ -104,6 +104,21 @@ function normalizeUsage(usage: any = {}) {
   };
 }
 
+// An event carries one call's usage; the session total is their sum.
+function addUsage(total: any = {}, event: any = {}) {
+  const call = normalizeUsage(event);
+  return {
+    ...total,
+    prompt: (total.prompt || 0) + call.prompt,
+    completion: (total.completion || 0) + call.completion,
+    cost: (total.cost || 0) + call.cost,
+    cached: (total.cached || 0) + call.cached,
+    requests: (total.requests || 0) + 1,
+    lastPrompt: call.prompt,
+    lastCompletion: call.completion,
+  };
+}
+
 type DiskSessionMeta = {
   id: string;
   path: string;
@@ -392,7 +407,7 @@ class AxonWorkspaceRuntime {
       edits: session.edits || [],
       task: session.task || null,
       sessions,
-      usage: state.usage || this.meta.usage || {},
+      usage: state.usage ? { ...(session.path === this.meta.sessionPath ? { lastPrompt: this.meta.usage?.lastPrompt || 0, lastCompletion: this.meta.usage?.lastCompletion || 0 } : {}), ...state.usage } : this.meta.usage || {},
       goal: state.goal || null,
       error: "",
     };
@@ -489,7 +504,7 @@ class AxonWorkspaceRuntime {
       this.reply += 1;
       this.meta.status = "Waiting for model";
     } else if (kind === "usage") {
-      this.meta.usage = { ...(this.meta.usage || {}), ...normalizeUsage(event.usage || {}) };
+      this.meta.usage = addUsage(this.meta.usage, event.usage || {});
     } else if (kind === "error") {
       this.meta.error = event.error || event.err || event.text || "Runtime error";
     } else if (kind === "turn_start") {
