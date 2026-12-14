@@ -10,7 +10,7 @@ env:
   # The PC Chrome (Tailscale) first, then the lab Chrome in this same pod, which also takes the screenshots.
   AXON_CHROME_HUB: "100.98.12.102:19335,127.0.0.1:19335"
   AXON_CHROME_CDP: "127.0.0.1:9222"
-browser: true
+browser: {path: /agent-browser}
 # Axon runs one process per agent thread plus sub-agents: give it room.
 resources:
   requests: {cpu: 100m, memory: 256Mi}
