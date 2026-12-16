@@ -88,12 +88,16 @@ export function AxonFrame({
     revision.current = -1;
     ready.current = false;
     setHydrated(false);
+    // The last state this page holds: polls fetch only what changed since.
+    let cached: { key: string; messages: any[] } = { key: "", messages: [] };
+    let busy = false;
     const send = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
 
     function apply(payload: Payload) {
+      if (payload.state) busy = Boolean(payload.state.busy);
       if (payload.build) {
         if (!pageBuild) pageBuild = payload.build;
-        else if (payload.build !== pageBuild && !payload.state?.busy) {
+        else if (payload.build !== pageBuild && !busy) {
           // The server was updated under this page: its old code no longer matches.
           location.reload();
           return;
@@ -101,7 +105,7 @@ export function AxonFrame({
       }
       if (payload.uiVersion) {
         if (!loadedVersion.current) loadedVersion.current = payload.uiVersion;
-        else if (payload.uiVersion !== loadedVersion.current && !payload.state?.busy) {
+        else if (payload.uiVersion !== loadedVersion.current && !busy) {
           // Axon shipped a new webview: reload the frame with it.
           loadedVersion.current = payload.uiVersion;
           ready.current = false;
@@ -111,9 +115,14 @@ export function AxonFrame({
           return;
         }
       }
-      if (typeof payload.revision === "number" && payload.revision > revision.current) {
+      if (typeof payload.revision === "number" && payload.revision > revision.current && payload.state) {
         revision.current = payload.revision;
-        send({ type: "hydrate", state: payload.state });
+        const state: any = payload.state;
+        const from = state.messagesFrom;
+        const messages = typeof from === "number" ? [...cached.messages.slice(0, from), ...state.messages] : state.messages;
+        cached = { key: (payload as any).historyKey || "", messages };
+        const { messagesFrom: _skip, ...rest } = state;
+        send({ type: "hydrate", state: { ...rest, messages } });
         if (ready.current) requestAnimationFrame(() => !stopped && setHydrated(true));
       }
       for (const message of payload.hostMessages ?? []) {
@@ -127,9 +136,13 @@ export function AxonFrame({
         ? await fetch("/standard-ui/api/axon/workspace", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ projectId: project.id, agentId, message }),
+            body: JSON.stringify({ projectId: project.id, agentId, message, ...(revision.current >= 0 ? { since: revision.current, have: cached.messages.length, key: cached.key } : {}) }),
           })
-        : await fetch(`/standard-ui/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}`, { cache: "no-store" });
+        : await fetch(
+            `/standard-ui/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}` +
+              (revision.current >= 0 ? `&since=${revision.current}&have=${cached.messages.length}&key=${encodeURIComponent(cached.key)}` : ""),
+            { cache: "no-store" }
+          );
       const payload = (await response.json()) as Payload;
       if (!response.ok || payload.error) throw new Error(payload.error || "Axon request failed.");
       if (!stopped) {

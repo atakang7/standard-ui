@@ -30,7 +30,9 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const projectId = params.get("projectId")?.trim() || "";
     const runtime = await resolveRuntime(projectId, params.get("agentId")?.trim() || "main");
-    return NextResponse.json({ ...runtime.snapshot(), uiVersion: getAxonUiVersion(), build: BUILD });
+    const since = Number(params.get("since") ?? -1);
+    const have = Number(params.get("have") ?? 0);
+    return NextResponse.json({ ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start Axon." }, { status: 400 });
   }
@@ -38,10 +40,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { projectId?: string; agentId?: string; message?: unknown };
+    const body = (await request.json()) as { projectId?: string; agentId?: string; message?: unknown; since?: number; have?: number; key?: string };
     const runtime = await resolveRuntime(body.projectId?.trim() || "", body.agentId?.trim() || "main");
     const hostMessages = await runtime.receive(body.message || {});
-    return NextResponse.json({ ...runtime.snapshot(), hostMessages, uiVersion: getAxonUiVersion(), build: BUILD });
+    return NextResponse.json({ ...runtime.snapshot(body.since ?? -1, body.have ?? 0, body.key || ""), hostMessages, uiVersion: getAxonUiVersion(), build: BUILD });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Axon command failed." }, { status: 400 });
   }

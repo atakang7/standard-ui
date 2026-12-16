@@ -388,7 +388,27 @@ class AxonWorkspaceRuntime {
     return list.map(({ sortMs: _sortMs, ...rest }) => rest);
   }
 
-  snapshot() {
+  /** Messages are only ever appended to or changed at the end, unless a chat is swapped in: this names that list. */
+  get historyKey(): string {
+    return `${this.meta.sessionPath || ""}|${this.messages[0]?.id || ""}`;
+  }
+
+  /**
+   * What a page holding revision `since` and `have` messages of history `key` lacks:
+   * nothing if it is current, else only the messages from its last one on.
+   */
+  snapshot(since = -1, have = 0, key = "") {
+    if (since === this.revision) return { revision: this.revision };
+    const snap: any = this.fullSnapshot();
+    if (key && key === this.historyKey && have > 0 && have <= this.messages.length) {
+      const from = have - 1;
+      snap.state = { ...snap.state, messages: this.messages.slice(from), messagesFrom: from };
+    }
+    snap.historyKey = this.historyKey;
+    return snap;
+  }
+
+  private fullSnapshot() {
     const sessions = this.projectSessions();
     const mergedMeta = {
       ...this.meta,
