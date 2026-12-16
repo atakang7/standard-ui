@@ -11,6 +11,8 @@ env:
   AXON_CHROME_HUB: "100.98.12.102:19335,127.0.0.1:19335"
   AXON_CHROME_CDP: "127.0.0.1:9222"
 browser: {path: /agent-browser}
+# axon env in the pod: axons on the PC run commands here, in the project clones.
+daemon: {folder: /app/.standard-ui/repos, name: lab}
 # Axon runs one process per agent thread plus sub-agents: give it room.
 resources:
   requests: {cpu: 100m, memory: 256Mi}
