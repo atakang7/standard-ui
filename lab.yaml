@@ -17,4 +17,4 @@ daemon: {folder: /app/.standard-ui/repos, name: lab}
 resources:
   requests: {cpu: 100m, memory: 256Mi}
   limits: {cpu: "2", memory: 3Gi}
-quota: {cpu: "2", memory: 6Gi, pods: "5"}
+quota: {cpu: "2", memory: 8Gi, pods: "5"}  # app 3Gi + chrome + hub + axon-env 2Gi
