@@ -21,3 +21,6 @@ outlier-up.sh
 
 # misc
 .DS_Store
+
+# local AI session logs, never publish
+.ailog/
