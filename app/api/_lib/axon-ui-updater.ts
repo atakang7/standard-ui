@@ -1,5 +1,4 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 const REPO = (process.env.AXON_UI_GITHUB_REPO || "atakang7/axon").trim();
@@ -159,7 +158,9 @@ export function ensureAxonUiUpdaterStarted() {
   state.timer.unref?.();
 }
 
-const nodeRequire = createRequire(path.join(process.cwd(), "package.json"));
+// Node's own require: webpack compiles createRequire to undefined in the server build,
+// which silently dropped every history picture.
+const nodeRequire: NodeRequire = eval("require");
 let historyModule: { file: string; mtime: number; mod: any } | null = null;
 
 /** Axon's own session-log reader (extension/media/session-history.js), so the lab shows the same history as VS Code. */
