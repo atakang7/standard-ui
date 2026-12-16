@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/atakan/projects/mylab/**)",
+      "Bash(gh auth *)",
+      "Bash(timeout 30 bash apps/secret.sh set standard-ui GITHUB_TOKEN)",
+      "Bash(timeout 20 bash apps/secret.sh ls standard-ui)"
+    ]
+  }
+}

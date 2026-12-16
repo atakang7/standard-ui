@@ -468,20 +468,54 @@ class AxonWorkspaceRuntime {
     try {
       const session = JSON.parse(readFileSync(sessionPath, "utf8"));
       if (session.title) this.meta.sessionTitle = session.title;
-      this.messages = (session.messages || []).flatMap((item: any, index: number) => {
-        if (item.role !== "user" && item.role !== "assistant") return [];
-        const content = typeof item.content === "string"
-          ? item.content
-          : Array.isArray(item.content)
-            ? item.content.map((part: any) => typeof part === "string" ? part : part?.text || "").join("")
-            : item.content?.text || "";
-        const message: any = { id: item.id || `history-${index}`, role: item.role, content, events: [], status: "done", createdAt: session.started_at || "" };
-        // The session log has no cards: show again what the answer names, if this session made it.
-        const since = Date.parse(session.started_at || "");
-        const files = item.role === "assistant" && since ? producedFiles(content, this.cwd, since) : [];
-        if (files.length) message.events = [{ id: `files-${index}`, kind: "text", text: "", files }];
-        return [message];
+      const text = (c: any): string => typeof c === "string"
+        ? c
+        : Array.isArray(c) ? c.map((part: any) => typeof part === "string" ? part : part?.text || "").join("") : c?.text || "";
+      const since = Date.parse(session.started_at || "");
+      const out: any[] = [];
+      const calls = new Map<string, any>();
+      let assistant: any;
+      let reply = 0;
+      (session.messages || []).forEach((item: any, index: number) => {
+        if (item.role === "user") {
+          out.push({ id: item.id || `history-${index}`, role: "user", content: text(item.content), events: [], status: "done", createdAt: session.started_at || "" });
+          assistant = undefined;
+          return;
+        }
+        if (item.role === "assistant") {
+          // One block per turn: each model reply adds its text and tool calls to it.
+          if (!assistant) {
+            assistant = { id: item.id || `history-${index}`, role: "assistant", content: "", events: [], status: "done", createdAt: session.started_at || "" };
+            out.push(assistant);
+          }
+          reply++;
+          if (assistant.content) {
+            assistant.events.push({ id: `text-${index}`, kind: "text", reply: reply - 1, text: assistant.content });
+            assistant.content = "";
+          }
+          const content = text(item.content);
+          const toolCalls = item.tool_calls || [];
+          if (content && toolCalls.length) assistant.events.push({ id: `text-${index}-b`, kind: "text", reply, text: content });
+          else if (content) assistant.content = content;
+          toolCalls.forEach((call: any, i: number) => {
+            const event = { id: call.id || `tool-${index}-${i}`, kind: "tool", reply, name: call.function?.name || call.name || "tool", args: call.function?.arguments || call.arguments || "", result: "", status: "done" };
+            assistant.events.push(event);
+            if (call.id) calls.set(call.id, event);
+          });
+          // The session log has no cards: show again what the answer names, if this session made it.
+          const files = content && since ? producedFiles(content, this.cwd, since) : [];
+          if (files.length) assistant.events.push({ id: `files-${index}`, kind: "text", reply, text: "", files });
+          return;
+        }
+        if (item.role === "tool") {
+          const event = calls.get(item.tool_call_id);
+          if (event) {
+            event.result = text(item.content);
+            event.status = item.tool_failed ? "error" : "done";
+          }
+        }
       });
+      this.messages = out;
     } catch {
       this.messages = [];
     }
