@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const REPO = (process.env.AXON_UI_GITHUB_REPO || "atakang7/axon").trim();
@@ -60,7 +61,7 @@ function writeAtomic(targetPath: string, data: string | Buffer) {
   renameSync(tempPath, targetPath);
 }
 
-async function fetchRawAsset(sha: string, fileName: "webview.js" | "webview.css"): Promise<string> {
+async function fetchRawAsset(sha: string, fileName: "webview.js" | "webview.css" | "session-history.js"): Promise<string> {
   const url = `https://raw.githubusercontent.com/${REPO}/${encodeURIComponent(sha)}/${MEDIA_PATH}/${fileName}`;
   const response = await fetch(url, {
     headers: { "User-Agent": "standard-ui-axon-updater" },
@@ -117,10 +118,12 @@ export async function checkAxonUiUpdateNow(): Promise<{ updated: boolean; versio
         return { updated: false, version: state.version };
       }
 
-      const [js, css] = await Promise.all([
+      const [js, css, history] = await Promise.all([
         fetchRawAsset(latestSha, "webview.js"),
         fetchRawAsset(latestSha, "webview.css"),
+        fetchRawAsset(latestSha, "session-history.js").catch(() => ""),
       ]);
+      if (history) writeAtomic(path.join(CACHE_DIR, "session-history.js"), history);
 
       writeAtomic(path.join(CACHE_DIR, "webview.js"), js);
       writeAtomic(path.join(CACHE_DIR, "webview.css"), css);
@@ -154,6 +157,26 @@ export function ensureAxonUiUpdaterStarted() {
     void checkAxonUiUpdateNow();
   }, CHECK_INTERVAL_MS);
   state.timer.unref?.();
+}
+
+const nodeRequire = createRequire(path.join(process.cwd(), "package.json"));
+let historyModule: { file: string; mtime: number; mod: any } | null = null;
+
+/** Axon's own session-log reader (extension/media/session-history.js), so the lab shows the same history as VS Code. */
+export function axonSessionHistory(): { readSessionHistory: (sessionPath: string) => { messages: any[]; title?: string } } | null {
+  ensureAxonUiUpdaterStarted();
+  for (const file of [path.join(CACHE_DIR, "session-history.js"), path.join(BUNDLED_DIR, "session-history.js")]) {
+    try {
+      const mtime = statSync(file).mtimeMs;
+      if (historyModule?.file === file && historyModule.mtime === mtime) return historyModule.mod;
+      delete nodeRequire.cache[file];
+      historyModule = { file, mtime, mod: nodeRequire(file) };
+      return historyModule.mod;
+    } catch {
+      // not there yet: try the next copy
+    }
+  }
+  return null;
 }
 
 export function getAxonUiVersion(): string {

@@ -1,5 +1,6 @@
 import { imagePreview, producedFiles, toolImage, type ToolImage } from "./axon-files";
 import { openRouterKey } from "./openrouter";
+import { axonSessionHistory } from "./axon-ui-updater";
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -468,6 +469,11 @@ class AxonWorkspaceRuntime {
     try {
       const session = JSON.parse(readFileSync(sessionPath, "utf8"));
       if (session.title) this.meta.sessionTitle = session.title;
+      const shared = axonSessionHistory();
+      if (shared) {
+        this.messages = shared.readSessionHistory(sessionPath).messages || [];
+        return;
+      }
       const text = (c: any): string => typeof c === "string"
         ? c
         : Array.isArray(c) ? c.map((part: any) => typeof part === "string" ? part : part?.text || "").join("") : c?.text || "";
