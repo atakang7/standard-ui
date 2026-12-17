@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { imagePreview, producedFiles, toolImage, type ToolImage } from "./axon-files";
 import { openRouterKey } from "./openrouter";
 import { axonSessionHistory } from "./axon-ui-updater";
@@ -969,6 +970,25 @@ function slimEvent(event: any): any {
   return { ...event, args: clip(event.args), result: clip(event.result) };
 }
 
+// Pasted pictures are served by URL, so a chat's text loads without them.
+const previews = new Map<string, { mime: string; body: Buffer }>();
+
+export function readPreview(id: string) {
+  return previews.get(id) || null;
+}
+
+function previewUrl(value: any): any {
+  const match = typeof value === "string" && value.length > 4096 ? /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]*)$/.exec(value) : null;
+  if (!match) return value;
+  const body = Buffer.from(match[2], "base64");
+  const id = createHash("sha256").update(body).digest("hex").slice(0, 32);
+  if (!previews.has(id)) previews.set(id, { mime: match[1], body });
+  return `/standard-ui/api/axon/preview/${id}`;
+}
+
 function slimMessage(message: any): any {
-  return Array.isArray(message?.events) ? { ...message, events: message.events.map(slimEvent) } : message;
+  if (!message || typeof message !== "object") return message;
+  const out = Array.isArray(message.events) ? { ...message, events: message.events.map(slimEvent) } : { ...message };
+  if (Array.isArray(message.attachments)) out.attachments = message.attachments.map((a: any) => (a && a.preview ? { ...a, preview: previewUrl(a.preview) } : a));
+  return out;
 }
