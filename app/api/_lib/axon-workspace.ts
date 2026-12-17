@@ -562,6 +562,9 @@ class AxonWorkspaceRuntime {
 
   /** True for a file this chat shows; only those may be downloaded. */
   shows(file: string): boolean {
+    // Pictures sync pulled from other machines: named by their hash, nothing else lives there.
+    const synced = path.join(process.env.AXON_DATA_DIR || ROOT, "images") + path.sep;
+    if (path.resolve(file).startsWith(synced) && /\.(?:jpe?g|png|webp)$/i.test(file)) return true;
     return this.messages.some((message) => (message.events || []).some((entry: any) =>
       [...(entry.files || []), ...(entry.images || [])].some((known: any) => known.path === file)) || (message.attachments || []).some((known: any) => known.path === file));
   }
