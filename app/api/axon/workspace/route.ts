@@ -26,6 +26,15 @@ async function resolveRuntime(projectId: string, agentId = "main") {
   return getAxonWorkspaceRuntime(project.id, project.path, agentId);
 }
 
+/** A full snapshot is hundreds of KB of JSON; gzipped it is a fifth. */
+function reply(request: Request, payload: unknown) {
+  const body = JSON.stringify(payload);
+  if (body.length > 4096 && /\bgzip\b/.test(request.headers.get("accept-encoding") || "")) {
+    return new NextResponse(gzipSync(body), { headers: { "Content-Type": "application/json", "Content-Encoding": "gzip", Vary: "Accept-Encoding" } });
+  }
+  return new NextResponse(body, { headers: { "Content-Type": "application/json" } });
+}
+
 export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
@@ -33,12 +42,7 @@ export async function GET(request: Request) {
     const runtime = await resolveRuntime(projectId, params.get("agentId")?.trim() || "main");
     const since = Number(params.get("since") ?? -1);
     const have = Number(params.get("have") ?? 0);
-    const body = JSON.stringify({ ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });
-    // A full snapshot is hundreds of KB of JSON; gzipped it is a tenth.
-    if (body.length > 4096 && /\bgzip\b/.test(request.headers.get("accept-encoding") || "")) {
-      return new NextResponse(gzipSync(body), { headers: { "Content-Type": "application/json", "Content-Encoding": "gzip", Vary: "Accept-Encoding" } });
-    }
-    return new NextResponse(body, { headers: { "Content-Type": "application/json" } });
+    return reply(request, { ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start Axon." }, { status: 400 });
   }
@@ -49,7 +53,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as { projectId?: string; agentId?: string; message?: unknown; since?: number; have?: number; key?: string };
     const runtime = await resolveRuntime(body.projectId?.trim() || "", body.agentId?.trim() || "main");
     const hostMessages = await runtime.receive(body.message || {});
-    return NextResponse.json({ ...runtime.snapshot(body.since ?? -1, body.have ?? 0, body.key || ""), hostMessages, uiVersion: getAxonUiVersion(), build: BUILD });
+    return reply(request, { ...runtime.snapshot(body.since ?? -1, body.have ?? 0, body.key || ""), hostMessages, uiVersion: getAxonUiVersion(), build: BUILD });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Axon command failed." }, { status: 400 });
   }
