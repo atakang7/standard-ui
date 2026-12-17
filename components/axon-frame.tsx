@@ -91,6 +91,8 @@ export function AxonFrame({
     // The last state this page holds: polls fetch only what changed since.
     let cached: { key: string; messages: any[] } = { key: "", messages: [] };
     let busy = false;
+    // The last state shown: a frame that (re)loads gets it as soon as it is ready.
+    let shown: unknown = null;
     const send = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
 
     function apply(payload: Payload) {
@@ -122,7 +124,8 @@ export function AxonFrame({
         const messages = typeof from === "number" ? [...cached.messages.slice(0, from), ...state.messages] : state.messages;
         cached = { key: (payload as any).historyKey || "", messages };
         const { messagesFrom: _skip, ...rest } = state;
-        send({ type: "hydrate", state: { ...rest, messages } });
+        shown = { ...rest, messages };
+        send({ type: "hydrate", state: shown });
         if (ready.current) requestAnimationFrame(() => !stopped && setHydrated(true));
       }
       for (const message of payload.hostMessages ?? []) {
@@ -160,6 +163,10 @@ export function AxonFrame({
         ready.current = true;
         revision.current = -1;
         send({ type: "theme", isDark: darkRef.current });
+        if (shown) {
+          send({ type: "hydrate", state: shown });
+          requestAnimationFrame(() => !stopped && setHydrated(true));
+        }
       }
       if (incoming?.type === "saveState") {
         try {
