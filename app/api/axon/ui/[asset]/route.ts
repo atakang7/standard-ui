@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: { asset: string } }
 ) {
   const asset = context.params?.asset || "";
@@ -17,7 +17,8 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": file.contentType,
-      "Cache-Control": "no-store",
+      // A pinned version never changes; "current" may, so it is kept briefly.
+      "Cache-Control": new URL(request.url).searchParams.get("v") === file.version ? "private, max-age=31536000, immutable" : "private, max-age=300",
       "X-Axon-UI-Version": file.version,
     },
   });

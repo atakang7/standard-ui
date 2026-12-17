@@ -402,7 +402,7 @@ class AxonWorkspaceRuntime {
     const snap: any = this.fullSnapshot();
     if (key && key === this.historyKey && have > 0 && have <= this.messages.length) {
       const from = have - 1;
-      snap.state = { ...snap.state, messages: this.messages.slice(from), messagesFrom: from };
+      snap.state = { ...snap.state, messages: this.messages.slice(from).map(slimMessage), messagesFrom: from };
     }
     snap.historyKey = this.historyKey;
     return snap;
@@ -412,7 +412,10 @@ class AxonWorkspaceRuntime {
     const sessions = this.projectSessions();
     const mergedMeta = {
       ...this.meta,
-      sessions: sessions.map((s) => ({
+      // The frame shows only each edit's path and the count.
+      edits: (this.meta.edits || []).map((e: any) => ({ path: e?.Path || e?.path || "" })),
+      // The history panel lists recent chats; older ones stay on disk.
+      sessions: sessions.slice(0, SESSION_LIST_LIMIT).map((s) => ({
         id: s.id,
         path: s.path,
         title: s.title,
@@ -423,7 +426,7 @@ class AxonWorkspaceRuntime {
     };
     return {
       revision: this.revision,
-      state: { messages: this.messages, busy: Boolean(this.runtimeState.busy), meta: mergedMeta, events: this.events },
+      state: { messages: this.messages.map(slimMessage), busy: Boolean(this.runtimeState.busy), meta: mergedMeta, events: this.events.map(slimEvent) },
     };
   }
 
@@ -948,4 +951,24 @@ export function closeAxonWorkspaceRuntime(projectId: string, agentId = "main"): 
   managed.runtime.dispose();
   runtimes.delete(key);
   return true;
+}
+
+const SESSION_LIST_LIMIT = 150;
+const TOOL_TEXT_LIMIT = 1500;
+
+// Tool arguments can hold whole files; a collapsed row needs only their start.
+function clip(value: any): any {
+  if (typeof value === "string") return value.length > TOOL_TEXT_LIMIT ? value.slice(0, TOOL_TEXT_LIMIT) + `… (${value.length - TOOL_TEXT_LIMIT} more chars)` : value;
+  if (Array.isArray(value)) return value.map(clip);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clip(v)]));
+  return value;
+}
+
+function slimEvent(event: any): any {
+  if (!event || event.kind !== "tool") return event;
+  return { ...event, args: clip(event.args), result: clip(event.result) };
+}
+
+function slimMessage(message: any): any {
+  return Array.isArray(message?.events) ? { ...message, events: message.events.map(slimEvent) } : message;
 }

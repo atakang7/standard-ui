@@ -58,7 +58,7 @@ export function AxonFrame({
     let cancelled = false;
     const v = encodeURIComponent(uiVersion);
     const get = (name: string) =>
-      fetch(`/standard-ui/api/axon/ui/${name}?v=${v}`, { cache: "no-store" }).then((r) => {
+      fetch(`/standard-ui/api/axon/ui/${name}?v=${v}`).then((r) => {
         if (!r.ok) throw new Error(`Axon UI asset ${name} failed (${r.status}).`);
         return r.text();
       });
@@ -161,7 +161,8 @@ export function AxonFrame({
       const incoming = event.data.message;
       if (incoming?.type === "ready") {
         ready.current = true;
-        revision.current = -1;
+        // The frame gets the state this page already holds: no new full load.
+        if (!shown) revision.current = -1;
         send({ type: "theme", isDark: darkRef.current });
         if (shown) {
           send({ type: "hydrate", state: shown });
@@ -191,9 +192,9 @@ export function AxonFrame({
     };
 
     window.addEventListener("message", onMessage);
-    void request().catch(fail);
-    // One poll at a time: a slow full load must not stack more full loads behind it.
-    let polling = false;
+    // One load at a time: a slow full load must not stack more full loads behind it.
+    let polling = true;
+    void request().catch(fail).finally(() => { polling = false; });
     const poll = () => {
       if (polling) return;
       polling = true;
