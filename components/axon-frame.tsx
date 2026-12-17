@@ -126,7 +126,7 @@ export function AxonFrame({
         const { messagesFrom: _skip, ...rest } = state;
         shown = { ...rest, messages };
         send({ type: "hydrate", state: shown });
-        if (ready.current) requestAnimationFrame(() => !stopped && setHydrated(true));
+        if (ready.current && !stopped) setHydrated(true);
       }
       for (const message of payload.hostMessages ?? []) {
         if (message.type === "openThread") onOpenThreadRef.current(String(message.projectId), String(message.agentId));
@@ -165,7 +165,7 @@ export function AxonFrame({
         send({ type: "theme", isDark: darkRef.current });
         if (shown) {
           send({ type: "hydrate", state: shown });
-          requestAnimationFrame(() => !stopped && setHydrated(true));
+          if (!stopped) setHydrated(true);
         }
       }
       if (incoming?.type === "saveState") {
