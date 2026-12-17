@@ -185,7 +185,14 @@ export function AxonFrame({
 
     window.addEventListener("message", onMessage);
     void request().catch(fail);
-    const timer = setInterval(() => void request().catch(() => undefined), POLL_MS);
+    // One poll at a time: a slow full load must not stack more full loads behind it.
+    let polling = false;
+    const poll = () => {
+      if (polling) return;
+      polling = true;
+      void request().catch(() => undefined).finally(() => { polling = false; });
+    };
+    const timer = setInterval(poll, POLL_MS);
     return () => {
       stopped = true;
       clearInterval(timer);

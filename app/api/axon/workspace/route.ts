@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { NextResponse } from "next/server";
 import { hasProjectAgent } from "../../_lib/axon-agents";
 import { getAxonProject } from "../../_lib/axon-projects";
@@ -32,7 +33,12 @@ export async function GET(request: Request) {
     const runtime = await resolveRuntime(projectId, params.get("agentId")?.trim() || "main");
     const since = Number(params.get("since") ?? -1);
     const have = Number(params.get("have") ?? 0);
-    return NextResponse.json({ ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });
+    const body = JSON.stringify({ ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });
+    // A full snapshot is hundreds of KB of JSON; gzipped it is a tenth.
+    if (body.length > 4096 && /\bgzip\b/.test(request.headers.get("accept-encoding") || "")) {
+      return new NextResponse(gzipSync(body), { headers: { "Content-Type": "application/json", "Content-Encoding": "gzip", Vary: "Accept-Encoding" } });
+    }
+    return new NextResponse(body, { headers: { "Content-Type": "application/json" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start Axon." }, { status: 400 });
   }
