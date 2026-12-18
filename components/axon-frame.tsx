@@ -22,6 +22,9 @@ function savedState(projectId: string, agentId: string) {
 
 /** Theme tokens handed to Axon's VS Code webview so it matches the OAI shell. */
 const THEME_CSS = `body{--vscode-font-size:13px}`;
+type Assets = { css: string; bridge: string; js: string };
+// Kept across switches: a remounted frame gets its page at once instead of refetching it.
+const assetCache = new Map<string, Assets>();
 const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap" media="print" onload="this.media='all'">`; // never blocks the chat's first paint
 
 /**
@@ -53,9 +56,11 @@ export function AxonFrame({
   onOpenThreadRef.current = onOpenThread;
 
   // The frame is sandboxed (opaque origin), so it cannot fetch from the lab: inline Axon's assets.
-  const [assets, setAssets] = useState<{ css: string; bridge: string; js: string } | null>(null);
+  const [assets, setAssets] = useState<Assets | null>(() => assetCache.get(uiVersion) || null);
   useEffect(() => {
     let cancelled = false;
+    const cached = assetCache.get(uiVersion);
+    if (cached) { setAssets(cached); return; }
     const v = encodeURIComponent(uiVersion);
     const get = (name: string) =>
       fetch(`/standard-ui/api/axon/ui/${name}?v=${v}`).then((r) => {
@@ -63,7 +68,7 @@ export function AxonFrame({
         return r.text();
       });
     Promise.all([get("webview.css"), get("standard-ui-bridge.js"), get("webview.js")])
-      .then(([css, bridge, js]) => !cancelled && setAssets({ css, bridge, js }))
+      .then(([css, bridge, js]) => { assetCache.set(uiVersion, { css, bridge, js }); if (!cancelled) setAssets({ css, bridge, js }); })
       .catch((reason) => !cancelled && setError(reason instanceof Error ? reason.message : String(reason)));
     return () => {
       cancelled = true;
@@ -74,7 +79,7 @@ export function AxonFrame({
     if (!assets) return "";
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${FONTS}
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0a0a0a" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
 <body class="vscode-${mode}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets, project.id, agentId]);
@@ -216,14 +221,16 @@ export function AxonFrame({
         srcDoc={srcDoc}
         sandbox="allow-scripts"
         // Never hidden: Chrome stops painting a sandboxed frame it counts as invisible, so the chat stayed blank after a switch.
-        className="h-full w-full border-0"
+        style={{ background: "var(--canvas)", colorScheme: dark ? "dark" : "light" }}
+        className={`h-full w-full border-0 ${hydrated ? "axon-enter" : ""}`}
       />
-      {!hydrated ? (
-        <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg)] text-[13px] text-[var(--muted)]">
-          <span className="spark text-[var(--accent)]">■</span>
-          Opening {project.name}…
-        </div>
-      ) : null}
+      <div
+        aria-hidden={hydrated}
+        className={`axon-veil absolute inset-0 flex items-center justify-center gap-2 bg-[var(--canvas)] text-[13px] text-[var(--muted)] ${hydrated ? "is-gone" : ""}`}
+      >
+        <span className="spark text-[var(--accent)]">■</span>
+        Opening {project.name}…
+      </div>
       {error ? (
         <button
           type="button"
