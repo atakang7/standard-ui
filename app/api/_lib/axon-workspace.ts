@@ -148,8 +148,18 @@ function extractFirstUserText(messages: any[]): string {
 }
 
 function scanDiskSessions(): DiskSessionMeta[] {
-  const dirs = [path.join(ROOT, "workbench"), path.join(ROOT, "sessions")];
-  const results: DiskSessionMeta[] = [];
+  // The runtime pulls every machine's chats into <AXON_DATA_DIR>/sessions; scan there, not only ROOT.
+  const dataDir = process.env.AXON_DATA_DIR || ROOT;
+  const dirs = Array.from(new Set([path.join(ROOT, "workbench"), path.join(ROOT, "sessions"), path.join(dataDir, "sessions")].map((d) => path.resolve(d))));
+  // A chat synced back from the shared database keeps its file name: list each name once, the newest copy.
+  const byName = new Map<string, DiskSessionMeta>();
+  const results = {
+    push(meta: DiskSessionMeta) {
+      const name = path.basename(meta.path).toLowerCase();
+      const known = byName.get(name);
+      if (!known || meta.mtimeMs > known.mtimeMs) byName.set(name, meta);
+    },
+  };
 
   for (const dir of dirs) {
     if (!existsSync(dir)) continue;
@@ -201,7 +211,7 @@ function scanDiskSessions(): DiskSessionMeta[] {
     }
   }
 
-  return results;
+  return Array.from(byName.values());
 }
 
 /** Names an agent's files: the project's main Axon has its plain id, every other thread adds its own. */
@@ -339,9 +349,11 @@ class AxonWorkspaceRuntime {
       messageCount?: number;
       current?: boolean;
     }) => {
-      const resolvedPath = path.resolve(item.path);
-      const key = process.platform === "win32" ? resolvedPath.toLowerCase() : resolvedPath;
-      const isCurrent = activeKey ? key === activeKey : Boolean(item.current);
+      // One row per file name: a synced copy of a chat shares its name, and the open chat keeps its own path.
+      const name = path.basename(item.path).toLowerCase();
+      const isCurrent = activeKey ? name === path.basename(activeKey).toLowerCase() : Boolean(item.current);
+      const resolvedPath = isCurrent && activePath ? activePath : path.resolve(item.path);
+      const key = name;
       if (!isCurrent && item.messageCount === 0) return;
       if (seen.has(key)) return;
       seen.add(key);

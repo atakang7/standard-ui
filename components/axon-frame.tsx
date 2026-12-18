@@ -22,7 +22,7 @@ function savedState(projectId: string, agentId: string) {
 
 /** Theme tokens handed to Axon's VS Code webview so it matches the OAI shell. */
 const THEME_CSS = `body{--vscode-font-size:13px}`;
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap">`;
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap" media="print" onload="this.media='all'">`; // never blocks the chat's first paint
 
 /**
  * Axon's own webview (the VS Code extension UI), embedded as-is. The iframe posts commands up,
@@ -215,10 +215,11 @@ export function AxonFrame({
         title={`Axon · ${project.name}`}
         srcDoc={srcDoc}
         sandbox="allow-scripts"
-        className={`h-full w-full border-0 transition-opacity duration-200 ${hydrated ? "opacity-100" : "opacity-0"}`}
+        // Never hidden: Chrome stops painting a sandboxed frame it counts as invisible, so the chat stayed blank after a switch.
+        className="h-full w-full border-0"
       />
       {!hydrated ? (
-        <div className="absolute inset-0 flex items-center justify-center gap-2 text-[13px] text-[var(--muted)]">
+        <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg)] text-[13px] text-[var(--muted)]">
           <span className="spark text-[var(--accent)]">■</span>
           Opening {project.name}…
         </div>
