@@ -41,7 +41,8 @@
     const msg = event.data;
     if (!msg || typeof msg !== "object") return;
     if (msg.type === "theme" && document.body) {
-      document.body.className = msg.isDark ? "vscode-dark" : "vscode-light";
+      document.body.classList.toggle("vscode-dark", Boolean(msg.isDark));
+      document.body.classList.toggle("vscode-light", !msg.isDark);
     }
   });
 

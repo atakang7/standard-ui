@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --font-ui: "Geist", "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-code: "Geist Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-ui: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-code: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --canvas: #ffffff;
   --rail: #f7f8fa;
@@ -12,12 +12,12 @@
   --bubble: #f3f4f7;
   --code-bg: #f6f7f9;
   --line: #e2e5eb;
-  --line-strong: #c0c5d0;
-  --fg: #0f1115;
-  --fg-2: #2d333d;
-  --muted: #565f6e;
+  --line-strong: #c2c7d2;
+  --fg: #111318;
+  --fg-2: #323842;
+  --muted: #5a6373;
   --subtle: #7d8696;
-  --accent: #0f1115;
+  --accent: #111318;
   --accent-soft: #eff1f5;
   --ok: #15803d;
   --err: #dc2626;
@@ -27,21 +27,21 @@
 }
 
 html[data-color-mode="dark"] {
-  --canvas: #0b0c0e;
-  --rail: #0e1013;
-  --raised: #111318;
-  --hover: #171a21;
+  --canvas: #0c0d10;
+  --rail: #0f1115;
+  --raised: #12151b;
+  --hover: #171a22;
   --active: #1d212b;
   --bubble: #14171d;
-  --code-bg: #0f1116;
-  --line: #1f222b;
-  --line-strong: #323746;
-  --fg: #f3f4f6;
-  --fg-2: #c5cbd6;
-  --muted: #8a92a2;
-  --subtle: #626978;
-  --accent: #f3f4f6;
-  --accent-soft: #171a21;
+  --code-bg: #101218;
+  --line: #1e222b;
+  --line-strong: #2f3544;
+  --fg: #eef0f4;
+  --fg-2: #c2c8d4;
+  --muted: #8b93a4;
+  --subtle: #646c7d;
+  --accent: #eef0f4;
+  --accent-soft: #171a22;
   --ok: #22c55e;
   --err: #ef4444;
   --err-soft: rgba(239, 68, 68, 0.12);
@@ -64,9 +64,11 @@ body {
   background: var(--canvas);
   color: var(--fg);
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.55;
-  letter-spacing: -0.005em;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   text-rendering: optimizeLegibility;
 }
 
@@ -103,9 +105,9 @@ kbd {
   font-family: var(--font-code);
 }
 
-/* Assistant markdown, sized like the lab pages: 14px body, roomy lists, quiet code. */
+/* Assistant markdown: crisp 14.5px Inter body, roomy lists, JetBrains Mono code. */
 .prose {
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 1.65;
   color: var(--fg);
   overflow-wrap: anywhere;

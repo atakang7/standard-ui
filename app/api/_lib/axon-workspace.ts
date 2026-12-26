@@ -296,6 +296,7 @@ class AxonWorkspaceRuntime {
   private events: any[] = [];
   private cachedSessions: any[] | null = null;
   private cachedSessionsAt = 0;
+  private openedFiles = new Set<string>();
   private meta: any;
   private readonly base: string;
   private readonly idleTimer: ReturnType<typeof setInterval>;
@@ -431,7 +432,9 @@ class AxonWorkspaceRuntime {
     if (since === this.revision) return { revision: this.revision };
     const incremental = Boolean(key && key === this.historyKey && have > 0 && have <= this.messages.length);
     const from = incremental ? have - 1 : 0;
-    const messages = incremental ? this.messages.slice(from).map(slimMessageCached) : this.messages.map(slimMessageCached);
+    const activeId = this.activeAssistantId;
+    const slim = (m: any) => (m && m.id === activeId ? slimMessage(m) : slimMessageCached(m));
+    const messages = incremental ? this.messages.slice(from).map(slim) : this.messages.map(slim);
     const now = Date.now();
     // Reuse recent session list during active streaming instead of rebuilding 150 entries on every 150ms poll.
     if (!this.cachedSessions || (!this.runtimeState.busy && now - this.cachedSessionsAt > DISK_SCAN_TTL_MS)) {
@@ -602,8 +605,9 @@ class AxonWorkspaceRuntime {
     item.images = [...(item.images || []), image];
   }
 
-  /** True for a file this chat shows; only those may be downloaded. */
+  /** True for a file this chat shows or explicitly opened; only those may be downloaded. */
   shows(file: string): boolean {
+    if (this.openedFiles.has(path.resolve(file))) return true;
     // Pictures sync pulled from other machines: named by their hash, nothing else lives there.
     const synced = path.join(process.env.AXON_DATA_DIR || ROOT, "images") + path.sep;
     if (path.resolve(file).startsWith(synced) && /\.(?:jpe?g|png|webp)$/i.test(file)) return true;
@@ -615,6 +619,7 @@ class AxonWorkspaceRuntime {
     this.events.push(slimEvent(event));
     if (this.events.length > 1000) this.events = this.events.slice(-1000);
     const assistant = this.messages.find((item) => item.id === this.activeAssistantId);
+    if (assistant) slimMessageCache.delete(assistant);
     const kind = event.kind;
     if (kind === "token" && assistant) {
       assistant.content += event.text || "";
@@ -793,12 +798,13 @@ class AxonWorkspaceRuntime {
     rmSync(openFile(this.base), { force: true });
   }
 
-  private openPath(target: unknown, message: string, allowedRoot?: string) {
-    const resolved = path.resolve(String(target || ""));
-    if (!target || !existsSync(resolved)) throw new Error(message);
+  private resolveOpenablePath(target: unknown, message: string, allowedRoot?: string): string {
+    const raw = String(target || "");
+    const resolved = raw ? path.resolve(this.cwd, raw) : "";
+    if (!raw || !existsSync(resolved)) throw new Error(message);
     if (allowedRoot && !isInside(allowedRoot, resolved)) throw new Error("That file is outside the selected project.");
-    const code = process.platform === "win32" ? "code.cmd" : "code";
-    launch(code, ["-g", resolved], this.cwd);
+    this.openedFiles.add(resolved);
+    return resolved;
   }
 
   private openTerminal() {
@@ -906,23 +912,23 @@ class AxonWorkspaceRuntime {
       const image = mime.startsWith("image/");
       hostMessages.push({ type: "attachmentsAdded", items: [{ path: target, name, kind: image ? "image" : "file", isImageFile: image, size: bytes.byteLength, preview: image ? `data:${mime};base64,${raw}` : "" }] });
     } else if (type === "openConfig") {
-      const config = [path.join(this.cwd, "axon.yaml"), path.join(this.cwd, "cortex.yaml"), path.join(homedir(), ".config", "axon", "config.yaml"), path.join(homedir(), ".config", "cortex", "config.yaml")].find(existsSync);
-      this.openPath(config, "No Axon configuration file was found.");
+      const config = [path.join(this.cwd, "axon.yaml"), path.join(this.cwd, "cortex.yaml"), path.join(homedir(), ".config", "axon", "axon.yaml"), path.join(homedir(), ".config", "axon", "config.yaml"), path.join(homedir(), ".config", "cortex", "config.yaml")].find(existsSync);
+      hostMessages.push({ type: "openFileUrl", path: this.resolveOpenablePath(config, "No Axon configuration file was found.") });
     } else if (type === "openSession") {
-      this.openPath(this.meta.sessionPath, "No Axon session is selected.", ROOT);
+      hostMessages.push({ type: "openFileUrl", path: this.resolveOpenablePath(this.meta.sessionPath, "No Axon session is selected.", ROOT) });
     } else if (type === "openTrace" || type === "openEventLog") {
-      this.openPath(this.meta.tracePath, "No Axon trace is available yet.");
+      hostMessages.push({ type: "openFileUrl", path: this.resolveOpenablePath(this.meta.tracePath, "No Axon trace is available yet.") });
     } else if (type === "openDiff") {
-      this.openPath(message.path, "That changed file no longer exists.", this.projectRoot);
+      hostMessages.push({ type: "openFileUrl", path: this.resolveOpenablePath(message.path, "That changed file no longer exists.", this.projectRoot) });
     } else if (type === "openToolPath") {
       const candidate = message.tool?.path || message.tool?.change?.path || message.tool?.args?.path;
-      this.openPath(candidate, "This tool event has no file to open.", this.projectRoot);
+      hostMessages.push({ type: "openFileUrl", path: this.resolveOpenablePath(candidate, "This tool event has no file to open.", this.projectRoot) });
     } else if (type === "openAttachment") {
       const resolved = path.resolve(String(message.path || ""));
       if (!isInside(ROOT, resolved) && !isInside(this.projectRoot, resolved) && !isInside(tmpdir(), resolved)) {
         throw new Error("That attachment is outside the allowed directories.");
       }
-      this.openPath(resolved, "That attachment no longer exists.");
+      hostMessages.push({ type: "openFileUrl", path: this.resolveOpenablePath(resolved, "That attachment no longer exists.") });
     } else if (type === "loadImage") {
       const file = String(message.path || "");
       hostMessages.push({ type: "image", key: message.key, preview: this.shows(file) ? imagePreview(file) : "" });

@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import type { Block, Turn } from "../lib/types";
 import { CheckIcon, ChevronIcon, CopyIcon } from "./icons";
 import { Markdown } from "./markdown";
+import { writeClipboard } from "../lib/clipboard";
 
 const PRIMARY_ARG_KEYS = ["command", "cmd", "path", "file_path", "file", "pattern", "query", "url", "name", "prompt"];
 
@@ -128,9 +129,11 @@ function CopyButton({ text }: { text: string }) {
       type="button"
       className="inline-flex h-7 w-7 items-center justify-center text-[var(--subtle)] opacity-0 transition hover:bg-[var(--hover)] hover:text-[var(--fg)] group-hover/turn:opacity-100"
       onClick={() => {
-        void navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1200);
+        void writeClipboard(text).then((ok) => {
+          if (!ok) return;
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        });
       }}
       aria-label="Copy response"
     >

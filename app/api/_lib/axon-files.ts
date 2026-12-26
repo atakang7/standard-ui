@@ -10,7 +10,31 @@ const MAX_PER_CALL = 20;
 const MAX_PREVIEW_BYTES = 8 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 /** Types the browser may show in a tab; everything else downloads. HTML and SVG can run scripts, so never those. */
-const INLINE_TYPES: Record<string, string> = { ...IMAGE_TYPES, ".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".csv": "text/plain; charset=utf-8", ".json": "text/plain; charset=utf-8" };
+const INLINE_TYPES: Record<string, string> = {
+  ...IMAGE_TYPES,
+  ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+  ".csv": "text/plain; charset=utf-8",
+  ".json": "text/plain; charset=utf-8",
+  ".jsonl": "text/plain; charset=utf-8",
+  ".yaml": "text/plain; charset=utf-8",
+  ".yml": "text/plain; charset=utf-8",
+  ".log": "text/plain; charset=utf-8",
+  ".toml": "text/plain; charset=utf-8",
+  ".ts": "text/plain; charset=utf-8",
+  ".tsx": "text/plain; charset=utf-8",
+  ".js": "text/plain; charset=utf-8",
+  ".jsx": "text/plain; charset=utf-8",
+  ".mjs": "text/plain; charset=utf-8",
+  ".cjs": "text/plain; charset=utf-8",
+  ".go": "text/plain; charset=utf-8",
+  ".py": "text/plain; charset=utf-8",
+  ".rs": "text/plain; charset=utf-8",
+  ".css": "text/plain; charset=utf-8",
+  ".sql": "text/plain; charset=utf-8",
+  ".sh": "text/plain; charset=utf-8",
+};
 const OUTPUT_TYPES = /\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|csv|tsv|parquet|sqlite|html?|md|txt|json|epub|ics|svg|psd|zip|rar|7z|tar|gz|tgz|iso|exe|msi|apk|aab|dmg|deb|rpm|jar|whl|vsix|mp3|wav|m4a|flac|ogg|mp4|webm|mov|mkv|avi|ttf|otf|ipynb|png|jpe?g|webp|gif)$/i;
 const SECRET = /(?:^|[\\/])(?:\.env[^\\/]*|\.ssh|\.git|node_modules)(?:[\\/]|$)/i;
 const PATH = /(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\.{0,2}\/|~\/)?[^\s"'`<>|*?:()[\]]+\.[A-Za-z0-9]{1,8}\b/g;

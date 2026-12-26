@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { writeClipboard } from "../lib/clipboard";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
 
 const POLL_BUSY_MS = 150;
@@ -9,7 +10,7 @@ const MAX_CACHED_WORKSPACES = 24;
 const PERSIST_PREFIX = "axon_snap_v1_";
 
 type Payload = WorkspaceSnapshot & {
-  hostMessages?: Array<{ type: string; projectId?: string; agentId?: string }>;
+  hostMessages?: Array<{ type: string; projectId?: string; agentId?: string; path?: string }>;
   historyKey?: string;
   uiVersion?: string;
   build?: string;
@@ -86,10 +87,10 @@ function setCachedWorkspace(projectId: string, agentId: string, entry: CachedWor
 }
 
 /** Theme tokens handed to Axon's VS Code webview so it matches the shell. */
-const THEME_CSS = `body{--vscode-font-size:13.5px}`;
+const THEME_CSS = `body{--vscode-font-size:13px}`;
 type Assets = { css: string; bridge: string; js: string };
 const assetCache = new Map<string, Assets>();
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap" media="print" onload="this.media='all'">`;
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">`;
 
 /**
  * Persistent single-iframe Axon host with 2-tier client snapshot caching.
@@ -215,7 +216,7 @@ export function AxonFrame({
           return;
         }
       }
-      if (typeof payload.revision === "number" && payload.revision > revision && payload.state) {
+      if (typeof payload.revision === "number" && payload.revision !== revision && payload.state) {
         revision = payload.revision;
         const state: any = payload.state;
         const from = state.messagesFrom;
@@ -232,6 +233,7 @@ export function AxonFrame({
       }
       for (const message of payload.hostMessages ?? []) {
         if (message.type === "openThread") onOpenThreadRef.current(String(message.projectId), String(message.agentId));
+        else if (message.type === "openFileUrl" && message.path) openProjectFile(message.path, true);
         else send(message);
       }
     }
@@ -275,6 +277,65 @@ export function AxonFrame({
 
     const fail = (reason: unknown) => !stopped && setError(reason instanceof Error ? reason.message : String(reason));
 
+    const openProjectFile = (filePath: string, open: boolean) => {
+      const link = document.createElement("a");
+      link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(filePath)}${open ? "&open=1" : ""}`;
+      if (open) link.target = "_blank";
+      else link.download = "";
+      link.rel = "noopener";
+      link.click();
+    };
+
+    // Browser-native dictation bridged from the parent window (sandboxed iframe has no mic permission).
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    let recognition: any = null;
+    let dictTranscript = "";
+    const stopDictation = (emitFinal: boolean) => {
+      if (!recognition) return;
+      const rec = recognition;
+      recognition = null;
+      try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch { /* ignore */ }
+      if (emitFinal && dictTranscript.trim()) send({ type: "dictationFinal", text: dictTranscript.trim() });
+      dictTranscript = "";
+      send({ type: "dictationState", recording: false, disabled: false, host: true });
+    };
+    const startDictation = () => {
+      if (!SpeechRec) {
+        send({ type: "dictationState", recording: false, disabled: true, host: true });
+        return;
+      }
+      stopDictation(false);
+      try {
+        const rec = new SpeechRec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = navigator.language || "en-US";
+        dictTranscript = "";
+        rec.onresult = (ev: any) => {
+          let full = "";
+          for (let i = 0; i < ev.results.length; i++) full += ev.results[i][0]?.transcript || "";
+          dictTranscript = full;
+          send({ type: "dictationPartial", text: full });
+        };
+        rec.onerror = () => {
+          recognition = null;
+          dictTranscript = "";
+          send({ type: "dictationError" });
+          send({ type: "dictationState", recording: false, disabled: false, host: true });
+        };
+        rec.onend = () => {
+          if (recognition === rec) stopDictation(true);
+        };
+        recognition = rec;
+        rec.start();
+        send({ type: "dictationState", recording: true, disabled: false, host: true });
+      } catch {
+        recognition = null;
+        send({ type: "dictationError" });
+        send({ type: "dictationState", recording: false, disabled: false, host: true });
+      }
+    };
+
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow || event.data?.source !== "standard-ui-axon") return;
       const incoming = event.data.message;
@@ -283,11 +344,27 @@ export function AxonFrame({
         if (!shown) revision = -1;
         send({ type: "theme", isDark: darkRef.current });
         send({ type: "hostChrome", sidebarOpen: sidebarOpenRef.current });
+        send({ type: "dictationState", recording: false, disabled: !SpeechRec, host: true });
         send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
         if (shown) {
           send({ type: "hydrate", state: shown });
           if (!stopped) setHydrated(true);
         }
+        return;
+      }
+      if (incoming?.type === "copyToClipboard") {
+        void writeClipboard(String(incoming.text ?? "")).then((ok) => {
+          send({ type: "copyResult", id: incoming.id, ok, ...(ok ? {} : { error: "Clipboard write denied" }) });
+        });
+        return;
+      }
+      if (incoming?.type === "dictationStart") { startDictation(); return; }
+      if (incoming?.type === "dictationStop") { stopDictation(true); return; }
+      if (incoming?.type === "dictationAbort") { stopDictation(false); return; }
+      if (incoming?.type === "dictationChunk") { return; }
+      if (incoming?.type === "reloadWindow") { location.reload(); return; }
+      if (incoming?.type === "webviewError") {
+        console.error("[axon-webview]", incoming.message);
         return;
       }
       if (incoming?.type === "saveState") {
@@ -299,13 +376,7 @@ export function AxonFrame({
         return;
       }
       if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
-        const open = incoming.type !== "revealFile";
-        const link = document.createElement("a");
-        link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(incoming.path || "")}${open ? "&open=1" : ""}`;
-        if (open) link.target = "_blank";
-        else link.download = "";
-        link.rel = "noopener";
-        link.click();
+        openProjectFile(incoming.path || "", incoming.type !== "revealFile");
         return;
       }
       if (incoming?.type === "ask") busy = true;
@@ -323,6 +394,7 @@ export function AxonFrame({
     void request().catch(fail).finally(() => { polling = false; schedule(); });
     return () => {
       stopped = true;
+      stopDictation(false);
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("message", onMessage);
@@ -336,6 +408,7 @@ export function AxonFrame({
         title={`Axon · ${project.name}`}
         srcDoc={srcDoc}
         sandbox="allow-scripts"
+        allow="clipboard-write"
         style={{ background: "var(--canvas)", colorScheme: dark ? "dark" : "light" }}
         className="h-full w-full border-0"
       />

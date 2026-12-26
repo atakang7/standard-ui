@@ -23,7 +23,7 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group flex h-[34px] w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 text-left text-[13.5px]";
+const rowBase = "group flex h-[32px] w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 text-left text-[13px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 const rowActive = "border-l-[var(--fg)] bg-[var(--active)] text-[var(--fg)] font-semibold";
 const rowAction = "p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
@@ -71,9 +71,9 @@ export function Sidebar(props: SidebarProps) {
   const inChatView = view.kind === "chat";
 
   return (
-    <aside className="flex h-full w-[252px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
-      <div className="flex h-[46px] items-center justify-between border-b border-[var(--line)] px-4">
-        <span className="font-[family-name:var(--font-code)] text-[12.5px] font-semibold tracking-[0.1em] text-[var(--fg)] uppercase">Axon</span>
+    <aside className="flex h-full w-[244px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
+      <div className="flex h-[44px] items-center justify-between border-b border-[var(--line)] px-4">
+        <span className="font-[family-name:var(--font-code)] text-[12px] font-semibold tracking-[0.12em] text-[var(--fg)] uppercase">Axon</span>
         <button
           type="button"
           onClick={props.onCollapse}
