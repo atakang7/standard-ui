@@ -275,6 +275,8 @@ function emptySession(base: string, cwd: string): string {
   )?.path || "";
 }
 
+const sessionHistoryCache = new Map<string, { mtimeMs: number; size: number; title?: string; messages: any[] }>();
+
 class AxonWorkspaceRuntime {
   child: ChildProcessWithoutNullStreams | null = null;
   private ready = false;
@@ -292,6 +294,8 @@ class AxonWorkspaceRuntime {
   private revision = 0;
   private messages: any[] = [];
   private events: any[] = [];
+  private cachedSessions: any[] | null = null;
+  private cachedSessionsAt = 0;
   private meta: any;
   private readonly base: string;
   private readonly idleTimer: ReturnType<typeof setInterval>;
@@ -428,18 +432,23 @@ class AxonWorkspaceRuntime {
     const incremental = Boolean(key && key === this.historyKey && have > 0 && have <= this.messages.length);
     const from = incremental ? have - 1 : 0;
     const messages = incremental ? this.messages.slice(from).map(slimMessageCached) : this.messages.map(slimMessageCached);
-    const sessions = this.projectSessions();
-    const mergedMeta = {
-      ...this.meta,
-      edits: (this.meta.edits || []).map((e: any) => ({ path: e?.Path || e?.path || "" })),
-      sessions: sessions.slice(0, SESSION_LIST_LIMIT).map((s) => ({
+    const now = Date.now();
+    // Reuse recent session list during active streaming instead of rebuilding 150 entries on every 150ms poll.
+    if (!this.cachedSessions || (!this.runtimeState.busy && now - this.cachedSessionsAt > DISK_SCAN_TTL_MS)) {
+      this.cachedSessions = this.projectSessions().slice(0, SESSION_LIST_LIMIT).map((s) => ({
         id: s.id,
         path: s.path,
         title: s.title,
         cwd: s.cwd,
         current: s.current,
         updated_at: s.updatedAt,
-      })),
+      }));
+      this.cachedSessionsAt = now;
+    }
+    const mergedMeta = {
+      ...this.meta,
+      edits: (this.meta.edits || []).map((e: any) => ({ path: e?.Path || e?.path || "" })),
+      sessions: this.cachedSessions,
     };
     const state: any = {
       messages,
@@ -511,11 +520,20 @@ class AxonWorkspaceRuntime {
     const sessionPath = this.meta.sessionPath;
     if (!sessionPath || !existsSync(sessionPath)) { this.messages = []; return; }
     try {
+      const st = statSync(sessionPath);
+      const hit = sessionHistoryCache.get(sessionPath);
+      if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+        if (hit.title) this.meta.sessionTitle = hit.title;
+        this.messages = hit.messages;
+        return;
+      }
       const session = JSON.parse(readFileSync(sessionPath, "utf8"));
       if (session.title) this.meta.sessionTitle = session.title;
       const shared = axonSessionHistory();
       if (shared) {
-        this.messages = shared.readSessionHistory(sessionPath).messages || [];
+        const msgs = shared.readSessionHistory(sessionPath).messages || [];
+        this.messages = msgs;
+        sessionHistoryCache.set(sessionPath, { mtimeMs: st.mtimeMs, size: st.size, title: session.title, messages: msgs });
         return;
       }
       const text = (c: any): string => typeof c === "string"
@@ -684,11 +702,13 @@ class AxonWorkspaceRuntime {
         if (calls.length) this.attach(assistant, calls[calls.length - 1], assistant.content, Date.parse(assistant.createdAt) - 1000);
         if (message.error) assistant.notice = message.error;
         if (message.interrupted) assistant.notice = "Stopped";
+        slimMessageCache.delete(assistant);
       }
       this.activeAssistantId = "";
       this.runtimeState.busy = false;
       this.hasCompletedTurn = true;
       this.meta.status = message.error ? "Failed" : "Ready";
+      this.cachedSessions = null;
       invalidateDiskSessions();
       this.changed();
     }
@@ -821,7 +841,7 @@ class AxonWorkspaceRuntime {
       await this.command("step", { text, ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) });
     } else if (type === "cancel") await this.command("cancel");
     else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
-    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; invalidateDiskSessions(); this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
+    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; this.cachedSessions = null; invalidateDiskSessions(); this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
     else if (type === "newChat") {
       // One empty chat per agent: stay in it, or go back to it, before making another.
       if (!this.messages.length && this.meta.sessionPath) {
@@ -829,7 +849,7 @@ class AxonWorkspaceRuntime {
         return hostMessages;
       }
       const next = emptySession(this.base, this.cwd) || path.join(ROOT, "workbench", `${this.base}-${randomBytes(6).toString("hex")}.json`);
-      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; rememberOpen(this.base, next); invalidateDiskSessions(); this.changed();
+      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; rememberOpen(this.base, next); this.cachedSessions = null; invalidateDiskSessions(); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     } else if (type === "selectSession") {
       const sessionPath = path.resolve(String(message.path || ""));
@@ -841,7 +861,7 @@ class AxonWorkspaceRuntime {
         hostMessages.push({ type: "openThread", projectId: holder.projectId, agentId: holder.agentId });
         return hostMessages;
       }
-      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); rememberOpen(this.base, sessionPath); invalidateDiskSessions(); this.changed();
+      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); rememberOpen(this.base, sessionPath); this.cachedSessions = null; invalidateDiskSessions(); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     }
     else if (type === "selectModel") await this.command("select_model", { provider: message.provider, model: message.model });

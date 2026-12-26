@@ -4,33 +4,97 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
 
 const POLL_BUSY_MS = 150;
-const POLL_IDLE_MS = 2000;
+const POLL_IDLE_MS = 2500;
+const MAX_CACHED_WORKSPACES = 24;
+const PERSIST_PREFIX = "axon_snap_v1_";
 
-type Payload = WorkspaceSnapshot & { hostMessages?: Array<{ type: string; projectId?: string; agentId?: string }>; uiVersion?: string; build?: string; error?: string };
+type Payload = WorkspaceSnapshot & {
+  hostMessages?: Array<{ type: string; projectId?: string; agentId?: string }>;
+  historyKey?: string;
+  uiVersion?: string;
+  build?: string;
+  error?: string;
+};
+
+type CachedWorkspace = {
+  revision: number;
+  historyKey: string;
+  state: any;
+};
 
 /** The server build this page belongs to: the first one it hears from. Outlives project switches. */
 let pageBuild = "";
 
-/** The webview's own state (draft, view), kept for this tab so a reload does not lose it. */
+/** In-memory LRU snapshot cache across project & thread switches: 0ms instant hydration. */
+const workspaceCache = new Map<string, CachedWorkspace>();
+
+const cacheKeyFor = (projectId: string, agentId: string) => `${projectId}#${agentId}`;
 const savedStateKey = (projectId: string, agentId: string) => `axon_webview_state_${projectId}${agentId === "main" ? "" : `#${agentId}`}`;
-function savedState(projectId: string, agentId: string) {
+
+function readSavedState(projectId: string, agentId: string): Record<string, unknown> {
   try {
-    return sessionStorage.getItem(savedStateKey(projectId, agentId)) || "{}";
+    return JSON.parse(sessionStorage.getItem(savedStateKey(projectId, agentId)) || "{}") as Record<string, unknown>;
   } catch {
-    return "{}";
+    return {};
   }
 }
 
-/** Theme tokens handed to Axon's VS Code webview so it matches the OAI shell. */
-const THEME_CSS = `body{--vscode-font-size:13px}`;
+function getCachedWorkspace(projectId: string, agentId: string): CachedWorkspace | null {
+  const key = cacheKeyFor(projectId, agentId);
+  const hit = workspaceCache.get(key);
+  if (hit) {
+    // Refresh LRU order.
+    workspaceCache.delete(key);
+    workspaceCache.set(key, hit);
+    return hit;
+  }
+  try {
+    const raw = sessionStorage.getItem(PERSIST_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedWorkspace;
+    if (parsed && parsed.state && Array.isArray(parsed.state.messages)) {
+      workspaceCache.set(key, parsed);
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function setCachedWorkspace(projectId: string, agentId: string, entry: CachedWorkspace) {
+  const key = cacheKeyFor(projectId, agentId);
+  workspaceCache.delete(key);
+  workspaceCache.set(key, entry);
+  while (workspaceCache.size > MAX_CACHED_WORKSPACES) {
+    const oldest = workspaceCache.keys().next().value;
+    if (oldest) workspaceCache.delete(oldest);
+    else break;
+  }
+  try {
+    // Persist slimmed last 30 messages to sessionStorage for 0ms paint on reload;
+    // store revision: -1 so the first background poll reconciles full history once.
+    const slimState = {
+      ...entry.state,
+      messages: Array.isArray(entry.state.messages) ? entry.state.messages.slice(-30) : [],
+      events: [],
+    };
+    sessionStorage.setItem(PERSIST_PREFIX + key, JSON.stringify({ revision: -1, historyKey: "", state: slimState }));
+  } catch {
+    // storage quota full: in-memory cache still works
+  }
+}
+
+/** Theme tokens handed to Axon's VS Code webview so it matches the shell. */
+const THEME_CSS = `body{--vscode-font-size:13.5px}`;
 type Assets = { css: string; bridge: string; js: string };
-// Kept across switches: a remounted frame gets its page at once instead of refetching it.
 const assetCache = new Map<string, Assets>();
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap" media="print" onload="this.media='all'">`;
 
 /**
- * Axon's own webview (the VS Code extension UI), embedded as-is. The iframe posts commands up,
- * this frame forwards them to /api/axon/workspace, and every newer snapshot is hydrated back in.
- * Each thread of a project is its own Axon; picking a chat another thread has open goes to that thread.
+ * Persistent single-iframe Axon host with 2-tier client snapshot caching.
+ * Switching projects or threads reuses the already-mounted iframe and hydrates
+ * immediately from memory/sessionStorage before confirming deltas with the server.
  */
 export function AxonFrame({
   project,
@@ -46,7 +110,6 @@ export function AxonFrame({
   onOpenThread: (projectId: string, agentId: string) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const revision = useRef(-1);
   const ready = useRef(false);
   const darkRef = useRef(dark);
   const sidebarOpenRef = useRef(sidebarOpen);
@@ -59,7 +122,6 @@ export function AxonFrame({
   sidebarOpenRef.current = sidebarOpen;
   onOpenThreadRef.current = onOpenThread;
 
-  // The frame is sandboxed (opaque origin), so it cannot fetch from the lab: inline Axon's assets.
   const [assets, setAssets] = useState<Assets | null>(() => assetCache.get(uiVersion) || null);
   useEffect(() => {
     let cancelled = false;
@@ -79,15 +141,16 @@ export function AxonFrame({
     };
   }, [uiVersion]);
 
+  // Persistent srcDoc: depends ONLY on assets, never reloads the iframe on project/thread switch.
   const srcDoc = useMemo(() => {
     if (!assets) return "";
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#09090b" : "#ffffff"};color-scheme:${mode}}</style>
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0b0c0e" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}${sidebarCls}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
-  }, [assets, project.id, agentId]);
+<body class="vscode-${mode}${sidebarCls}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(assets.js)}</body></html>`;
+  }, [assets]);
 
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
@@ -99,22 +162,44 @@ export function AxonFrame({
 
   useEffect(() => {
     let stopped = false;
-    revision.current = -1;
-    ready.current = false;
-    setHydrated(false);
-    // The last state this page holds: polls fetch only what changed since.
-    let cached: { key: string; messages: any[] } = { key: "", messages: [] };
-    let busy = false;
-    // The last state shown: a frame that (re)loads gets it as soon as it is ready.
-    let shown: unknown = null;
     const send = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
+
+    const initialCache = getCachedWorkspace(project.id, agentId);
+    let revision = initialCache ? initialCache.revision : -1;
+    let cached: { key: string; messages: any[] } = initialCache
+      ? { key: initialCache.historyKey, messages: initialCache.state.messages || [] }
+      : { key: "", messages: [] };
+    let shown: any = initialCache ? initialCache.state : null;
+    let busy = Boolean(shown?.busy);
+
+    // Instant switch if iframe is already booted: 0ms hydration from cache.
+    if (ready.current) {
+      send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
+      if (shown) {
+        send({ type: "hydrate", state: shown });
+        setHydrated(true);
+      } else {
+        setHydrated(false);
+      }
+    } else if (!shown) {
+      setHydrated(false);
+    }
+
+    let polling = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const schedule = () => {
+      if (stopped) return;
+      if (timer) clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(poll, busy ? POLL_BUSY_MS : POLL_IDLE_MS);
+    };
 
     function apply(payload: Payload) {
       if (payload.state) busy = Boolean(payload.state.busy);
       if (payload.build) {
         if (!pageBuild) pageBuild = payload.build;
         else if (payload.build !== pageBuild && !busy) {
-          // The server was updated under this page: its old code no longer matches.
           location.reload();
           return;
         }
@@ -122,25 +207,28 @@ export function AxonFrame({
       if (payload.uiVersion) {
         if (!loadedVersion.current) loadedVersion.current = payload.uiVersion;
         else if (payload.uiVersion !== loadedVersion.current && !busy) {
-          // Axon shipped a new webview: reload the frame with it.
           loadedVersion.current = payload.uiVersion;
           ready.current = false;
-          revision.current = -1;
+          revision = -1;
           setHydrated(false);
           setUiVersion(payload.uiVersion);
           return;
         }
       }
-      if (typeof payload.revision === "number" && payload.revision > revision.current && payload.state) {
-        revision.current = payload.revision;
+      if (typeof payload.revision === "number" && payload.revision > revision && payload.state) {
+        revision = payload.revision;
         const state: any = payload.state;
         const from = state.messagesFrom;
         const messages = typeof from === "number" ? [...cached.messages.slice(0, from), ...state.messages] : state.messages;
-        cached = { key: (payload as any).historyKey || "", messages };
+        const historyKey = payload.historyKey || "";
+        cached = { key: historyKey, messages };
         const { messagesFrom: _skip, ...rest } = state;
         shown = { ...rest, messages };
+        setCachedWorkspace(project.id, agentId, { revision, historyKey, state: shown });
         send({ type: "hydrate", state: shown });
         if (ready.current && !stopped) setHydrated(true);
+      } else if (typeof payload.revision === "number" && shown && ready.current && !stopped) {
+        setHydrated(true);
       }
       for (const message of payload.hostMessages ?? []) {
         if (message.type === "openThread") onOpenThreadRef.current(String(message.projectId), String(message.agentId));
@@ -153,69 +241,27 @@ export function AxonFrame({
         ? await fetch("/standard-ui/api/axon/workspace", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ projectId: project.id, agentId, message, ...(revision.current >= 0 ? { since: revision.current, have: cached.messages.length, key: cached.key } : {}) }),
+            body: JSON.stringify({
+              projectId: project.id,
+              agentId,
+              message,
+              ...(revision >= 0 ? { since: revision, have: cached.messages.length, key: cached.key } : {}),
+            }),
           })
         : await fetch(
             `/standard-ui/api/axon/workspace?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}` +
-              (revision.current >= 0 ? `&since=${revision.current}&have=${cached.messages.length}&key=${encodeURIComponent(cached.key)}` : ""),
-            { cache: "no-store" }
+              (revision >= 0 ? `&since=${revision}&have=${cached.messages.length}&key=${encodeURIComponent(cached.key)}` : ""),
+            { cache: "no-store" },
           );
       const payload = (await response.json()) as Payload;
       if (!response.ok || payload.error) throw new Error(payload.error || "Axon request failed.");
       if (!stopped) {
         setError("");
         apply(payload);
+        if (message) schedule();
       }
     }
 
-    const fail = (reason: unknown) => !stopped && setError(reason instanceof Error ? reason.message : String(reason));
-
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== frameRef.current?.contentWindow || event.data?.source !== "standard-ui-axon") return;
-      const incoming = event.data.message;
-      if (incoming?.type === "ready") {
-        ready.current = true;
-        // The frame gets the state this page already holds: no new full load.
-        if (!shown) revision.current = -1;
-        send({ type: "theme", isDark: darkRef.current });
-        send({ type: "hostChrome", sidebarOpen: sidebarOpenRef.current });
-        if (shown) {
-          send({ type: "hydrate", state: shown });
-          if (!stopped) setHydrated(true);
-        }
-      }
-      if (incoming?.type === "saveState") {
-        try {
-          sessionStorage.setItem(savedStateKey(project.id, agentId), JSON.stringify(incoming.state || {}));
-        } catch {
-          // storage full or off: only the draft is lost
-        }
-        return;
-      }
-      // The agent's disk is the server's: its files reach the user as downloads.
-      if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
-        const open = incoming.type !== "revealFile";
-        const link = document.createElement("a");
-        link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(incoming.path || "")}${open ? "&open=1" : ""}`;
-        if (open) link.target = "_blank";
-        else link.download = "";
-        link.rel = "noopener";
-        link.click();
-        return;
-      }
-      void request(incoming).catch(fail);
-    };
-
-    window.addEventListener("message", onMessage);
-    // Adaptive polling: fast (150ms) while streaming, quiet (2000ms) when idle, paused when hidden.
-    let polling = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const schedule = () => {
-      if (stopped) return;
-      if (timer) clearTimeout(timer);
-      if (document.visibilityState !== "visible") return;
-      timer = setTimeout(poll, busy ? POLL_BUSY_MS : POLL_IDLE_MS);
-    };
     const poll = () => {
       if (stopped || polling) return;
       polling = true;
@@ -226,10 +272,52 @@ export function AxonFrame({
           schedule();
         });
     };
+
+    const fail = (reason: unknown) => !stopped && setError(reason instanceof Error ? reason.message : String(reason));
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow || event.data?.source !== "standard-ui-axon") return;
+      const incoming = event.data.message;
+      if (incoming?.type === "ready") {
+        ready.current = true;
+        if (!shown) revision = -1;
+        send({ type: "theme", isDark: darkRef.current });
+        send({ type: "hostChrome", sidebarOpen: sidebarOpenRef.current });
+        send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
+        if (shown) {
+          send({ type: "hydrate", state: shown });
+          if (!stopped) setHydrated(true);
+        }
+        return;
+      }
+      if (incoming?.type === "saveState") {
+        try {
+          sessionStorage.setItem(savedStateKey(project.id, agentId), JSON.stringify(incoming.state || {}));
+        } catch {
+          // storage full or off: only the draft is lost
+        }
+        return;
+      }
+      if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
+        const open = incoming.type !== "revealFile";
+        const link = document.createElement("a");
+        link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(incoming.path || "")}${open ? "&open=1" : ""}`;
+        if (open) link.target = "_blank";
+        else link.download = "";
+        link.rel = "noopener";
+        link.click();
+        return;
+      }
+      if (incoming?.type === "ask") busy = true;
+      void request(incoming).catch(fail);
+    };
+
     const onVisibility = () => {
       if (document.visibilityState === "visible") poll();
       else if (timer) { clearTimeout(timer); timer = null; }
     };
+
+    window.addEventListener("message", onMessage);
     document.addEventListener("visibilitychange", onVisibility);
     polling = true;
     void request().catch(fail).finally(() => { polling = false; schedule(); });
@@ -261,7 +349,7 @@ export function AxonFrame({
         <button
           type="button"
           onClick={() => setError("")}
-          className="absolute inset-x-6 top-3 whitespace-pre-wrap bg-[var(--err-soft)] px-3 py-2 text-left text-[13px] text-[var(--err)]"
+          className="absolute inset-x-6 top-3 whitespace-pre-wrap border border-[var(--err)] bg-[var(--err-soft)] px-3 py-2 text-left text-[13px] text-[var(--err)]"
         >
           {error}
         </button>

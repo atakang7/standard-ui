@@ -23,9 +23,9 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group flex h-8 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-[13px]";
+const rowBase = "group flex h-[34px] w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 text-left text-[13.5px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
-const rowActive = "border-l-[var(--fg)] bg-[var(--active)] text-[var(--fg)] font-medium";
+const rowActive = "border-l-[var(--fg)] bg-[var(--active)] text-[var(--fg)] font-semibold";
 const rowAction = "p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
@@ -46,7 +46,7 @@ const THREAD_STATE = {
 
 function StatusDot({ status }: { status: Thread["status"] }) {
   const { dot, label } = THREAD_STATE[status];
-  return <span title={label} role="img" aria-label={label} className={`h-[6px] w-[6px] shrink-0 ${dot}`} />;
+  return <span title={label} role="img" aria-label={label} className={`h-[7px] w-[7px] shrink-0 ${dot}`} />;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -71,22 +71,22 @@ export function Sidebar(props: SidebarProps) {
   const inChatView = view.kind === "chat";
 
   return (
-    <aside className="flex h-full w-[244px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
-      <div className="flex h-[42px] items-center justify-between border-b border-[var(--line)] px-3.5">
-        <span className="font-[family-name:var(--font-code)] text-[12px] font-semibold tracking-[0.08em] text-[var(--fg)] uppercase">Axon</span>
+    <aside className="flex h-full w-[252px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
+      <div className="flex h-[46px] items-center justify-between border-b border-[var(--line)] px-4">
+        <span className="font-[family-name:var(--font-code)] text-[12.5px] font-semibold tracking-[0.1em] text-[var(--fg)] uppercase">Axon</span>
         <button
           type="button"
           onClick={props.onCollapse}
-          className="inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Hide sidebar"
           title="Hide sidebar"
         >
-          <SidebarIcon size={15} />
+          <SidebarIcon size={16} />
         </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-0 pb-3">
-        <div className="flex h-7 items-center justify-between px-3.5 pt-2 text-[10.5px] font-semibold tracking-[0.08em] text-[var(--subtle)] uppercase">
+        <div className="flex h-8 items-center justify-between px-4 pt-2 text-[11px] font-semibold tracking-[0.08em] text-[var(--muted)] uppercase">
           <span>Projects</span>
           <span className="font-[family-name:var(--font-code)] font-normal tabular-nums">{projects.length}</span>
         </div>
@@ -228,28 +228,28 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
-      <div className="flex h-10 items-center justify-between border-t border-[var(--line)] px-2">
+      <div className="flex h-[42px] items-center justify-between border-t border-[var(--line)] px-2.5">
         <button
           type="button"
           onClick={() => {
             setOtherOpen(true);
             props.onView({ kind: "chat" });
           }}
-          className={`inline-flex h-7 items-center gap-1.5 px-2 text-[12px] ${inChatView ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+          className={`inline-flex h-8 items-center gap-1.5 px-2.5 text-[12.5px] font-medium ${inChatView ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
           title="Quick chat (no project)"
         >
-          <PlusIcon size={13} />
+          <PlusIcon size={14} />
           <span>Chat</span>
         </button>
 
         <button
           type="button"
           onClick={props.onToggleTheme}
-          className="inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Toggle theme"
           title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
         >
-          {props.dark ? <SunIcon size={14} /> : <MoonIcon size={14} />}
+          {props.dark ? <SunIcon size={15} /> : <MoonIcon size={15} />}
         </button>
       </div>
     </aside>

@@ -5,48 +5,48 @@
   --font-code: "Geist Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --canvas: #ffffff;
-  --rail: #fafafa;
+  --rail: #f7f8fa;
   --raised: #ffffff;
-  --hover: #f2f3f6;
-  --active: #e9eaee;
-  --bubble: #f5f5f7;
-  --code-bg: #f8f8fa;
-  --line: #e4e5e9;
-  --line-strong: #c4c6ce;
-  --fg: #09090b;
-  --fg-2: #2c2f36;
-  --muted: #5c606a;
-  --subtle: #8c909c;
-  --accent: #09090b;
-  --accent-soft: #f2f3f6;
-  --ok: #12924a;
-  --err: #d1361f;
+  --hover: #eff1f5;
+  --active: #e4e7ee;
+  --bubble: #f3f4f7;
+  --code-bg: #f6f7f9;
+  --line: #e2e5eb;
+  --line-strong: #c0c5d0;
+  --fg: #0f1115;
+  --fg-2: #2d333d;
+  --muted: #565f6e;
+  --subtle: #7d8696;
+  --accent: #0f1115;
+  --accent-soft: #eff1f5;
+  --ok: #15803d;
+  --err: #dc2626;
   --err-soft: #fdf0ee;
   --shadow: none;
-  --pop-shadow: 0 12px 32px rgba(9, 9, 11, 0.14);
+  --pop-shadow: 0 12px 32px rgba(15, 17, 21, 0.14);
 }
 
 html[data-color-mode="dark"] {
-  --canvas: #09090b;
-  --rail: #0c0c0f;
-  --raised: #0f1014;
-  --hover: #14151b;
-  --active: #1b1d25;
-  --bubble: #121318;
-  --code-bg: #0d0e12;
-  --line: #1f2128;
-  --line-strong: #323540;
-  --fg: #fafafa;
-  --fg-2: #d4d6dc;
-  --muted: #8e929b;
-  --subtle: #5a5e68;
-  --accent: #fafafa;
-  --accent-soft: #14151b;
-  --ok: #34d378;
-  --err: #f8614d;
-  --err-soft: rgba(248, 97, 77, 0.12);
+  --canvas: #0b0c0e;
+  --rail: #0e1013;
+  --raised: #111318;
+  --hover: #171a21;
+  --active: #1d212b;
+  --bubble: #14171d;
+  --code-bg: #0f1116;
+  --line: #1f222b;
+  --line-strong: #323746;
+  --fg: #f3f4f6;
+  --fg-2: #c5cbd6;
+  --muted: #8a92a2;
+  --subtle: #626978;
+  --accent: #f3f4f6;
+  --accent-soft: #171a21;
+  --ok: #22c55e;
+  --err: #ef4444;
+  --err-soft: rgba(239, 68, 68, 0.12);
   --shadow: none;
-  --pop-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  --pop-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
 }
 
 * {
@@ -65,9 +65,9 @@ body {
   color: var(--fg);
   font-family: var(--font-ui);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   letter-spacing: -0.005em;
-  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 /* In the base layer, so a size or colour class on a button still wins. */
