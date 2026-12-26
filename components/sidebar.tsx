@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FONT_PRESETS, getFontPreset } from "../lib/fonts";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { ChevronIcon, CloseIcon, FolderIcon, MoonIcon, PlusIcon, SearchIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
 
@@ -15,6 +16,8 @@ type SidebarProps = {
   threads: Record<string, Thread[]>;
   chats: SessionSummary[];
   dark: boolean;
+  fontId: string;
+  onSelectFont: (fontId: string) => void;
   onView: (view: View) => void;
   onNewThread: (projectId: string) => void;
   onCloseThread: (projectId: string, agentId: string) => void;
@@ -54,6 +57,23 @@ export function Sidebar(props: SidebarProps) {
   const [reposOpen, setReposOpen] = useState(false);
   const [repoQuery, setRepoQuery] = useState("");
   const [otherOpen, setOtherOpen] = useState(false);
+  const [fontOpen, setFontOpen] = useState(false);
+  const fontMenuRef = useRef<HTMLDivElement>(null);
+  const activeFont = getFontPreset(props.fontId);
+
+  useEffect(() => {
+    if (!fontOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (fontMenuRef.current && !fontMenuRef.current.contains(e.target as Node)) setFontOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFontOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [fontOpen]);
 
   const activeProject = view.kind === "session" ? view.projectId : "";
 
@@ -228,29 +248,84 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
-      <div className="flex h-[42px] items-center justify-between border-t border-[var(--line)] px-2.5">
+      <div className="flex h-[42px] items-center justify-between gap-1 border-t border-[var(--line)] px-2.5">
         <button
           type="button"
           onClick={() => {
             setOtherOpen(true);
             props.onView({ kind: "chat" });
           }}
-          className={`inline-flex h-8 items-center gap-1.5 px-2.5 text-[12.5px] font-medium ${inChatView ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+          className={`inline-flex h-8 items-center gap-1.5 px-2 text-[12.5px] font-medium ${inChatView ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
           title="Quick chat (no project)"
         >
           <PlusIcon size={14} />
           <span>Chat</span>
         </button>
 
-        <button
-          type="button"
-          onClick={props.onToggleTheme}
-          className="inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
-          aria-label="Toggle theme"
-          title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
-        >
-          {props.dark ? <SunIcon size={15} /> : <MoonIcon size={15} />}
-        </button>
+        <div className="flex items-center gap-1">
+          <div ref={fontMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setFontOpen((open) => !open)}
+              className={`inline-flex h-8 items-center gap-1 border px-2 font-[family-name:var(--font-code)] text-[11.5px] ${fontOpen ? "border-[var(--fg)] bg-[var(--active)] text-[var(--fg)]" : "border-transparent text-[var(--muted)] hover:border-[var(--line-strong)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+              aria-haspopup="menu"
+              aria-expanded={fontOpen}
+              title={`Font: ${activeFont.name}`}
+            >
+              <span className="max-w-[92px] truncate">{activeFont.name}</span>
+              <ChevronIcon size={11} className={fontOpen ? "rotate-180" : ""} />
+            </button>
+
+            {fontOpen ? (
+              <div
+                role="menu"
+                aria-label="Font presets"
+                className="absolute bottom-[calc(100%+6px)] right-0 z-30 w-[224px] border border-[var(--line-strong)] bg-[var(--raised)] p-1 shadow-[var(--pop-shadow)]"
+              >
+                <div className="border-b border-[var(--line)] px-2.5 py-1.5 font-[family-name:var(--font-code)] text-[10.5px] font-semibold tracking-[0.08em] text-[var(--muted)] uppercase">
+                  Fonts (10 · on-demand)
+                </div>
+                <div className="mt-1 flex flex-col gap-0.5">
+                  {FONT_PRESETS.map((preset) => {
+                    const selected = preset.id === activeFont.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          props.onSelectFont(preset.id);
+                          setFontOpen(false);
+                        }}
+                        className={`flex items-center justify-between border-l-2 px-2.5 py-1.5 text-left text-[12.5px] ${
+                          selected
+                            ? "border-l-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                            : "border-l-transparent text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+                        }`}
+                      >
+                        <span className="truncate">{preset.name}</span>
+                        <span className="ml-2 shrink-0 font-[family-name:var(--font-code)] text-[10.5px] font-normal text-[var(--muted)]">
+                          {preset.vibe}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={props.onToggleTheme}
+            className="inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+            aria-label="Toggle theme"
+            title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
+          >
+            {props.dark ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+          </button>
+        </div>
       </div>
     </aside>
   );

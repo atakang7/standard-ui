@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, post } from "../lib/api";
+import { applyFontToDocument, FONT_KEY, getFontPreset } from "../lib/fonts";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { SidebarIcon } from "./icons";
 import { AxonFrame } from "./axon-frame";
@@ -23,6 +24,7 @@ export function Shell() {
   const [view, setView] = useState<View>({ kind: "chat" });
   const [viewKey, setViewKey] = useState(0);
   const [dark, setDark] = useState(false);
+  const [fontId, setFontId] = useState("inter");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [error, setError] = useState("");
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -49,6 +51,9 @@ export function Shell() {
 
   useEffect(() => {
     setDark(document.documentElement.dataset.colorMode === "dark");
+    const savedFont = getFontPreset(localStorage.getItem(FONT_KEY));
+    setFontId(savedFont.id);
+    applyFontToDocument(document, savedFont);
     void loadChats();
     api<{ repos: GitHubRepo[] }>("/standard-ui/api/github").then((body) => setRepos(body.repos), () => undefined);
     loadProjects()
@@ -115,6 +120,13 @@ export function Shell() {
     setDark(!dark);
   }
 
+  function selectFont(nextId: string) {
+    const preset = getFontPreset(nextId);
+    setFontId(preset.id);
+    localStorage.setItem(FONT_KEY, preset.id);
+    applyFontToDocument(document, preset);
+  }
+
   const project = view.kind === "session" ? projects.find((item) => item.id === view.projectId) : undefined;
   const open = project ? threads[project.id] ?? [] : [];
   const wanted = (view.kind === "session" && view.agentId) || "main";
@@ -130,6 +142,8 @@ export function Shell() {
           threads={threads}
           chats={chats}
           dark={dark}
+          fontId={fontId}
+          onSelectFont={selectFont}
           onView={(next) => {
             setView(next);
             setViewKey((key) => key + 1);
@@ -178,7 +192,7 @@ export function Shell() {
         ) : null}
 
         {project ? (
-          <AxonFrame project={project} agentId={agentId} dark={dark} sidebarOpen={sidebarOpen} onOpenThread={openThread} />
+          <AxonFrame project={project} agentId={agentId} dark={dark} fontId={fontId} sidebarOpen={sidebarOpen} onOpenThread={openThread} />
         ) : view.kind === "chat" ? (
           <ChatView
             key={`c-${viewKey}`}

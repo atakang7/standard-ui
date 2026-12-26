@@ -44,6 +44,20 @@
       document.body.classList.toggle("vscode-dark", Boolean(msg.isDark));
       document.body.classList.toggle("vscode-light", !msg.isDark);
     }
+    if (msg.type === "font" && document.documentElement) {
+      if (msg.href) {
+        let link = document.getElementById("axon-custom-font");
+        if (!link) {
+          link = document.createElement("link");
+          link.id = "axon-custom-font";
+          link.rel = "stylesheet";
+          document.head.appendChild(link);
+        }
+        if (link.href !== msg.href) link.href = msg.href;
+      }
+      if (msg.family) document.documentElement.style.setProperty("--sans", msg.family);
+      if (msg.weight && document.body) document.body.style.fontWeight = String(msg.weight);
+    }
   });
 
   // Axon runs on the server, so its files are downloaded, not shown in a folder.
