@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../lib/clipboard";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
 
-const POLL_BUSY_MS = 150;
+const POLL_BUSY_MIN_MS = 80;
+const POLL_BUSY_MS = 120;
 const POLL_IDLE_MS = 2500;
 const STREAM_MS_KEY = "oai_axon_stream_ms_v1";
 const MAX_CACHED_WORKSPACES = 24;
@@ -189,10 +190,12 @@ export function AxonFrame({
 
     let polling = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let requestSeq = 0;
+    let appliedSeq = 0;
     let busyPollMs = (() => {
       try {
         const raw = Number(localStorage.getItem(STREAM_MS_KEY) || POLL_BUSY_MS);
-        return Number.isFinite(raw) ? Math.min(1000, Math.max(POLL_BUSY_MS, raw)) : POLL_BUSY_MS;
+        return Number.isFinite(raw) ? Math.min(1000, Math.max(POLL_BUSY_MIN_MS, raw)) : POLL_BUSY_MS;
       } catch {
         return POLL_BUSY_MS;
       }
@@ -248,6 +251,7 @@ export function AxonFrame({
     }
 
     async function request(message?: unknown) {
+      const seq = ++requestSeq;
       const response = message
         ? await fetch("/standard-ui/api/axon/workspace", {
             method: "POST",
@@ -266,6 +270,9 @@ export function AxonFrame({
           );
       const payload = (await response.json()) as Payload;
       if (!response.ok || payload.error) throw new Error(payload.error || "Axon request failed.");
+      // Never let a slower, older GET overwrite a newer POST or poll.
+      if (!message && seq < appliedSeq) return;
+      appliedSeq = Math.max(appliedSeq, seq);
       if (!stopped) {
         setError("");
         apply(payload);
@@ -374,7 +381,7 @@ export function AxonFrame({
       if (incoming?.type === "reloadWindow") { location.reload(); return; }
       if (incoming?.type === "setStreamCadence") {
         const ms = Number(incoming.ms);
-        busyPollMs = Number.isFinite(ms) ? Math.min(1000, Math.max(POLL_BUSY_MS, ms)) : POLL_BUSY_MS;
+        busyPollMs = Number.isFinite(ms) ? Math.min(1000, Math.max(POLL_BUSY_MIN_MS, ms || POLL_BUSY_MIN_MS)) : POLL_BUSY_MS;
         try { localStorage.setItem(STREAM_MS_KEY, String(busyPollMs)); } catch { /* ignore */ }
         schedule();
         return;
@@ -395,8 +402,17 @@ export function AxonFrame({
         openProjectFile(incoming.path || "", incoming.type !== "revealFile");
         return;
       }
-      if (incoming?.type === "ask") busy = true;
-      void request(incoming).catch(fail);
+      if (incoming?.type === "ask") {
+        busy = true;
+        if (timer) { clearTimeout(timer); timer = null; }
+      }
+      void request(incoming).catch((err) => {
+        if (incoming?.type === "ask") {
+          busy = false;
+          poll();
+        }
+        fail(err);
+      });
     };
 
     const onVisibility = () => {

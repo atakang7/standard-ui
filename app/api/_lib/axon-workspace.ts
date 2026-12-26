@@ -679,8 +679,16 @@ class AxonWorkspaceRuntime {
     try { message = JSON.parse(line); } catch { return; }
     if (message.type === "ready") {
       this.ready = true;
+      const pendingTurn = this.activeAssistantId ? this.messages.slice(-2) : null;
       this.applyState(message.state);
       this.loadSessionHistory();
+      if (pendingTurn && pendingTurn.some((m) => m?.id === this.activeAssistantId)) {
+        const ids = new Set(this.messages.map((m) => m?.id));
+        for (const item of pendingTurn) {
+          if (item && !ids.has(item.id)) this.messages.push(item);
+        }
+        this.runtimeState.busy = true;
+      }
       this.changed();
       this.resolveStart?.();
       this.resolveStart = null;
@@ -832,19 +840,32 @@ class AxonWorkspaceRuntime {
       const images = Array.isArray(message.images) ? message.images.map((item: unknown) => String(item || "")).filter(Boolean) : [];
       const files = Array.isArray(message.files) ? message.files.map((item: unknown) => String(item || "")).filter(Boolean) : [];
       if ((!text && !images.length && !files.length) || this.runtimeState.busy) return hostMessages;
-      await this.start(); // load the session first, so its history does not replace this prompt
       const attachments = [
         ...images.map((item: string) => ({ path: item, name: path.basename(item), kind: "image" })),
         ...files.map((item: string) => ({ path: item, name: path.basename(item), kind: "file" })),
       ];
       const user = { id: uid("user"), role: "user", content: text, ...(attachments.length ? { attachments } : {}), createdAt: new Date().toISOString() };
-      const assistant = { id: uid("assistant"), role: "assistant", content: "", events: [], status: "running", createdAt: new Date().toISOString() };
+      const assistant: any = { id: uid("assistant"), role: "assistant", content: "", events: [], status: "running", createdAt: new Date().toISOString() };
       this.messages.push(user, assistant);
       this.activeAssistantId = assistant.id;
       this.runtimeState.busy = true;
       this.meta.status = "Thinking";
       this.changed();
-      await this.command("step", { text, ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) });
+      // Dispatch to Axon asynchronously so POST returns in <2ms with the new turn already in snapshot.
+      const payload = { text, ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) };
+      void this.start()
+        .then(() => this.command("step", payload))
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          assistant.status = "failed";
+          assistant.notice = msg;
+          slimMessageCache.delete(assistant);
+          if (this.activeAssistantId === assistant.id) this.activeAssistantId = "";
+          this.runtimeState.busy = false;
+          this.meta.error = msg;
+          this.meta.status = "Failed";
+          this.changed();
+        });
     } else if (type === "cancel") await this.command("cancel");
     else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
     else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; this.cachedSessions = null; invalidateDiskSessions(); this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
