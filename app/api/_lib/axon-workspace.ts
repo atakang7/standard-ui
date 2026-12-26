@@ -136,6 +136,11 @@ const DISK_SCAN_TTL_MS = 5000;
 let diskScanAt = 0;
 let diskScanResult: DiskSessionMeta[] = [];
 
+const MAX_SESSION_HISTORY_CACHE = 16;
+const MAX_PREVIEW_ENTRIES = 48;
+const MAX_PREVIEW_BYTES = 32 * 1024 * 1024;
+const MAX_EVENTS = 300;
+
 function invalidateDiskSessions() {
   diskScanAt = 0;
 }
@@ -172,6 +177,7 @@ function scanDiskSessions(force = false): DiskSessionMeta[] {
     },
   };
 
+  const seenPaths = new Set<string>();
   for (const dir of dirs) {
     if (!existsSync(dir)) continue;
     let names: string[];
@@ -183,6 +189,7 @@ function scanDiskSessions(force = false): DiskSessionMeta[] {
     for (const name of names) {
       if (!name.endsWith(".json") || name.endsWith(".meta.json")) continue;
       const fullPath = path.resolve(dir, name);
+      seenPaths.add(fullPath);
       let stat;
       try {
         stat = statSync(fullPath);
@@ -222,6 +229,9 @@ function scanDiskSessions(force = false): DiskSessionMeta[] {
     }
   }
 
+  for (const cachedPath of Array.from(diskSessionCache.keys())) {
+    if (!seenPaths.has(cachedPath)) diskSessionCache.delete(cachedPath);
+  }
   diskScanResult = Array.from(byName.values());
   diskScanAt = now;
   return diskScanResult;
@@ -276,11 +286,22 @@ function emptySession(base: string, cwd: string): string {
 }
 
 const sessionHistoryCache = new Map<string, { mtimeMs: number; size: number; title?: string; messages: any[] }>();
+function putSessionHistoryCache(key: string, entry: { mtimeMs: number; size: number; title?: string; messages: any[] }) {
+  sessionHistoryCache.delete(key);
+  sessionHistoryCache.set(key, entry);
+  while (sessionHistoryCache.size > MAX_SESSION_HISTORY_CACHE) {
+    const oldest = sessionHistoryCache.keys().next().value;
+    if (oldest) sessionHistoryCache.delete(oldest);
+    else break;
+  }
+}
 
 class AxonWorkspaceRuntime {
   child: ChildProcessWithoutNullStreams | null = null;
   private ready = false;
   private starting: Promise<void> | null = null;
+  private warmRetryAt = 0;
+  private rl: ReturnType<typeof createInterface> | null = null;
   private resolveStart: (() => void) | null = null;
   private rejectStart: ((error: Error) => void) | null = null;
   private pending = new Map<string, Pending>();
@@ -543,7 +564,7 @@ class AxonWorkspaceRuntime {
       if (shared) {
         const msgs = shared.readSessionHistory(sessionPath).messages || [];
         this.messages = msgs;
-        sessionHistoryCache.set(sessionPath, { mtimeMs: st.mtimeMs, size: st.size, title: session.title, messages: msgs });
+        putSessionHistoryCache(sessionPath, { mtimeMs: st.mtimeMs, size: st.size, title: session.title, messages: msgs });
         return;
       }
       const text = (c: any): string => typeof c === "string"
@@ -624,7 +645,7 @@ class AxonWorkspaceRuntime {
 
   private handleEvent(event: any) {
     this.events.push(slimEvent(event));
-    if (this.events.length > 1000) this.events = this.events.slice(-1000);
+    if (this.events.length > MAX_EVENTS) this.events = this.events.slice(-MAX_EVENTS);
     const assistant = this.messages.find((item) => item.id === this.activeAssistantId);
     if (assistant) slimMessageCache.delete(assistant);
     const kind = event.kind;
@@ -734,14 +755,23 @@ class AxonWorkspaceRuntime {
     }
   }
 
+  /** Background warm on GET: respects backoff and avoids hammering lockfiles during pod rollouts. */
+  warm() {
+    if (this.isAlive || this.starting || Date.now() < this.warmRetryAt) return;
+    void this.start().catch(() => undefined);
+  }
+
   async start() {
     if (this.child && this.ready) return;
     if (this.starting) return this.starting;
+    this.stderr = "";
     const command = axonBinary();
-    execFile(command, ["--version"], { windowsHide: true, timeout: 5000 }, (err, out) => {
-      const v = !err && /\bv\d+\.\d+\.\d+\S*/.exec(String(out));
-      if (v && this.meta.axonVersion !== v[0]) { this.meta.axonVersion = v[0]; this.changed(); }
-    });
+    if (!this.meta.axonVersion) {
+      execFile(command, ["--version"], { windowsHide: true, timeout: 5000 }, (err, out) => {
+        const v = !err && /\bv\d+\.\d+\.\d+\S*/.exec(String(out));
+        if (v && this.meta.axonVersion !== v[0]) { this.meta.axonVersion = v[0]; this.changed(); }
+      });
+    }
     const isPathCommand = path.isAbsolute(command) || command.includes("/") || command.includes("\\");
     if (isPathCommand && !existsSync(command)) throw new Error(`Axon executable not found: ${command}`);
     this.starting = new Promise<void>((resolve, reject) => { this.resolveStart = resolve; this.rejectStart = reject; });
@@ -755,26 +785,32 @@ class AxonWorkspaceRuntime {
     });
     this.child = child;
     this.ready = false;
-    createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) => this.handleLine(line));
+    this.rl?.close();
+    this.rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    this.rl.on("line", (line) => this.handleLine(line));
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => {
-      this.stderr = `${this.stderr}${chunk}`.slice(-12000);
+      this.stderr = `${this.stderr}${chunk}`.slice(-4000);
       for (const line of chunk.split(/\r?\n/)) {
         const match = line.trim().match(/^cortex:\s*trace:\s*(.+)$/);
         if (match) this.meta.tracePath = match[1].trim();
       }
     });
     child.once("error", (error) => { if (child === this.child) this.fail(error); });
-    child.once("exit", (code) => { if (child === this.child) this.fail(new Error(`Axon stopped (${code ?? "unknown"}). ${this.stderr}`)); });
+    child.once("exit", (code) => { if (child === this.child) this.fail(new Error(`Axon stopped (${code ?? "unknown"}). ${this.stderr.trim()}`)); });
     const timeout = setTimeout(() => this.fail(new Error("Axon did not become ready within 30 seconds.")), 30000);
-    try { await this.starting; } finally { clearTimeout(timeout); this.starting = null; }
+    try { await this.starting; this.warmRetryAt = 0; } finally { clearTimeout(timeout); this.starting = null; }
   }
 
   private fail(error: Error) {
+    this.rl?.close();
+    this.rl = null;
     this.ready = false;
     this.child = null;
-    this.meta.error = error.message;
-    this.meta.status = "Unavailable";
+    const isLock = /session is in use by another axon/i.test(error.message);
+    this.warmRetryAt = Date.now() + (isLock ? 15_000 : 30_000);
+    this.meta.error = isLock ? "Session lock held by previous rollout — retrying automatically…" : error.message;
+    this.meta.status = isLock ? "Waiting for lock" : "Unavailable";
     this.rejectStart?.(error);
     this.resolveStart = null;
     this.rejectStart = null;
@@ -801,9 +837,14 @@ class AxonWorkspaceRuntime {
   }
 
   close() {
+    this.rl?.close();
+    this.rl = null;
     this.child?.kill();
     this.child = null;
     this.ready = false;
+    this.events = [];
+    this.cachedSessions = null;
+    this.stderr = "";
   }
 
   /** Closes for good: the agent is removed, not only idle. */
@@ -1006,12 +1047,15 @@ globalRuntime.__standardUiAxonWorkspaces = runtimes;
 
 if (!globalRuntime.__standardUiAxonCleanupRegistered) {
   globalRuntime.__standardUiAxonCleanupRegistered = true;
-  process.once("exit", () => {
+  const shutdownAll = () => {
     for (const managed of Array.from(runtimes.values())) {
       managed.runtime.close();
     }
     runtimes.clear();
-  });
+  };
+  process.once("exit", shutdownAll);
+  process.once("SIGTERM", () => { shutdownAll(); process.exit(0); });
+  process.once("SIGINT", () => { shutdownAll(); process.exit(0); });
 }
 
 /** The agent that has this chat open, if any. */
@@ -1059,11 +1103,16 @@ function slimEvent(event: any): any {
   return { ...event, args: clip(event.args), result: clip(event.result) };
 }
 
-// Pasted pictures are served by URL, so a chat's text loads without them.
+// Pasted pictures are served by URL, so a chat's text loads without them. Bounded LRU to prevent RAM leaks.
 const previews = new Map<string, { mime: string; body: Buffer }>();
+let previewBytes = 0;
 
 export function readPreview(id: string) {
-  return previews.get(id) || null;
+  const hit = previews.get(id);
+  if (!hit) return null;
+  previews.delete(id);
+  previews.set(id, hit);
+  return hit;
 }
 
 function previewUrl(value: any): any {
@@ -1071,7 +1120,17 @@ function previewUrl(value: any): any {
   if (!match) return value;
   const body = Buffer.from(match[2], "base64");
   const id = createHash("sha256").update(body).digest("hex").slice(0, 32);
-  if (!previews.has(id)) previews.set(id, { mime: match[1], body });
+  if (!previews.has(id)) {
+    previews.set(id, { mime: match[1], body });
+    previewBytes += body.byteLength;
+    while (previews.size > MAX_PREVIEW_ENTRIES || previewBytes > MAX_PREVIEW_BYTES) {
+      const oldest = previews.keys().next().value;
+      if (!oldest || oldest === id) break;
+      const evicted = previews.get(oldest);
+      if (evicted) previewBytes -= evicted.body.byteLength;
+      previews.delete(oldest);
+    }
+  }
   return `/standard-ui/api/axon/preview/${id}`;
 }
 

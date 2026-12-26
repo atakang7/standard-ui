@@ -8,7 +8,7 @@ const POLL_BUSY_MIN_MS = 80;
 const POLL_BUSY_MS = 120;
 const POLL_IDLE_MS = 2500;
 const STREAM_MS_KEY = "oai_axon_stream_ms_v1";
-const MAX_CACHED_WORKSPACES = 24;
+const MAX_CACHED_WORKSPACES = 8;
 const PERSIST_PREFIX = "axon_snap_v1_";
 
 type Payload = WorkspaceSnapshot & {
@@ -67,8 +67,12 @@ function getCachedWorkspace(projectId: string, agentId: string): CachedWorkspace
 
 function setCachedWorkspace(projectId: string, agentId: string, entry: CachedWorkspace) {
   const key = cacheKeyFor(projectId, agentId);
+  const memEntry: CachedWorkspace = {
+    ...entry,
+    state: { ...entry.state, events: [] },
+  };
   workspaceCache.delete(key);
-  workspaceCache.set(key, entry);
+  workspaceCache.set(key, memEntry);
   while (workspaceCache.size > MAX_CACHED_WORKSPACES) {
     const oldest = workspaceCache.keys().next().value;
     if (oldest) workspaceCache.delete(oldest);
