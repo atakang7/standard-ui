@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { discoverRunningAxons } from "./axon-discovery";
 import { closeAxonWorkspaceRuntime, getAxonWorkspaceRuntime, peekAxonWorkspaceRuntime } from "./axon-workspace";
 
 /**
@@ -30,9 +31,23 @@ function writeThreads(projectId: string, records: ThreadRecord[]) {
   writeFileSync(threadsFile(projectId), JSON.stringify(records, null, 2));
 }
 
+const sameDir = (a: string, b: string) =>
+  process.platform === "win32" ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+
 function info(projectId: string, cwd: string, id: string): AgentInfo {
   const runtime = getAxonWorkspaceRuntime(projectId, cwd, id);
-  return { id, title: runtime.title, alive: runtime.isAlive, busy: runtime.isBusy, status: runtime.status };
+  let alive = runtime.isAlive;
+  let busy = runtime.isBusy;
+  let status: AgentStatus = runtime.status;
+  if (id === "main" && !alive) {
+    const external = discoverRunningAxons().find((item) => sameDir(item.cwd, cwd));
+    if (external) {
+      alive = true;
+      busy = external.busy;
+      status = external.busy ? "working" : "done";
+    }
+  }
+  return { id, title: runtime.title, alive, busy, status };
 }
 
 export function listProjectAgents(projectId: string, cwd: string): AgentInfo[] {

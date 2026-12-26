@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { discoverRunningAxons } from "./axon-discovery";
 
 export type AxonProject = {
   id: string;
@@ -68,11 +69,23 @@ export async function listAxonProjects() {
   const explicitWorkdir = process.env.AXON_WORKDIR?.trim();
   const configuredPath = explicitWorkdir ? await normalizeProjectPath(explicitWorkdir).catch(() => null) : null;
   const projects = [...stored];
-  if (configuredPath && !projects.some((project) => comparablePath(project.path) === comparablePath(configuredPath))) {
+  const hasPath = (candidate: string) => projects.some((project) => comparablePath(project.path) === comparablePath(candidate));
+  if (configuredPath && !hasPath(configuredPath)) {
     projects.unshift({
       id: projectId(configuredPath),
       name: projectName(configuredPath),
       path: configuredPath,
+      managed: false,
+    });
+  }
+  // Also discover any project folder where an Axon binary is already running on this machine.
+  for (const running of discoverRunningAxons()) {
+    const normalized = await normalizeProjectPath(running.cwd).catch(() => null);
+    if (!normalized || hasPath(normalized)) continue;
+    projects.push({
+      id: projectId(normalized),
+      name: running.project || projectName(normalized),
+      path: normalized,
       managed: false,
     });
   }
