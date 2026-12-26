@@ -64,6 +64,8 @@ export function Sidebar(props: SidebarProps) {
   const [repoQuery, setRepoQuery] = useState("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; pos: "before" | "after" } | null>(null);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const activePalette = PALETTES.find((p) => p.id === props.palette) ?? PALETTES[0];
 
   const activeProject = view?.kind === "session" ? view.projectId : "";
 
@@ -352,23 +354,58 @@ export function Sidebar(props: SidebarProps) {
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Color palette">
-          {PALETTES.map((p) => {
-            const active = props.palette === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                aria-label={p.name}
-                title={p.name}
-                onClick={() => props.onSelectPalette(p.id)}
-                style={{ backgroundColor: p.swatch }}
-                className={`h-[10px] w-[10px] rounded-[2.5px] ${active ? "ring-1 ring-[var(--fg)] ring-offset-2 ring-offset-[var(--rail)]" : "opacity-65 hover:opacity-100"}`}
-              />
-            );
-          })}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setThemeOpen((v) => !v)}
+            className="inline-flex h-7 items-center gap-1.5 rounded-[4px] border border-[var(--line-strong)] bg-[var(--canvas)] px-2 text-[11px] font-semibold text-[var(--fg-2)] hover:border-[var(--accent)] hover:text-[var(--fg)]"
+            aria-label="Choose theme"
+            aria-expanded={themeOpen}
+            title={`Theme: ${activePalette.name} — ${activePalette.tagline}`}
+          >
+            <span className="inline-flex items-center gap-0.5">
+              <span className="h-2.5 w-2.5 rounded-[2px] border border-white/15" style={{ backgroundColor: activePalette.swatches[1] }} />
+              <span className="h-2.5 w-2.5 rounded-[2px] border border-white/15" style={{ backgroundColor: activePalette.swatches[2] }} />
+            </span>
+            <span className="max-w-[68px] truncate">{activePalette.name}</span>
+          </button>
+
+          {themeOpen ? (
+            <div
+              role="menu"
+              aria-label="Theme showcase"
+              className="absolute bottom-9 left-1/2 z-50 w-[232px] -translate-x-1/2 rounded-[6px] border border-[var(--line-strong)] bg-[var(--raised)] p-1.5 shadow-[var(--pop-shadow)]"
+            >
+              <div className="grid grid-cols-1 gap-0.5">
+                {PALETTES.map((p) => {
+                  const active = props.palette === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        props.onSelectPalette(p.id);
+                        setThemeOpen(false);
+                      }}
+                      className={`flex items-center justify-between gap-2 rounded-[4px] px-2 py-1.5 text-left ${active ? "bg-[var(--accent-soft)] text-[var(--fg)]" : "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-[12px] font-semibold leading-tight">{p.name}</span>
+                        <span className="block truncate text-[10px] text-[var(--muted)]">{p.tagline}</span>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[3px] border border-white/10 bg-black/25 p-0.5">
+                        <span className="h-3 w-3 rounded-[2px]" style={{ backgroundColor: p.swatches[0] }} />
+                        <span className="h-3 w-3 rounded-[2px]" style={{ backgroundColor: p.swatches[1] }} />
+                        <span className="h-3 w-3 rounded-[2px]" style={{ backgroundColor: p.swatches[2] }} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <button
