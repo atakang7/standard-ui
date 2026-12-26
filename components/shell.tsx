@@ -194,7 +194,19 @@ export function Shell() {
   const open = project ? threads[project.id] ?? [] : [];
   const wanted = (view?.kind === "session" && view.agentId) || "main";
   const agentId = !open.length || open.some((thread) => thread.id === wanted) ? wanted : "main";
+  const activeThread = open.find((thread) => thread.id === agentId);
   const title = view?.kind === "chat" ? chats.find((item) => item.id === view.id)?.title : "";
+
+  useEffect(() => {
+    if (project) {
+      const sub = activeThread?.title && activeThread.title !== "New chat" ? ` · ${activeThread.title}` : "";
+      document.title = `${project.name}${sub} — OAI`;
+    } else if (view?.kind === "chat") {
+      document.title = `${title || "New chat"} — OAI`;
+    } else {
+      document.title = "OAI";
+    }
+  }, [project, activeThread?.title, view?.kind, title]);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--canvas)]">
