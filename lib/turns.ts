@@ -31,7 +31,7 @@ export function chatTurn(message: ChatMessage, running = false): Turn {
   if (message.thinking?.trim()) blocks.push({ kind: "thinking", id: `${message.id}-thinking`, text: message.thinking });
   if (message.content.trim()) blocks.push({ kind: "text", id: `${message.id}-text`, text: message.content });
   if (message.error) blocks.push({ kind: "error", id: `${message.id}-error`, text: message.error });
-  return { id: message.id, role: "assistant", text: "", blocks, running };
+  return { id: message.id, role: "assistant", text: "", blocks, running, meta: message.meta };
 }
 
 export function orchestratorTurn(message: OrchestratorMessage, running = false): Turn {

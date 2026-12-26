@@ -142,9 +142,24 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+function formatTurnMeta(meta?: Turn["meta"]) {
+  if (!meta) return "";
+  const parts: string[] = [];
+  if (typeof meta.cost === "number") parts.push(meta.cost === 0 ? "$0" : meta.cost < 0.01 ? `$${meta.cost.toFixed(4)}` : `$${meta.cost.toFixed(2)}`);
+  const inTok = meta.promptTokens || 0;
+  const outTok = meta.completionTokens || 0;
+  if (inTok || outTok) parts.push(`${inTok >= 1000 ? `${(inTok / 1000).toFixed(1)}K` : inTok} in · ${outTok >= 1000 ? `${(outTok / 1000).toFixed(1)}K` : outTok} out`);
+  if (meta.cachedTokens) parts.push(`${meta.cachedTokens >= 1000 ? `${(meta.cachedTokens / 1000).toFixed(1)}K` : meta.cachedTokens} cached`);
+  if (meta.tps) parts.push(`${meta.tps} tok/s`);
+  if (meta.ttftMs) parts.push(`${(meta.ttftMs / 1000).toFixed(1)}s TTFT`);
+  if (meta.provider) parts.push(meta.provider);
+  return parts.join(" · ");
+}
+
 function AssistantTurn({ turn }: { turn: Turn }) {
   const lastIndex = turn.blocks.length - 1;
   const answer = turn.blocks.filter((block) => block.kind === "text").map((block) => (block as { text: string }).text).join("\n\n");
+  const metaLine = !turn.running ? formatTurnMeta(turn.meta) : "";
   return (
     <div className="group/turn flex flex-col gap-3">
       {turn.blocks.map((block, index) => {
@@ -157,9 +172,10 @@ function AssistantTurn({ turn }: { turn: Turn }) {
           </div>
         );
       })}
-      {!turn.running && answer ? (
-        <div className="-ml-1.5 -mt-1 flex">
-          <CopyButton text={answer} />
+      {!turn.running && (answer || metaLine) ? (
+        <div className="-ml-1.5 -mt-1 flex flex-wrap items-center gap-2">
+          {answer ? <CopyButton text={answer} /> : null}
+          {metaLine ? <span className="font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">{metaLine}</span> : null}
         </div>
       ) : null}
     </div>

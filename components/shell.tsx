@@ -188,7 +188,7 @@ export function Shell() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="absolute left-2.5 top-[8px] z-20 inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              className="absolute left-2.5 top-[6px] z-20 inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               aria-label="Show sidebar"
               title="Show sidebar"
             >
@@ -196,7 +196,7 @@ export function Shell() {
             </button>
           ) : null
         ) : view?.kind === "chat" ? (
-          <header className="flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] px-4">
+          <header className="flex h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] px-4">
             <div className="flex min-w-0 items-center gap-2">
               {!sidebarOpen ? (
                 <button type="button" onClick={() => setSidebarOpen(true)} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">

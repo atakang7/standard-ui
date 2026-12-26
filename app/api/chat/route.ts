@@ -8,9 +8,10 @@ export const runtime = "nodejs";
 
 /** One turn of a plain chat: the model's answer, streamed as NDJSON and stored when it ends. */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { model?: string; sessionId?: string; prompt?: string; backend?: string };
+  const body = (await request.json().catch(() => ({}))) as { model?: string; sessionId?: string; prompt?: string; backend?: string; systemPrompt?: string };
   const model = String(body.model || "").trim();
   const prompt = String(body.prompt || "").trim();
+  const systemPrompt = String(body.systemPrompt || "").trim();
   if (!model || !prompt) return Response.json({ error: "Model and prompt are required." }, { status: 400 });
   const store = getChatStore(body.backend);
 
@@ -24,7 +25,10 @@ export async function POST(request: Request) {
 
   const known = (body.sessionId && (await store.get(body.sessionId))) || (await store.create(titleFrom(prompt)));
   const session = await store.save({ ...known, messages: [...known.messages, message("user", { content: prompt })] });
-  const turns: ChatTurn[] = session.messages.filter((item) => item.content.trim()).map(({ role, content }) => ({ role, content }));
+  const turns: ChatTurn[] = [
+    ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
+    ...session.messages.filter((item) => item.content.trim()).map(({ role, content }) => ({ role, content })),
+  ];
 
   const stopped = new AbortController();
   request.signal.addEventListener("abort", () => stopped.abort());
@@ -42,11 +46,16 @@ export async function POST(request: Request) {
       let content = "";
       let thinking = "";
       let error = "";
+      let meta: ChatMessage["meta"];
       emit({ type: "session", id: session.id });
       try {
         for await (const part of streamChat({ model, messages: turns, signal: stopped.signal })) {
           if (part.thinking) emit({ type: "thinking", text: part.thinking });
           if (part.text) emit({ type: "text", text: part.text });
+          if (part.meta) {
+            meta = part.meta;
+            emit({ type: "meta", meta: part.meta });
+          }
           thinking += part.thinking;
           content += part.text;
         }
@@ -58,7 +67,7 @@ export async function POST(request: Request) {
       // Deleted while the model was writing: leave it deleted.
       const latest = await store.get(session.id).catch(() => null);
       if (latest) {
-        const answer = message("assistant", { content, thinking: thinking || undefined, error: error || undefined });
+        const answer = message("assistant", { content, thinking: thinking || undefined, error: error || undefined, meta });
         await store.save({ ...latest, messages: [...latest.messages, answer] }).catch(() => undefined);
       }
       try {

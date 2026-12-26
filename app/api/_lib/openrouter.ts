@@ -10,9 +10,18 @@ const MAX_ANSWER_TOKENS = 8000;
 export type OpenRouterModel = {
   id: string;
   name: string;
+  provider: string;
+  description: string;
   contextLength: number;
+  maxCompletionTokens: number;
   promptPrice: number;
   completionPrice: number;
+  inputModalities: string[];
+  outputModalities: string[];
+  supportsReasoning: boolean;
+  supportsTools: boolean;
+  supportsStructured: boolean;
+  isFree: boolean;
 };
 
 export type ChatTurn = { role: "system" | "user" | "assistant"; content: string };
@@ -55,13 +64,41 @@ export async function listModels(): Promise<OpenRouterModel[]> {
   const response = await fetch(`${BASE_URL}/models`, { headers: headers(), cache: "no-store" });
   if (!response.ok) throw new Error(`OpenRouter models failed (${response.status}).`);
   const body = (await response.json()) as { data?: any[] };
-  const models = (body.data ?? []).map((item) => ({
-    id: String(item.id),
-    name: String(item.name || item.id),
-    contextLength: Number(item.context_length) || 0,
-    promptPrice: Number(item.pricing?.prompt) * 1e6 || 0,
-    completionPrice: Number(item.pricing?.completion) * 1e6 || 0,
-  }));
+  const models = (body.data ?? []).map((item) => {
+    const id = String(item.id);
+    const provider = id.includes("/") ? id.split("/")[0] : "openrouter";
+    const promptPrice = Number(item.pricing?.prompt) * 1e6 || 0;
+    const completionPrice = Number(item.pricing?.completion) * 1e6 || 0;
+    const params: string[] = Array.isArray(item.supported_parameters) ? item.supported_parameters.map(String) : [];
+    const rawModality = String(item.architecture?.modality || "");
+    const [inPart = "", outPart = ""] = rawModality.split("->");
+    const inputModalities: string[] = Array.isArray(item.architecture?.input_modalities)
+      ? item.architecture.input_modalities.map(String)
+      : inPart
+        ? inPart.split("+").map((s) => s.trim()).filter(Boolean)
+        : ["text"];
+    const outputModalities: string[] = Array.isArray(item.architecture?.output_modalities)
+      ? item.architecture.output_modalities.map(String)
+      : outPart
+        ? outPart.split("+").map((s) => s.trim()).filter(Boolean)
+        : ["text"];
+    return {
+      id,
+      name: String(item.name || id),
+      provider,
+      description: String(item.description || "").replace(/\s+/g, " ").trim().slice(0, 220),
+      contextLength: Number(item.context_length) || 0,
+      maxCompletionTokens: Number(item.top_provider?.max_completion_tokens) || 0,
+      promptPrice,
+      completionPrice,
+      inputModalities,
+      outputModalities,
+      supportsReasoning: params.includes("reasoning") || params.includes("include_reasoning"),
+      supportsTools: params.includes("tools"),
+      supportsStructured: params.includes("structured_outputs") || params.includes("response_format"),
+      isFree: promptPrice === 0 && completionPrice === 0,
+    };
+  });
   modelCache = { at: Date.now(), models };
   return models;
 }
@@ -81,12 +118,19 @@ export async function complete(options: { model: string; messages: ChatTurn[]; s
   return String(body.choices?.[0]?.message?.content ?? "");
 }
 
-/** A completion as it is written: pieces of the model's thinking and of its answer. */
+/** A completion as it is written: pieces of the model's thinking, answer, and final OpenRouter usage/provider telemetry. */
 export async function* streamChat(options: { model: string; messages: ChatTurn[]; signal?: AbortSignal }) {
+  const startedAt = Date.now();
   const response = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify({ model: options.model, messages: options.messages, max_tokens: MAX_ANSWER_TOKENS, stream: true }),
+    body: JSON.stringify({
+      model: options.model,
+      messages: options.messages,
+      max_tokens: MAX_ANSWER_TOKENS,
+      stream: true,
+      stream_options: { include_usage: true },
+    }),
     signal: options.signal,
   });
   if (!response.ok || !response.body) {
@@ -96,20 +140,56 @@ export async function* streamChat(options: { model: string; messages: ChatTurn[]
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let firstTokenAt = 0;
+  let provider = "";
+  let resolvedModel = options.model;
+  let usage: { promptTokens?: number; completionTokens?: number; cachedTokens?: number; reasoningTokens?: number; cost?: number } | null = null;
   for (;;) {
     const { value, done } = await reader.read();
-    if (done) return;
+    if (done) break;
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) {
       const data = line.startsWith("data:") ? line.slice(5).trim() : "";
-      if (!data || data === "[DONE]") continue; // the rest are keep-alive comments
+      if (!data || data === "[DONE]") continue;
       const chunk = JSON.parse(data) as any;
       if (chunk.error) throw new Error(chunk.error.message || "The model stopped with an error.");
+      if (chunk.provider) provider = String(chunk.provider);
+      if (chunk.model) resolvedModel = String(chunk.model);
+      if (chunk.usage) {
+        usage = {
+          promptTokens: Number(chunk.usage.prompt_tokens) || 0,
+          completionTokens: Number(chunk.usage.completion_tokens) || 0,
+          cachedTokens: Number(chunk.usage.prompt_tokens_details?.cached_tokens) || 0,
+          reasoningTokens: Number(chunk.usage.completion_tokens_details?.reasoning_tokens) || 0,
+          cost: typeof chunk.usage.cost === "number" ? chunk.usage.cost : undefined,
+        };
+      }
       const delta = chunk.choices?.[0]?.delta ?? {};
-      const part = { text: String(delta.content ?? ""), thinking: String(delta.reasoning ?? "") };
-      if (part.text || part.thinking) yield part;
+      const text = String(delta.content ?? "");
+      const thinking = String(delta.reasoning ?? "");
+      if (text || thinking) {
+        if (!firstTokenAt) firstTokenAt = Date.now();
+        yield { text, thinking };
+      }
     }
   }
+  const totalMs = Math.max(1, Date.now() - startedAt);
+  const ttftMs = firstTokenAt ? Math.max(0, firstTokenAt - startedAt) : totalMs;
+  const genMs = Math.max(1, totalMs - ttftMs);
+  const outTok = usage?.completionTokens || 0;
+  const tps = outTok > 0 ? Math.round((outTok / (genMs / 1000)) * 10) / 10 : undefined;
+  yield {
+    text: "",
+    thinking: "",
+    meta: {
+      model: resolvedModel,
+      provider: provider || undefined,
+      ...(usage || {}),
+      ttftMs,
+      totalMs,
+      tps,
+    },
+  };
 }
