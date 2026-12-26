@@ -487,6 +487,13 @@ class AxonWorkspaceRuntime {
       explorerModels: state.explorer_models || [],
       pruneMode: state.prune_mode || "moderate",
       reasoningEffort: state.reasoning_effort || "",
+      excludeReasoning: Boolean(state.exclude_reasoning),
+      webSearch: Boolean(state.web_search),
+      verbosity: state.verbosity || "",
+      temperature: typeof state.temperature === "number" ? state.temperature : null,
+      providerSort: state.provider_sort || "",
+      providerZdr: Boolean(state.provider_zdr),
+      middleOut: Boolean(state.middle_out),
       checkpointTokens: state.checkpoint_tokens || 0,
       contextLimit: typeof state.context_limit === "number" ? state.context_limit : 100000,
       checkpoints: state.checkpoints || 0,
@@ -899,6 +906,19 @@ class AxonWorkspaceRuntime {
       const val = String(message.effort || "");
       await this.command("set_reasoning_effort", { reasoning_effort: val });
       this.meta.reasoningEffort = val;
+      this.changed();
+    }
+    else if (type === "setOpenRouterOpts") {
+      const payload: Record<string, unknown> = {};
+      if (typeof message.webSearch === "boolean") { payload.web_search = message.webSearch; this.meta.webSearch = message.webSearch; }
+      if (typeof message.excludeReasoning === "boolean") { payload.exclude_reasoning = message.excludeReasoning; this.meta.excludeReasoning = message.excludeReasoning; }
+      if (typeof message.verbosity === "string") { payload.verbosity = message.verbosity; this.meta.verbosity = message.verbosity; }
+      if (message.clearTemperature) { payload.clear_temperature = true; this.meta.temperature = null; }
+      else if (typeof message.temperature === "number" && Number.isFinite(message.temperature)) { payload.temperature = message.temperature; this.meta.temperature = message.temperature; }
+      if (typeof message.providerSort === "string") { payload.provider_sort = message.providerSort; this.meta.providerSort = message.providerSort; }
+      if (typeof message.providerZdr === "boolean") { payload.provider_zdr = message.providerZdr; this.meta.providerZdr = message.providerZdr; }
+      if (typeof message.middleOut === "boolean") { payload.middle_out = message.middleOut; this.meta.middleOut = message.middleOut; }
+      await this.command("set_openrouter_opts", payload);
       this.changed();
     }
     else if (type === "setContextLimit") await this.command("set_context_limit", { tokens: message.tokens });
