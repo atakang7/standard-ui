@@ -30,8 +30,14 @@ async function normalizeProjectPath(candidate: string) {
   return realpath(resolved);
 }
 
+let projectsCache: { mtimeMs: number; projects: AxonProject[] } | null = null;
+
 async function readStoredProjects(): Promise<AxonProject[]> {
   try {
+    const fileStat = await stat(PROJECTS_FILE);
+    if (projectsCache && projectsCache.mtimeMs === fileStat.mtimeMs) {
+      return projectsCache.projects;
+    }
     const parsed = JSON.parse(await readFile(PROJECTS_FILE, "utf8")) as unknown;
     if (!Array.isArray(parsed)) return [];
     const projects: AxonProject[] = [];
@@ -43,8 +49,10 @@ async function readStoredProjects(): Promise<AxonProject[]> {
       if (!normalizedPath) continue;
       projects.push({ ...project, id: projectId(normalizedPath), path: normalizedPath });
     }
+    projectsCache = { mtimeMs: fileStat.mtimeMs, projects };
     return projects;
   } catch {
+    projectsCache = null;
     return [];
   }
 }
@@ -52,6 +60,7 @@ async function readStoredProjects(): Promise<AxonProject[]> {
 async function writeStoredProjects(projects: AxonProject[]) {
   await mkdir(path.dirname(PROJECTS_FILE), { recursive: true });
   await writeFile(PROJECTS_FILE, JSON.stringify(projects, null, 2), "utf8");
+  projectsCache = null;
 }
 
 export async function listAxonProjects() {

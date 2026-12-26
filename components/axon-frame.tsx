@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
 
-const POLL_MS = 700;
+const POLL_BUSY_MS = 150;
+const POLL_IDLE_MS = 2000;
 
 type Payload = WorkspaceSnapshot & { hostMessages?: Array<{ type: string; projectId?: string; agentId?: string }>; uiVersion?: string; build?: string; error?: string };
 
@@ -25,7 +26,6 @@ const THEME_CSS = `body{--vscode-font-size:13px}`;
 type Assets = { css: string; bridge: string; js: string };
 // Kept across switches: a remounted frame gets its page at once instead of refetching it.
 const assetCache = new Map<string, Assets>();
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap" media="print" onload="this.media='all'">`; // never blocks the chat's first paint
 
 /**
  * Axon's own webview (the VS Code extension UI), embedded as-is. The iframe posts commands up,
@@ -84,7 +84,7 @@ export function AxonFrame({
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#09090b" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#09090b" : "#ffffff"};color-scheme:${mode}}</style>
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
 <body class="vscode-${mode}${sidebarCls}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets, project.id, agentId]);
@@ -207,18 +207,36 @@ export function AxonFrame({
     };
 
     window.addEventListener("message", onMessage);
-    // One load at a time: a slow full load must not stack more full loads behind it.
-    let polling = true;
-    void request().catch(fail).finally(() => { polling = false; });
-    const poll = () => {
-      if (polling) return;
-      polling = true;
-      void request().catch(() => undefined).finally(() => { polling = false; });
+    // Adaptive polling: fast (150ms) while streaming, quiet (2000ms) when idle, paused when hidden.
+    let polling = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (stopped) return;
+      if (timer) clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(poll, busy ? POLL_BUSY_MS : POLL_IDLE_MS);
     };
-    const timer = setInterval(poll, POLL_MS);
+    const poll = () => {
+      if (stopped || polling) return;
+      polling = true;
+      void request()
+        .catch(() => undefined)
+        .finally(() => {
+          polling = false;
+          schedule();
+        });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") poll();
+      else if (timer) { clearTimeout(timer); timer = null; }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    polling = true;
+    void request().catch(fail).finally(() => { polling = false; schedule(); });
     return () => {
       stopped = true;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("message", onMessage);
     };
   }, [project.id, agentId]);
@@ -230,17 +248,15 @@ export function AxonFrame({
         title={`Axon · ${project.name}`}
         srcDoc={srcDoc}
         sandbox="allow-scripts"
-        // Never hidden: Chrome stops painting a sandboxed frame it counts as invisible, so the chat stayed blank after a switch.
         style={{ background: "var(--canvas)", colorScheme: dark ? "dark" : "light" }}
-        className={`h-full w-full border-0 ${hydrated ? "axon-enter" : ""}`}
+        className="h-full w-full border-0"
       />
-      <div
-        aria-hidden={hydrated}
-        className={`axon-veil absolute inset-0 flex items-center justify-center gap-2 bg-[var(--canvas)] text-[13px] text-[var(--muted)] ${hydrated ? "is-gone" : ""}`}
-      >
-        <span className="spark text-[var(--accent)]">■</span>
-        Opening {project.name}…
-      </div>
+      {!hydrated ? (
+        <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--canvas)] text-[13px] text-[var(--muted)]">
+          <span className="text-[var(--accent)]">■</span>
+          Opening {project.name}…
+        </div>
+      ) : null}
       {error ? (
         <button
           type="button"

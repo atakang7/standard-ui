@@ -132,6 +132,13 @@ type DiskSessionMeta = {
 };
 
 const diskSessionCache = new Map<string, { mtimeMs: number; meta: DiskSessionMeta }>();
+const DISK_SCAN_TTL_MS = 5000;
+let diskScanAt = 0;
+let diskScanResult: DiskSessionMeta[] = [];
+
+function invalidateDiskSessions() {
+  diskScanAt = 0;
+}
 
 function extractFirstUserText(messages: any[]): string {
   for (const item of messages) {
@@ -147,7 +154,11 @@ function extractFirstUserText(messages: any[]): string {
   return "";
 }
 
-function scanDiskSessions(): DiskSessionMeta[] {
+function scanDiskSessions(force = false): DiskSessionMeta[] {
+  const now = Date.now();
+  if (!force && diskScanAt && now - diskScanAt < DISK_SCAN_TTL_MS) {
+    return diskScanResult;
+  }
   // The runtime pulls every machine's chats into <AXON_DATA_DIR>/sessions; scan there, not only ROOT.
   const dataDir = process.env.AXON_DATA_DIR || ROOT;
   const dirs = Array.from(new Set([path.join(ROOT, "workbench"), path.join(ROOT, "sessions"), path.join(dataDir, "sessions")].map((d) => path.resolve(d))));
@@ -211,7 +222,9 @@ function scanDiskSessions(): DiskSessionMeta[] {
     }
   }
 
-  return Array.from(byName.values());
+  diskScanResult = Array.from(byName.values());
+  diskScanAt = now;
+  return diskScanResult;
 }
 
 /** Names an agent's files: the project's main Axon has its plain id, every other thread adds its own. */
@@ -412,22 +425,13 @@ class AxonWorkspaceRuntime {
    */
   snapshot(since = -1, have = 0, key = "") {
     if (since === this.revision) return { revision: this.revision };
-    const snap: any = this.fullSnapshot();
-    if (key && key === this.historyKey && have > 0 && have <= this.messages.length) {
-      const from = have - 1;
-      snap.state = { ...snap.state, messages: this.messages.slice(from).map(slimMessage), messagesFrom: from };
-    }
-    snap.historyKey = this.historyKey;
-    return snap;
-  }
-
-  private fullSnapshot() {
+    const incremental = Boolean(key && key === this.historyKey && have > 0 && have <= this.messages.length);
+    const from = incremental ? have - 1 : 0;
+    const messages = incremental ? this.messages.slice(from).map(slimMessageCached) : this.messages.map(slimMessageCached);
     const sessions = this.projectSessions();
     const mergedMeta = {
       ...this.meta,
-      // The frame shows only each edit's path and the count.
       edits: (this.meta.edits || []).map((e: any) => ({ path: e?.Path || e?.path || "" })),
-      // The history panel lists recent chats; older ones stay on disk.
       sessions: sessions.slice(0, SESSION_LIST_LIMIT).map((s) => ({
         id: s.id,
         path: s.path,
@@ -437,10 +441,14 @@ class AxonWorkspaceRuntime {
         updated_at: s.updatedAt,
       })),
     };
-    return {
-      revision: this.revision,
-      state: { messages: this.messages.map(slimMessage), busy: Boolean(this.runtimeState.busy), meta: mergedMeta, events: this.events.map(slimEvent) },
+    const state: any = {
+      messages,
+      ...(incremental ? { messagesFrom: from } : {}),
+      busy: Boolean(this.runtimeState.busy),
+      meta: mergedMeta,
+      events: this.events,
     };
+    return { revision: this.revision, historyKey: this.historyKey, state };
   }
 
   private lastActive = Date.now();
@@ -586,7 +594,8 @@ class AxonWorkspaceRuntime {
   }
 
   private handleEvent(event: any) {
-    this.events = [...this.events, event].slice(-1000);
+    this.events.push(slimEvent(event));
+    if (this.events.length > 1000) this.events = this.events.slice(-1000);
     const assistant = this.messages.find((item) => item.id === this.activeAssistantId);
     const kind = event.kind;
     if (kind === "token" && assistant) {
@@ -680,6 +689,7 @@ class AxonWorkspaceRuntime {
       this.runtimeState.busy = false;
       this.hasCompletedTurn = true;
       this.meta.status = message.error ? "Failed" : "Ready";
+      invalidateDiskSessions();
       this.changed();
     }
   }
@@ -811,7 +821,7 @@ class AxonWorkspaceRuntime {
       await this.command("step", { text, ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) });
     } else if (type === "cancel") await this.command("cancel");
     else if (type === "undo") await this.command("undo", message.path ? { path: String(message.path) } : {});
-    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
+    else if (type === "resetSession") { await this.command("reset"); this.messages = []; this.hasCompletedTurn = false; invalidateDiskSessions(); this.changed(); hostMessages.push({ type: "sessionHistory", messages: this.messages }); }
     else if (type === "newChat") {
       // One empty chat per agent: stay in it, or go back to it, before making another.
       if (!this.messages.length && this.meta.sessionPath) {
@@ -819,7 +829,7 @@ class AxonWorkspaceRuntime {
         return hostMessages;
       }
       const next = emptySession(this.base, this.cwd) || path.join(ROOT, "workbench", `${this.base}-${randomBytes(6).toString("hex")}.json`);
-      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; rememberOpen(this.base, next); this.changed();
+      await this.command("switch_session", { path: next }); this.messages = []; this.hasCompletedTurn = false; this.meta.sessionPath = next; rememberOpen(this.base, next); invalidateDiskSessions(); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     } else if (type === "selectSession") {
       const sessionPath = path.resolve(String(message.path || ""));
@@ -831,7 +841,7 @@ class AxonWorkspaceRuntime {
         hostMessages.push({ type: "openThread", projectId: holder.projectId, agentId: holder.agentId });
         return hostMessages;
       }
-      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); rememberOpen(this.base, sessionPath); this.changed();
+      await this.command("switch_session", { path: sessionPath }); this.loadSessionHistory(); rememberOpen(this.base, sessionPath); invalidateDiskSessions(); this.changed();
       hostMessages.push({ type: "sessionHistory", messages: this.messages });
     }
     else if (type === "selectModel") await this.command("select_model", { provider: message.provider, model: message.model });
@@ -996,6 +1006,20 @@ function previewUrl(value: any): any {
   const id = createHash("sha256").update(body).digest("hex").slice(0, 32);
   if (!previews.has(id)) previews.set(id, { mime: match[1], body });
   return `/standard-ui/api/axon/preview/${id}`;
+}
+
+const slimMessageCache = new WeakMap<object, any>();
+
+function slimMessageCached(message: any): any {
+  if (!message || typeof message !== "object") return message;
+  if (message.status !== "running") {
+    const cached = slimMessageCache.get(message);
+    if (cached) return cached;
+    const out = slimMessage(message);
+    slimMessageCache.set(message, out);
+    return out;
+  }
+  return slimMessage(message);
 }
 
 function slimMessage(message: any): any {

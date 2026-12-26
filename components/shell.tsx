@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { api, post } from "../lib/api";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { SidebarIcon } from "./icons";
-import { OrchestratorView } from "./orchestrator-view";
 import { AxonFrame } from "./axon-frame";
 import { ChatView } from "./chat-view";
 import { Sidebar, type View } from "./sidebar";
@@ -12,16 +11,15 @@ import { Sidebar, type View } from "./sidebar";
 const THEME_KEY = "standard_llm_appearance_mode_v2";
 const VIEW_KEY = "oai_view_v1";
 
-const THREADS_MS = 2500;
+const THREADS_MS = 3500;
 
-const listSessions = (kind: "chat" | "orchestrator") =>
-  api<{ sessions: SessionSummary[] }>(`/standard-ui/api/${kind}/sessions`).then((body) => body.sessions, () => []);
+const listChats = () =>
+  api<{ sessions: SessionSummary[] }>("/standard-ui/api/chat/sessions").then((body) => body.sessions, () => []);
 
 export function Shell() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [threads, setThreads] = useState<Record<string, Thread[]>>({});
   const [chats, setChats] = useState<SessionSummary[]>([]);
-  const [orchestrations, setOrchestrations] = useState<SessionSummary[]>([]);
   const [view, setView] = useState<View>({ kind: "chat" });
   const [viewKey, setViewKey] = useState(0);
   const [dark, setDark] = useState(false);
@@ -36,14 +34,13 @@ export function Shell() {
     return body.projects;
   }, []);
 
-  const loadOrchestrations = useCallback(async () => setOrchestrations(await listSessions("orchestrator")), []);
-  const loadChats = useCallback(async () => setChats(await listSessions("chat")), []);
+  const loadChats = useCallback(async () => setChats(await listChats()), []);
   const loadThreads = useCallback(
     () => api<{ threads: Record<string, Thread[]> }>("/standard-ui/api/axon/agents").then((body) => setThreads(body.threads), () => undefined),
     [],
   );
 
-  // Threads work on their own, so their state is asked for while the page is looked at.
+  // Threads work on their own, so their state is asked for while the page is visible.
   useEffect(() => {
     void loadThreads();
     const timer = setInterval(() => document.visibilityState === "visible" && void loadThreads(), THREADS_MS);
@@ -52,7 +49,6 @@ export function Shell() {
 
   useEffect(() => {
     setDark(document.documentElement.dataset.colorMode === "dark");
-    void loadOrchestrations();
     void loadChats();
     api<{ repos: GitHubRepo[] }>("/standard-ui/api/github").then((body) => setRepos(body.repos), () => undefined);
     loadProjects()
@@ -63,10 +59,10 @@ export function Shell() {
         else if (list[0]) setView({ kind: "session", projectId: list[0].id });
       })
       .catch((caught: Error) => setError(caught.message));
-  }, [loadProjects, loadOrchestrations, loadChats]);
+  }, [loadProjects, loadChats]);
 
   useEffect(() => {
-    if (view.kind !== "orchestrator") localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+    localStorage.setItem(VIEW_KEY, JSON.stringify(view));
   }, [view]);
 
   const openThread = useCallback((projectId: string, agentId: string) => setView({ kind: "session", projectId, agentId }), []);
@@ -102,13 +98,13 @@ export function Shell() {
     }
   }
 
-  async function deleteSession(kind: "chat" | "orchestrator", id: string) {
-    if (view.kind === kind && view.id === id) {
-      setView({ kind });
+  async function deleteChat(id: string) {
+    if (view.kind === "chat" && view.id === id) {
+      setView({ kind: "chat" });
       setViewKey((key) => key + 1);
     }
-    await api(`/standard-ui/api/${kind}/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
-    await (kind === "chat" ? loadChats() : loadOrchestrations());
+    await api(`/standard-ui/api/chat/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
+    await loadChats();
   }
 
   function toggleTheme() {
@@ -121,11 +117,9 @@ export function Shell() {
 
   const project = view.kind === "session" ? projects.find((item) => item.id === view.projectId) : undefined;
   const open = project ? threads[project.id] ?? [] : [];
-  // A thread closed elsewhere is gone: its project's main Axon takes its place.
   const wanted = (view.kind === "session" && view.agentId) || "main";
   const agentId = !open.length || open.some((thread) => thread.id === wanted) ? wanted : "main";
-  const stored = view.kind === "chat" ? chats : orchestrations;
-  const title = project ? open.find((thread) => thread.id === agentId)?.title : view.kind === "session" ? "" : stored.find((item) => item.id === view.id)?.title;
+  const title = view.kind === "chat" ? chats.find((item) => item.id === view.id)?.title : "";
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--canvas)]">
@@ -135,7 +129,6 @@ export function Shell() {
           projects={projects}
           threads={threads}
           chats={chats}
-          orchestrations={orchestrations}
           dark={dark}
           onView={(next) => {
             setView(next);
@@ -146,7 +139,7 @@ export function Shell() {
           repos={repos}
           cloning={cloning}
           onOpenRepo={(fullName) => void openRepo(fullName)}
-          onDeleteSession={(kind, id) => void deleteSession(kind, id)}
+          onDeleteChat={(id) => void deleteChat(id)}
           onToggleTheme={toggleTheme}
           onCollapse={() => setSidebarOpen(false)}
         />
@@ -158,7 +151,7 @@ export function Shell() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="absolute left-2.5 top-[7px] z-20 inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              className="absolute left-2.5 top-[7px] z-20 inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               aria-label="Show sidebar"
               title="Show sidebar"
             >
@@ -173,7 +166,7 @@ export function Shell() {
               </button>
             ) : null}
             <span className="truncate text-[13px] font-medium text-[var(--fg)]">
-              {title || (view.kind === "chat" ? "Quick chat" : view.kind === "orchestrator" ? "Orchestrator" : "")}
+              {title || "Quick chat"}
             </span>
           </header>
         )}
@@ -194,12 +187,6 @@ export function Shell() {
               setView((current) => (current.kind === "chat" && !current.id ? { kind: "chat", id } : current));
               void loadChats();
             }}
-          />
-        ) : view.kind === "orchestrator" ? (
-          <OrchestratorView
-            key={view.id ? `o-${view.id}` : `o-new-${viewKey}`}
-            sessionId={view.id}
-            onSession={() => void loadOrchestrations()}
           />
         ) : (
           <div className="flex flex-1 items-center justify-center text-[var(--muted)]">Loading…</div>
