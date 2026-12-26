@@ -9,6 +9,7 @@ export type View = { kind: "session"; projectId: string; agentId?: string } | { 
 type SidebarProps = {
   view: View | null;
   projects: Project[];
+  projectUsed: Record<string, number>;
   repos: GitHubRepo[];
   cloning: string;
   onOpenRepo: (fullName: string) => void;
@@ -52,8 +53,10 @@ function StatusDot({ status }: { status: Thread["status"] }) {
   return <span title={label} role="img" aria-label={label} className={`h-[8px] w-[8px] shrink-0 rounded-[2px] ${dot}`} />;
 }
 
+const STALE_PROJECT_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function Sidebar(props: SidebarProps) {
-  const { view, projects, threads, repos, cloning } = props;
+  const { view, projects, projectUsed, threads, repos, cloning } = props;
   const [reposOpen, setReposOpen] = useState(false);
   const [repoQuery, setRepoQuery] = useState("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -61,16 +64,39 @@ export function Sidebar(props: SidebarProps) {
 
   const activeProject = view?.kind === "session" ? view.projectId : "";
 
+  const { activeProjects, hiddenProjects } = useMemo(() => {
+    const cutoff = Date.now() - STALE_PROJECT_MS;
+    const active: Project[] = [];
+    const hidden: Project[] = [];
+    for (const p of projects) {
+      const serverMs = p.lastUsedAt ? Date.parse(p.lastUsedAt) || 0 : 0;
+      const clientMs = projectUsed[p.id] || 0;
+      const lastMs = Math.max(serverMs, clientMs);
+      const hasBusy = (threads[p.id] ?? []).some((t) => t.busy || t.status === "working");
+      if (p.id === activeProject || hasBusy || lastMs >= cutoff) active.push(p);
+      else hidden.push(p);
+    }
+    return { activeProjects: active, hiddenProjects: hidden };
+  }, [projects, projectUsed, threads, activeProject]);
+
   const remoteRepos = useMemo(
     () => repos.filter((repo) => !projects.some((project) => matches(project, repo))),
     [projects, repos],
   );
+
+  const filteredHidden = useMemo(() => {
+    const q = repoQuery.trim().toLowerCase();
+    if (!q) return hiddenProjects;
+    return hiddenProjects.filter((p) => p.name.toLowerCase().includes(q) || p.path.toLowerCase().includes(q));
+  }, [hiddenProjects, repoQuery]);
 
   const filteredRepos = useMemo(() => {
     const q = repoQuery.trim().toLowerCase();
     if (!q) return remoteRepos;
     return remoteRepos.filter((r) => r.name.toLowerCase().includes(q) || r.fullName.toLowerCase().includes(q));
   }, [remoteRepos, repoQuery]);
+
+  const collapsedCount = hiddenProjects.length + remoteRepos.length;
 
   const inChatView = view?.kind === "chat";
 
@@ -104,9 +130,9 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
-        {/* Projects (Axon workspaces) — drag or Alt+↑/↓ to arrange */}
+        {/* Active projects (used within 7 days) — drag or Alt+↑/↓ to arrange */}
         <div className="flex flex-col">
-          {projects.map((project, index) => {
+          {activeProjects.map((project, index) => {
             const list = threads[project.id] ?? [];
             const isActive = project.id === activeProject;
             const current = isActive && view?.kind === "session" ? view.agentId || "main" : "";
@@ -165,10 +191,10 @@ export function Sidebar(props: SidebarProps) {
                     onKeyDown={(e) => {
                       if (e.altKey && e.key === "ArrowUp" && index > 0) {
                         e.preventDefault();
-                        props.onReorderProjects(project.id, projects[index - 1].id, "before");
-                      } else if (e.altKey && e.key === "ArrowDown" && index < projects.length - 1) {
+                        props.onReorderProjects(project.id, activeProjects[index - 1].id, "before");
+                      } else if (e.altKey && e.key === "ArrowDown" && index < activeProjects.length - 1) {
                         e.preventDefault();
-                        props.onReorderProjects(project.id, projects[index + 1].id, "after");
+                        props.onReorderProjects(project.id, activeProjects[index + 1].id, "after");
                       }
                     }}
                   >
@@ -235,24 +261,24 @@ export function Sidebar(props: SidebarProps) {
           </div>
         ) : null}
 
-        {/* Remote repos (collapsed behind a single compact trigger) */}
-        {remoteRepos.length > 0 ? (
+        {/* Inactive (>7d) projects + Remote repos (collapsed behind a single compact trigger) */}
+        {collapsedCount > 0 ? (
           <div className="mt-1.5 border-t border-[var(--line)] pt-1.5">
             <button
               type="button"
               onClick={() => setReposOpen((open) => !open)}
               className="flex h-[28px] w-full items-center gap-2 px-3 text-left text-[12.5px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               aria-expanded={reposOpen}
-              title="Clone a GitHub repository"
+              title={hiddenProjects.length ? `${hiddenProjects.length} inactive projects (>7d) · ${remoteRepos.length} GitHub repos` : "Clone a GitHub repository"}
             >
               <ChevronIcon size={14} className={reposOpen ? "" : "-rotate-90"} />
               <FolderIcon size={15} className="shrink-0" />
-              <span className="font-[family-name:var(--font-code)] text-[11.5px] tabular-nums">{remoteRepos.length}</span>
+              <span className="font-[family-name:var(--font-code)] text-[11.5px] tabular-nums">{collapsedCount}</span>
             </button>
 
             {reposOpen ? (
               <div className="mt-1 flex flex-col">
-                <div className="mx-2.5 mb-1 flex items-center gap-1.5 border border-[var(--line-strong)] bg-[var(--canvas)] px-2">
+                <div className="mx-2.5 mb-1 flex items-center gap-1.5 rounded-[4px] border border-[var(--line-strong)] bg-[var(--canvas)] px-2">
                   <SearchIcon size={12} className="shrink-0 text-[var(--subtle)]" />
                   <input
                     value={repoQuery}
@@ -261,6 +287,23 @@ export function Sidebar(props: SidebarProps) {
                     className="h-7 min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--fg)] placeholder:text-[var(--subtle)]"
                   />
                 </div>
+                {filteredHidden.map((project) => (
+                  <button
+                    key={project.id}
+                    type="button"
+                    onClick={() => props.onView({ kind: "session", projectId: project.id })}
+                    title={`${project.path} (unused for >7d)`}
+                    className={`${rowBase} h-[27px] ${rowIdle} text-[12.5px] text-[var(--fg-2)]`}
+                  >
+                    <StatusDot status="idle" />
+                    <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                    {project.lastUsedAt ? (
+                      <span className="font-[family-name:var(--font-code)] text-[11px] text-[var(--subtle)] tabular-nums">
+                        {relativeTime(project.lastUsedAt)}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
                 {filteredRepos.slice(0, 40).map((repo) => {
                   const busy = cloning === repo.fullName;
                   return (

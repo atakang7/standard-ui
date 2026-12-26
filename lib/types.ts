@@ -1,4 +1,4 @@
-export type Project = { id: string; name: string; path: string; managed?: boolean };
+export type Project = { id: string; name: string; path: string; managed?: boolean; lastUsedAt?: string };
 
 /** One Axon on a project: "main", or a thread added to work alongside it. */
 export type Thread = { id: string; title: string; busy: boolean; status: "idle" | "working" | "done" };

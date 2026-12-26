@@ -12,6 +12,16 @@ const THEME_KEY = "standard_llm_appearance_mode_v2";
 const VIEW_KEY = "oai_view_v1";
 const CHAT_BACKEND_KEY = "oai_chat_backend_v1";
 const PROJECT_ORDER_KEY = "oai_project_order_v1";
+const PROJECT_USED_KEY = "oai_project_used_v1";
+
+function readProjectUsed(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROJECT_USED_KEY) || "{}");
+    return raw && typeof raw === "object" ? (raw as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
 
 export type ChatBackend = "local" | "clickhouse";
 
@@ -54,6 +64,16 @@ export function Shell() {
   const [error, setError] = useState("");
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [cloning, setCloning] = useState("");
+  const [projectUsed, setProjectUsed] = useState<Record<string, number>>({});
+
+  const touchProject = useCallback((projectId: string) => {
+    const now = Date.now();
+    setProjectUsed((current) => {
+      const next = { ...current, [projectId]: now };
+      try { localStorage.setItem(PROJECT_USED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
 
   const loadProjects = useCallback(async () => {
     const body = await api<{ projects: Project[] }>("/standard-ui/api/axon/projects");
@@ -103,6 +123,7 @@ export function Shell() {
 
   useEffect(() => {
     setDark(document.documentElement.dataset.colorMode === "dark");
+    setProjectUsed(readProjectUsed());
     const savedBackend: ChatBackend = localStorage.getItem(CHAT_BACKEND_KEY) === "clickhouse" ? "clickhouse" : "local";
     setChatBackend(savedBackend);
     void listChats(savedBackend).then(setChats, (caught: Error) => {
@@ -126,7 +147,8 @@ export function Shell() {
 
   useEffect(() => {
     if (view) localStorage.setItem(VIEW_KEY, JSON.stringify(view));
-  }, [view]);
+    if (view?.kind === "session" && view.projectId) touchProject(view.projectId);
+  }, [view, touchProject]);
 
   const openThread = useCallback((projectId: string, agentId: string) => setView({ kind: "session", projectId, agentId }), []);
 
@@ -214,6 +236,7 @@ export function Shell() {
         <Sidebar
           view={view}
           projects={projects}
+          projectUsed={projectUsed}
           threads={threads}
           chats={chats}
           chatBackend={chatBackend}

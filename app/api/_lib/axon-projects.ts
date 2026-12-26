@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { discoverRunningAxons } from "./axon-discovery";
 
@@ -8,9 +8,33 @@ export type AxonProject = {
   name: string;
   path: string;
   managed?: boolean;
+  lastUsedAt?: string;
 };
 
-const PROJECTS_FILE = path.resolve(process.cwd(), ".standard-ui", "axon", "projects.json");
+const AXON_ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
+const PROJECTS_FILE = path.join(AXON_ROOT, "projects.json");
+
+/** Scan workbench/ and agents/ mtimes once to find each project's most recent Axon activity. */
+async function scanProjectActivityMs(): Promise<Map<string, number>> {
+  const latest = new Map<string, number>();
+  const bump = (id: string, ms: number) => {
+    if (!id || !ms) return;
+    if (ms > (latest.get(id) ?? 0)) latest.set(id, ms);
+  };
+  for (const sub of ["workbench", "agents"]) {
+    const dir = path.join(AXON_ROOT, sub);
+    const names = await readdir(dir).catch(() => [] as string[]);
+    await Promise.all(
+      names.map(async (name) => {
+        const match = /^([0-9a-f]{20})(?:[#\-.]|$)/i.exec(name);
+        if (!match) return;
+        const info = await stat(path.join(dir, name)).catch(() => null);
+        if (info?.mtimeMs) bump(match[1].toLowerCase(), info.mtimeMs);
+      }),
+    );
+  }
+  return latest;
+}
 
 function projectId(projectPath: string) {
   return createHash("sha256").update(comparablePath(projectPath)).digest("hex").slice(0, 20);
@@ -78,18 +102,30 @@ export async function listAxonProjects() {
       managed: false,
     });
   }
-  // Also discover any project folder where an Axon binary is already running on this machine.
-  for (const running of discoverRunningAxons()) {
+  const runningNow = discoverRunningAxons();
+  const runningPaths = new Set<string>();
+  for (const running of runningNow) {
     const normalized = await normalizeProjectPath(running.cwd).catch(() => null);
-    if (!normalized || hasPath(normalized)) continue;
+    if (!normalized) continue;
+    runningPaths.add(comparablePath(normalized));
+    if (hasPath(normalized)) continue;
     projects.push({
       id: projectId(normalized),
       name: running.project || projectName(normalized),
       path: normalized,
       managed: false,
+      lastUsedAt: new Date().toISOString(),
     });
   }
-  return projects;
+  const activity = await scanProjectActivityMs();
+  const nowIso = new Date().toISOString();
+  return projects.map((project) => {
+    if (runningPaths.has(comparablePath(project.path))) return { ...project, lastUsedAt: nowIso };
+    const storedMs = project.lastUsedAt ? Date.parse(project.lastUsedAt) || 0 : 0;
+    const diskMs = activity.get(project.id.toLowerCase()) ?? 0;
+    const best = Math.max(storedMs, diskMs);
+    return best ? { ...project, lastUsedAt: new Date(best).toISOString() } : project;
+  });
 }
 
 export async function addAxonProject(candidatePath: string, candidateName?: string) {
@@ -100,6 +136,7 @@ export async function addAxonProject(candidatePath: string, candidateName?: stri
     name: candidateName?.trim() || projectName(normalizedPath),
     path: normalizedPath,
     managed: true,
+    lastUsedAt: new Date().toISOString(),
   };
   const next = [project, ...projects.filter((entry) => entry.id !== project.id)];
   await writeStoredProjects(next);
