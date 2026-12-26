@@ -55,7 +55,10 @@
         }
         if (link.href !== msg.href) link.href = msg.href;
       }
-      if (msg.family) document.documentElement.style.setProperty("--sans", msg.family);
+      if (msg.family) {
+        document.documentElement.style.setProperty("--sans", msg.family);
+        if (document.body) document.body.style.fontFamily = msg.family;
+      }
       if (msg.weight && document.body) document.body.style.fontWeight = String(msg.weight);
     }
   });

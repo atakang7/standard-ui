@@ -91,7 +91,7 @@ function setCachedWorkspace(projectId: string, agentId: string, entry: CachedWor
 const THEME_CSS = `body{--vscode-font-size:13px}`;
 type Assets = { css: string; bridge: string; js: string };
 const assetCache = new Map<string, Assets>();
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">`;
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">`;
 
 /**
  * Persistent single-iframe Axon host with 2-tier client snapshot caching.

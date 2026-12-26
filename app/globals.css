@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --font-ui: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-ui: "Space Grotesk", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-code: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --canvas: #ffffff;
@@ -65,10 +65,9 @@ body {
   color: var(--fg);
   font-family: var(--font-ui);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.5;
-  letter-spacing: -0.006em;
-  font-optical-sizing: auto;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  letter-spacing: -0.005em;
   text-rendering: optimizeLegibility;
 }
 

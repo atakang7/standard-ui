@@ -9,22 +9,22 @@ export type FontPreset = {
   weight: number;
 };
 
-export const FONT_KEY = "oai_font_v1";
+export const FONT_KEY = "oai_font_v2";
 
 export const FONT_PRESETS: FontPreset[] = [
   {
-    id: "inter",
-    name: "Inter",
-    vibe: "Clean Default",
-    family: '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+    id: "space",
+    name: "Space Grotesk",
+    vibe: "Main · Bold Tech",
+    family: '"Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif',
     href: "",
-    weight: 400,
+    weight: 500,
   },
   {
     id: "chakra",
     name: "Chakra Petch",
     vibe: "Cyberpunk HUD",
-    family: '"Chakra Petch", "Inter", system-ui, sans-serif',
+    family: '"Chakra Petch", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap",
     weight: 600,
   },
@@ -32,7 +32,7 @@ export const FONT_PRESETS: FontPreset[] = [
     id: "oxanium",
     name: "Oxanium",
     vibe: "Esports Tactical",
-    family: '"Oxanium", "Inter", system-ui, sans-serif',
+    family: '"Oxanium", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700&display=swap",
     weight: 600,
   },
@@ -40,23 +40,15 @@ export const FONT_PRESETS: FontPreset[] = [
     id: "rajdhani",
     name: "Rajdhani",
     vibe: "FPS Condensed",
-    family: '"Rajdhani", "Inter", system-ui, sans-serif',
+    family: '"Rajdhani", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap",
     weight: 600,
-  },
-  {
-    id: "space",
-    name: "Space Grotesk",
-    vibe: "Bold Neo-Tech",
-    family: '"Space Grotesk", "Inter", system-ui, sans-serif',
-    href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap",
-    weight: 500,
   },
   {
     id: "orbitron",
     name: "Orbitron",
     vibe: "Heavy Arcade",
-    family: '"Orbitron", "Inter", system-ui, sans-serif',
+    family: '"Orbitron", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700&display=swap",
     weight: 600,
   },
@@ -72,7 +64,7 @@ export const FONT_PRESETS: FontPreset[] = [
     id: "syne",
     name: "Syne",
     vibe: "Bold Brutalist",
-    family: '"Syne", "Inter", system-ui, sans-serif',
+    family: '"Syne", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Syne:wght@600;700&display=swap",
     weight: 600,
   },
@@ -80,7 +72,7 @@ export const FONT_PRESETS: FontPreset[] = [
     id: "exo2",
     name: "Exo 2",
     vibe: "Sci-Fi RPG",
-    family: '"Exo 2", "Inter", system-ui, sans-serif',
+    family: '"Exo 2", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&display=swap",
     weight: 600,
   },
@@ -88,9 +80,17 @@ export const FONT_PRESETS: FontPreset[] = [
     id: "teko",
     name: "Teko",
     vibe: "Tall Shooter HUD",
-    family: '"Teko", "Inter", system-ui, sans-serif',
+    family: '"Teko", "Space Grotesk", system-ui, sans-serif',
     href: "https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&display=swap",
     weight: 500,
+  },
+  {
+    id: "inter",
+    name: "Inter",
+    vibe: "Clean Minimal",
+    family: '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+    href: "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&display=swap",
+    weight: 400,
   },
 ];
 
@@ -110,5 +110,6 @@ export function applyFontToDocument(doc: Document, preset: FontPreset) {
     if (link.href !== preset.href) link.href = preset.href;
   }
   doc.documentElement.style.setProperty("--font-ui", preset.family);
+  doc.body.style.fontFamily = preset.family;
   doc.body.style.fontWeight = String(preset.weight);
 }

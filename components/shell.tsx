@@ -24,7 +24,7 @@ export function Shell() {
   const [view, setView] = useState<View>({ kind: "chat" });
   const [viewKey, setViewKey] = useState(0);
   const [dark, setDark] = useState(false);
-  const [fontId, setFontId] = useState("inter");
+  const [fontId, setFontId] = useState("space");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [error, setError] = useState("");
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
