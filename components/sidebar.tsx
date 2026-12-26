@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
-import { CloseIcon, FolderIcon, MoonIcon, NetworkIcon, PlusIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
+import { ChevronIcon, CloseIcon, FolderIcon, MoonIcon, NetworkIcon, PlusIcon, SearchIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
 
 export type View = { kind: "session"; projectId: string; agentId?: string } | { kind: "chat"; id?: string } | { kind: "orchestrator"; id?: string };
 
@@ -24,32 +24,13 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group flex h-7 w-full items-center gap-2 px-2.5 text-left text-[13px]";
-const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)]";
-const rowActive = "bg-[var(--fg)] text-[var(--canvas)]";
-
-const VISIBLE_PROJECTS = 5;
-const VISIBLE_SESSIONS = 8;
-
-type Entry = { key: string; name: string; project?: Project; repo?: GitHubRepo };
+const rowBase = "group flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] transition-colors";
+const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
+const rowActive = "bg-[var(--active)] text-[var(--fg)] font-medium";
+const rowAction = "rounded p-1 text-[var(--muted)] opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
-
 const matches = (project: Project, repo: GitHubRepo) => samePath(project.path, repo.localPath) || project.name.toLowerCase() === repo.name.toLowerCase();
-
-/** Local-only projects first, then GitHub repos by last push; a cloned repo maps to its project. */
-function projectEntries(projects: Project[], repos: GitHubRepo[]): Entry[] {
-  const fromRepos = repos.map((repo) => ({
-    key: repo.fullName,
-    name: repo.name,
-    repo,
-    project: projects.find((project) => matches(project, repo)),
-  }));
-  const localOnly = projects
-    .filter((project) => !repos.some((repo) => matches(project, repo)))
-    .map((project) => ({ key: project.id, name: project.name, project }));
-  return [...localOnly, ...fromRepos];
-}
 
 function relativeTime(iso: string) {
   const minutes = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -58,200 +39,243 @@ function relativeTime(iso: string) {
   return `${Math.round(minutes / 1440)}d`;
 }
 
-function SectionLabel({ children, action }: { children: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex h-7 items-center justify-between px-2.5 pt-3 text-[12px] font-medium text-[var(--subtle)]">
-      {children}
-      {action}
-    </div>
-  );
-}
-
-const rowAction = "p-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--active)]";
-
 const THREAD_STATE = {
-  working: { dot: "bg-[var(--accent)] pulse", label: "Working" },
-  done: { dot: "bg-[var(--ok)]", label: "Finished its last turn" },
+  working: { dot: "bg-[#f0b849] pulse", label: "Working" },
+  done: { dot: "bg-[var(--ok)]", label: "Ready" },
   idle: { dot: "bg-[var(--line-strong)]", label: "Idle" },
 };
 
 function StatusDot({ status }: { status: Thread["status"] }) {
   const { dot, label } = THREAD_STATE[status];
-  return <span title={label} role="img" aria-label={label} className={`h-[7px] w-[7px] shrink-0 ${dot}`} />;
-}
-
-/** Stored conversations of one kind, newest first. */
-function SessionList({ label, items, kind, view, onView, onDelete }: {
-  label: string;
-  items: SessionSummary[];
-  kind: "chat" | "orchestrator";
-  view: View;
-  onView: (view: View) => void;
-  onDelete: (kind: "chat" | "orchestrator", id: string) => void;
-}) {
-  const [all, setAll] = useState(false);
-  if (!items.length) return null;
-  return (
-    <>
-      <SectionLabel
-        action={
-          items.length > VISIBLE_SESSIONS ? (
-            <button type="button" onClick={() => setAll((value) => !value)} className="text-[11.5px] hover:text-[var(--fg)]">
-              {all ? "Show less" : `All ${items.length}`}
-            </button>
-          ) : undefined
-        }
-      >
-        {label}
-      </SectionLabel>
-      {(all ? items : items.slice(0, VISIBLE_SESSIONS)).map((item) => (
-        <div key={item.id} className={`${rowBase} ${view.kind === kind && view.id === item.id ? rowActive : rowIdle} pr-1`}>
-          <button type="button" title={item.title} className="min-w-0 flex-1 truncate text-left" onClick={() => onView({ kind, id: item.id })}>
-            {item.title}
-          </button>
-          <button type="button" onClick={() => onDelete(kind, item.id)} className={`${rowAction} hover:text-[var(--err)]`} aria-label={`Delete ${item.title}`}>
-            <TrashIcon size={13} />
-          </button>
-        </div>
-      ))}
-    </>
-  );
+  return <span title={label} role="img" aria-label={label} className={`h-[6px] w-[6px] shrink-0 rounded-full ${dot}`} />;
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { view, projects, threads } = props;
-  const [showAll, setShowAll] = useState(false);
+  const { view, projects, threads, repos, cloning } = props;
+  const [reposOpen, setReposOpen] = useState(false);
+  const [repoQuery, setRepoQuery] = useState("");
+  const [otherOpen, setOtherOpen] = useState(false);
+
   const activeProject = view.kind === "session" ? view.projectId : "";
-  const { repos, cloning } = props;
-  const entries = projectEntries(projects, repos);
-  const visible = showAll ? entries : entries.slice(0, VISIBLE_PROJECTS);
+
+  const remoteRepos = useMemo(
+    () => repos.filter((repo) => !projects.some((project) => matches(project, repo))),
+    [projects, repos],
+  );
+
+  const filteredRepos = useMemo(() => {
+    const q = repoQuery.trim().toLowerCase();
+    if (!q) return remoteRepos;
+    return remoteRepos.filter((r) => r.name.toLowerCase().includes(q) || r.fullName.toLowerCase().includes(q));
+  }, [remoteRepos, repoQuery]);
+
+  const hasOtherSessions = props.chats.length > 0 || props.orchestrations.length > 0;
+  const inOtherView = view.kind === "chat" || view.kind === "orchestrator";
 
   return (
-    <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
-      <div className="flex h-11 items-center justify-between px-4">
-        <span className="text-[14px] font-semibold tracking-tight">OAI</span>
-        <button type="button" onClick={props.onCollapse} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Hide sidebar">
-          <SidebarIcon size={16} />
+    <aside className="flex h-full w-[244px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
+      <div className="flex h-11 items-center justify-between px-3.5">
+        <span className="text-[13px] font-semibold tracking-tight text-[var(--fg)]">Axon</span>
+        <button
+          type="button"
+          onClick={props.onCollapse}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          aria-label="Hide sidebar"
+          title="Hide sidebar"
+        >
+          <SidebarIcon size={15} />
         </button>
       </div>
 
-      <nav className="flex flex-col gap-0.5 px-2">
-        <button
-          type="button"
-          onClick={() => props.onView({ kind: "chat" })}
-          className={`${rowBase} ${view.kind === "chat" && !view.id ? rowActive : rowIdle}`}
-        >
-          <PlusIcon size={16} className="opacity-60" />
-          New chat
-        </button>
-        <button
-          type="button"
-          onClick={() => props.onView({ kind: "orchestrator" })}
-          className={`${rowBase} ${view.kind === "orchestrator" && !view.id ? rowActive : rowIdle}`}
-        >
-          <NetworkIcon size={16} className="opacity-60" />
-          Orchestrator
-        </button>
-      </nav>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <div className="flex h-7 items-center justify-between px-2 pt-1 text-[11px] font-medium tracking-wide text-[var(--subtle)] uppercase">
+          <span>Projects</span>
+          <span className="font-normal tabular-nums">{projects.length}</span>
+        </div>
 
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <SectionLabel
-          action={
-            entries.length > VISIBLE_PROJECTS ? (
-              <button type="button" onClick={() => setShowAll((value) => !value)} className="text-[11.5px] hover:text-[var(--fg)]">
-                {showAll ? "Show less" : `All ${entries.length}`}
-              </button>
-            ) : undefined
-          }
-        >
-          Projects
-        </SectionLabel>
-        {visible.map(({ key, name, project, repo }) => {
-          if (!project) {
-            const busy = cloning === repo!.fullName;
+        <div className="mt-0.5 flex flex-col gap-0.5">
+          {projects.map((project) => {
+            const list = threads[project.id] ?? [];
+            const isActive = project.id === activeProject;
+            const current = isActive && view.kind === "session" ? view.agentId || "main" : "";
+            const several = list.length > 1;
+            const primary = list[0];
+
             return (
-              <button
-                key={key}
-                type="button"
-                disabled={Boolean(cloning)}
-                onClick={() => props.onOpenRepo(repo!.fullName)}
-                title={repo!.description || repo!.fullName}
-                className={`${rowBase} ${rowIdle} text-[var(--muted)]`}
-              >
-                <FolderIcon size={14} className="shrink-0 text-[var(--subtle)]" />
-                <span className="min-w-0 flex-1 truncate">{name}</span>
-                <span className={`text-[11.5px] text-[var(--subtle)] ${busy ? "pulse" : ""}`}>{busy ? "cloning" : relativeTime(repo!.pushedAt)}</span>
-              </button>
-            );
-          }
-          const list = threads[project.id] ?? [];
-          const isActive = project.id === activeProject;
-          const current = isActive && view.kind === "session" ? view.agentId || "main" : "";
-          // One Axon is the project itself; its threads are listed once there are more.
-          const several = list.length > 1;
-          return (
-            <div key={key} className="mb-0.5">
-              <div className={`${rowBase} ${isActive && !several ? rowActive : rowIdle} pr-1`}>
-                <span className="flex w-[14px] shrink-0 justify-center">
-                  {several ? <FolderIcon size={14} className="opacity-60" /> : <StatusDot status={list[0]?.status ?? "idle"} />}
-                </span>
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 truncate text-left font-medium"
-                  title={project.path}
-                  onClick={() => props.onView({ kind: "session", projectId: project.id })}
-                >
-                  {name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => props.onNewThread(project.id)}
-                  title="Run another Axon here"
-                  className={`${rowAction} hover:text-[var(--fg)]`}
-                  aria-label={`Run another Axon in ${name}`}
-                >
-                  <PlusIcon size={13} />
-                </button>
-              </div>
-              {several
-                ? list.map((thread) => (
-                    <div key={thread.id} className={`${rowBase} ${thread.id === current ? rowActive : rowIdle} pl-8 pr-1`}>
-                      <StatusDot status={thread.status} />
-                      <button
-                        type="button"
-                        title={thread.title}
-                        className="min-w-0 flex-1 truncate text-left"
-                        onClick={() => props.onView({ kind: "session", projectId: project.id, agentId: thread.id })}
-                      >
-                        {thread.title}
-                      </button>
-                      {thread.id === "main" ? null : (
+              <div key={project.id} className="flex flex-col gap-0.5">
+                <div className={`${rowBase} ${isActive && !several ? rowActive : rowIdle} pr-1`}>
+                  <span className="flex w-[14px] shrink-0 justify-center">
+                    {several ? <FolderIcon size={13} className="text-[var(--muted)]" /> : <StatusDot status={primary?.status ?? "idle"} />}
+                  </span>
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 truncate text-left"
+                    title={project.path}
+                    onClick={() => props.onView({ kind: "session", projectId: project.id })}
+                  >
+                    {project.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => props.onNewThread(project.id)}
+                    title={`New parallel Axon session in ${project.name}`}
+                    className={rowAction}
+                    aria-label={`New parallel Axon session in ${project.name}`}
+                  >
+                    <PlusIcon size={13} />
+                  </button>
+                </div>
+
+                {several ? (
+                  <div className="ml-3.5 flex flex-col gap-0.5 border-l border-[var(--line)] pl-2">
+                    {list.map((thread) => (
+                      <div key={thread.id} className={`${rowBase} h-7 ${thread.id === current ? rowActive : rowIdle} pr-1 text-[12.5px]`}>
+                        <StatusDot status={thread.status} />
                         <button
                           type="button"
-                          onClick={() => props.onCloseThread(project.id, thread.id)}
-                          title={thread.busy ? "Stop and close; the chat stays in Axon's history" : "Close; the chat stays in Axon's history"}
-                          className={`${rowAction} hover:text-[var(--err)]`}
-                          aria-label={`Close ${thread.title}`}
+                          title={thread.title}
+                          className="min-w-0 flex-1 truncate text-left"
+                          onClick={() => props.onView({ kind: "session", projectId: project.id, agentId: thread.id })}
                         >
-                          <CloseIcon size={13} />
+                          {thread.title}
                         </button>
-                      )}
-                    </div>
-                  ))
-                : null}
-            </div>
-          );
-        })}
+                        {thread.id === "main" ? null : (
+                          <button
+                            type="button"
+                            onClick={() => props.onCloseThread(project.id, thread.id)}
+                            title={thread.busy ? "Stop and close parallel session" : "Close parallel session"}
+                            className={`${rowAction} hover:text-[var(--err)]`}
+                            aria-label={`Close ${thread.title}`}
+                          >
+                            <CloseIcon size={12} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
 
-        <SessionList label="Chats" kind="chat" items={props.chats} view={view} onView={props.onView} onDelete={props.onDeleteSession} />
-        <SessionList label="Orchestrations" kind="orchestrator" items={props.orchestrations} view={view} onView={props.onView} onDelete={props.onDeleteSession} />
+        {remoteRepos.length > 0 ? (
+          <div className="mt-4 border-t border-[var(--line)] pt-2">
+            <button
+              type="button"
+              onClick={() => setReposOpen((open) => !open)}
+              className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-[12px] font-medium text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              aria-expanded={reposOpen}
+            >
+              <ChevronIcon size={12} className={`transition-transform ${reposOpen ? "" : "-rotate-90"}`} />
+              <span className="flex-1">GitHub repos</span>
+              <span className="text-[11px] text-[var(--subtle)] tabular-nums">{remoteRepos.length}</span>
+            </button>
+
+            {reposOpen ? (
+              <div className="mt-1.5 flex flex-col gap-1">
+                <div className="flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--canvas)] px-2">
+                  <SearchIcon size={12} className="shrink-0 text-[var(--subtle)]" />
+                  <input
+                    value={repoQuery}
+                    onChange={(e) => setRepoQuery(e.target.value)}
+                    placeholder="Filter repos…"
+                    className="h-7 min-w-0 flex-1 bg-transparent text-[12px] text-[var(--fg)] placeholder:text-[var(--subtle)]"
+                  />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  {filteredRepos.slice(0, 40).map((repo) => {
+                    const busy = cloning === repo.fullName;
+                    return (
+                      <button
+                        key={repo.fullName}
+                        type="button"
+                        disabled={Boolean(cloning)}
+                        onClick={() => props.onOpenRepo(repo.fullName)}
+                        title={repo.description || repo.fullName}
+                        className={`${rowBase} h-7 ${rowIdle} text-[12.5px] text-[var(--muted)]`}
+                      >
+                        <FolderIcon size={12} className="shrink-0 text-[var(--subtle)]" />
+                        <span className="min-w-0 flex-1 truncate">{repo.name}</span>
+                        <span className={`text-[11px] text-[var(--subtle)] tabular-nums ${busy ? "pulse" : ""}`}>
+                          {busy ? "cloning" : relativeTime(repo.pushedAt)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {(otherOpen || inOtherView) && hasOtherSessions ? (
+          <div className="mt-4 border-t border-[var(--line)] pt-2">
+            <div className="flex h-6 items-center px-2 text-[11px] font-medium tracking-wide text-[var(--subtle)] uppercase">
+              Other chats
+            </div>
+            <div className="mt-0.5 flex flex-col gap-0.5">
+              {props.chats.slice(0, 8).map((item) => (
+                <div key={item.id} className={`${rowBase} h-7 ${view.kind === "chat" && view.id === item.id ? rowActive : rowIdle} pr-1 text-[12.5px]`}>
+                  <button type="button" title={item.title} className="min-w-0 flex-1 truncate text-left" onClick={() => props.onView({ kind: "chat", id: item.id })}>
+                    {item.title}
+                  </button>
+                  <button type="button" onClick={() => props.onDeleteSession("chat", item.id)} className={`${rowAction} hover:text-[var(--err)]`} aria-label={`Delete ${item.title}`}>
+                    <TrashIcon size={12} />
+                  </button>
+                </div>
+              ))}
+              {props.orchestrations.slice(0, 6).map((item) => (
+                <div key={item.id} className={`${rowBase} h-7 ${view.kind === "orchestrator" && view.id === item.id ? rowActive : rowIdle} pr-1 text-[12.5px]`}>
+                  <button type="button" title={item.title} className="min-w-0 flex-1 truncate text-left" onClick={() => props.onView({ kind: "orchestrator", id: item.id })}>
+                    {item.title}
+                  </button>
+                  <button type="button" onClick={() => props.onDeleteSession("orchestrator", item.id)} className={`${rowAction} hover:text-[var(--err)]`} aria-label={`Delete ${item.title}`}>
+                    <TrashIcon size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
-      <div className="flex items-center gap-2.5 h-11 border-t border-[var(--line)] px-4">
-        <span className="h-[7px] w-[7px] bg-[var(--ok)]" />
-        <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fg-2)]">OpenRouter</span>
-        <button type="button" onClick={props.onToggleTheme} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Toggle theme">
-          {props.dark ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+      <div className="flex h-10 items-center justify-between border-t border-[var(--line)] px-2.5">
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setOtherOpen(true);
+              props.onView({ kind: "chat" });
+            }}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] transition ${view.kind === "chat" ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+            title="Quick chat (no project)"
+          >
+            <PlusIcon size={13} />
+            <span>Chat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOtherOpen(true);
+              props.onView({ kind: "orchestrator" });
+            }}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition ${view.kind === "orchestrator" ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+            title="Orchestrator"
+            aria-label="Orchestrator"
+          >
+            <NetworkIcon size={14} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={props.onToggleTheme}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          aria-label="Toggle theme"
+          title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
+        >
+          {props.dark ? <SunIcon size={14} /> : <MoonIcon size={14} />}
         </button>
       </div>
     </aside>

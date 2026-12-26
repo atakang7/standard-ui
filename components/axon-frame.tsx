@@ -36,23 +36,27 @@ export function AxonFrame({
   project,
   agentId,
   dark,
+  sidebarOpen,
   onOpenThread,
 }: {
   project: Project;
   agentId: string;
   dark: boolean;
+  sidebarOpen: boolean;
   onOpenThread: (projectId: string, agentId: string) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const revision = useRef(-1);
   const ready = useRef(false);
   const darkRef = useRef(dark);
+  const sidebarOpenRef = useRef(sidebarOpen);
   const loadedVersion = useRef("");
   const onOpenThreadRef = useRef(onOpenThread);
   const [uiVersion, setUiVersion] = useState("current");
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
   darkRef.current = dark;
+  sidebarOpenRef.current = sidebarOpen;
   onOpenThreadRef.current = onOpenThread;
 
   // The frame is sandboxed (opaque origin), so it cannot fetch from the lab: inline Axon's assets.
@@ -79,14 +83,19 @@ export function AxonFrame({
     if (!assets) return "";
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0a0a0a" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
+    const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0c0d10" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
+<body class="vscode-${mode}${sidebarCls}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets, project.id, agentId]);
 
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
   }, [dark]);
+
+  useEffect(() => {
+    frameRef.current?.contentWindow?.postMessage({ type: "hostChrome", sidebarOpen }, "*");
+  }, [sidebarOpen]);
 
   useEffect(() => {
     let stopped = false;
@@ -169,6 +178,7 @@ export function AxonFrame({
         // The frame gets the state this page already holds: no new full load.
         if (!shown) revision.current = -1;
         send({ type: "theme", isDark: darkRef.current });
+        send({ type: "hostChrome", sidebarOpen: sidebarOpenRef.current });
         if (shown) {
           send({ type: "hydrate", state: shown });
           if (!stopped) setHydrated(true);

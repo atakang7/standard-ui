@@ -1,52 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  --font-ui: "Geist", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Geist", "Inter", "Segoe UI", system-ui, sans-serif;
   --font-code: "Geist Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --canvas: #ffffff;
-  --rail: #ffffff;
+  --rail: #f8f9fb;
   --raised: #ffffff;
-  --hover: #f4f4f4;
-  --active: #e6e6e6;
-  --bubble: #f4f4f4;
-  --code-bg: #fafafa;
-  --line: #e6e6e6;
-  --line-strong: #c8c8c8;
-  --fg: #0a0a0a;
-  --fg-2: #2a2a2a;
-  --muted: #6a6a6a;
-  --subtle: #8c8c8c;
-  --accent: #0a0a0a;
-  --accent-soft: #f4f4f4;
+  --hover: rgba(15, 23, 42, 0.045);
+  --active: rgba(15, 23, 42, 0.085);
+  --bubble: #f3f4f7;
+  --code-bg: #f7f8fa;
+  --line: rgba(15, 23, 42, 0.08);
+  --line-strong: rgba(15, 23, 42, 0.16);
+  --fg: #111318;
+  --fg-2: #323741;
+  --muted: #656c7a;
+  --subtle: #949ba8;
+  --accent: #111318;
+  --accent-soft: #f3f4f7;
   --ok: #12924a;
   --err: #d1361f;
   --err-soft: #fdf0ee;
-  --shadow: none;
-  --pop-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+  --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --pop-shadow: 0 18px 44px rgba(15, 23, 42, 0.14);
 }
 
 html[data-color-mode="dark"] {
-  --canvas: #0a0a0a;
-  --rail: #0a0a0a;
-  --raised: #0a0a0a;
-  --hover: #141414;
-  --active: #242424;
-  --bubble: #141414;
-  --code-bg: #111111;
-  --line: #242424;
-  --line-strong: #3a3a3a;
-  --fg: #fafafa;
-  --fg-2: #d0d0d0;
-  --muted: #8c8c8c;
-  --subtle: #6a6a6a;
-  --accent: #fafafa;
-  --accent-soft: #141414;
-  --ok: #3ecf6e;
-  --err: #ff5c45;
-  --err-soft: #1d0f0c;
-  --shadow: none;
-  --pop-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  --canvas: #0c0d10;
+  --rail: #0f1115;
+  --raised: #13151a;
+  --hover: rgba(255, 255, 255, 0.055);
+  --active: rgba(255, 255, 255, 0.1);
+  --bubble: #171a21;
+  --code-bg: #101217;
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --fg: #eef0f4;
+  --fg-2: #c5c9d3;
+  --muted: #8b91a0;
+  --subtle: #5c6270;
+  --accent: #eef0f4;
+  --accent-soft: rgba(255, 255, 255, 0.06);
+  --ok: #34d378;
+  --err: #f8614d;
+  --err-soft: rgba(248, 97, 77, 0.12);
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  --pop-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
 }
 
 * {

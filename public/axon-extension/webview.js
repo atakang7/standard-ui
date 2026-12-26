@@ -1,7 +1,7 @@
-/* Cortex webview.
+/* Axon webview.
  *
  * VS Code owns the runtime process; this view owns rendering and input. It
- * speaks the protocol in extension-v2.js (CortexViewProvider) and nothing
+ * speaks the protocol in extension-v2.js (AxonViewProvider) and nothing
  * else: every control here posts one message the host already handles.
  *
  * Layout follows the Claude Code panel: a quiet top bar, boxed user turns,
@@ -26,7 +26,9 @@
     menuIndex: 0,
     busySince: 0,
     spin: 0,
+    simple: Boolean(saved.simple),
   };
+  document.body.classList.toggle("simple", ui.simple);
   const disclosure = new Map();
   const models = { data: {}, provider: "", query: "", filter: "all", timer: 0, asked: "" };
   const routes = { data: null, asked: "" };
@@ -79,6 +81,20 @@
     globe: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2a9.5 9.5 0 0 1 0 12M8 2a9.5 9.5 0 0 0 0 12"/></svg>',
     bolt: '<svg viewBox="0 0 16 16"><path d="M9.2 1.5 3.5 9h4l-.7 5.5L12.5 7h-4z"/></svg>',
     spark: '<svg viewBox="0 0 16 16"><path d="M8 1.8 9.6 6.4 14.2 8 9.6 9.6 8 14.2 6.4 9.6 1.8 8 6.4 6.4z"/></svg>',
+    search: '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.4 10.4 3.6 3.6"/></svg>',
+    pencil: '<svg viewBox="0 0 16 16"><path d="M10.8 2.6l2.6 2.6L5.6 13H3v-2.6z"/><path d="M9 4.4 11.6 7"/></svg>',
+    compass: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m10.6 5.4-1.5 3.7-3.7 1.5 1.5-3.7z"/></svg>',
+    thought: '<svg viewBox="0 0 16 16"><path d="M2 3h12v8.5H7.5L4.5 14v-2.5H2z"/><path d="M5 7.2h.01M8 7.2h.01M11 7.2h.01"/></svg>',
+    cursor: '<svg viewBox="0 0 16 16"><path d="m3 2.5 10 4.2-4.2 1.6-1.6 4.2z"/></svg>',
+    list: '<svg viewBox="0 0 16 16"><path d="m2 4 1 1 2-2M2 8.5l1 1 2-2M2 13l1 1 2-2M7.5 4H14M7.5 8.5H14M7.5 13H14"/></svg>',
+    page: '<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11"/><path d="M2 5.5h12"/></svg>',
+    camera: '<svg viewBox="0 0 16 16"><path d="M2 4.5h3l1-1.5h4l1 1.5h3V13H2z"/><circle cx="8" cy="8.5" r="2.3"/></svg>',
+    people: '<svg viewBox="0 0 16 16"><circle cx="6" cy="5" r="2.3"/><path d="M1.8 13c0-2.6 1.7-4 4.2-4s4.2 1.4 4.2 4M10.5 3a2.2 2.2 0 0 1 0 4.1M12 9.3c1.4.5 2.2 1.800 2.2 3.700"/></svg>',
+    flag: '<svg viewBox="0 0 16 16"><path d="M3.5 14V2.500h8.500l-2 3 2 3H3.500"/></svg>',
+    fold: '<svg viewBox="0 0 16 16"><path d="M8 1.500v4M5.800 3.800 8 6l2.200-2.200M8 14.500v-4M5.800 12.200 8 10l2.200 2.200M2 8h12"/></svg>',
+    alert: '<svg viewBox="0 0 16 16"><path d="M8 2 14.500 13.500h-13z"/><path d="M8 6.500v3.500M8 12h.01"/></svg>',
+    info: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.500V11M8 5.200h.01"/></svg>',
+    more: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.15" fill="currentColor" stroke="none"/></svg>',
   };
   const icon = (name) => h("span", { html: ICONS[name], "aria-hidden": "true", style: "display:inline-grid" });
   const iconButton = (name, label, onclick, extra) => h("button", Object.assign({ class: "icon-button", "aria-label": label, title: label, onclick }, extra || {}), icon(name));
@@ -88,40 +104,68 @@
   // ---------------------------------------------------------------------------
 
   const els = {};
-  els.titleText = h("span", { class: "title-text", text: "Cortex" });
-  els.version = h("span", { class: "title-version" });
+  els.titleText = h("span", { class: "title-text", text: "Axon" });
+  els.version = h("span", { class: "title-version hidden" });
   els.stateDot = h("span", { class: "state-dot", "aria-hidden": "true" });
   els.titleButton = h("button", { class: "title-button", "aria-label": "Past conversations", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => openPanel("history") },
     els.stateDot, els.titleText, els.version, h("span", { class: "title-chevron" }, icon("chevron")));
-  els.activityButton = iconButton("pulse", "Activity", () => setView(ui.view === "activity" ? "chat" : "activity"), { "aria-pressed": "false" });
-  els.contextButton = iconButton("layers", "Context", () => setView(ui.view === "context" ? "chat" : "context"), { "aria-pressed": "false" });
-  els.tuiButton = iconButton("terminal", "Terminal TUI", () => post("openTerminal"));
-  els.browserButton = iconButton("globe", "Isolated Chrome browser", () => { if (!state.busy) post("setBrowser", { on: !state.meta.browser }); }, { "aria-pressed": "false" });
+  const menuItem = (name, label, onclick, extra) => h("button", Object.assign({ class: "more-item", "aria-label": label, title: label, onclick: (e) => { closeMore(); onclick(e); } }, extra || {}), icon(name), h("span", { class: "more-label", text: label }));
+  els.activityButton = menuItem("pulse", "Activity", () => setView(ui.view === "activity" ? "chat" : "activity"), { "aria-pressed": "false" });
+  els.contextButton = menuItem("layers", "Context", () => setView(ui.view === "context" ? "chat" : "context"), { "aria-pressed": "false" });
+  els.tuiButton = menuItem("terminal", "Terminal TUI", () => post("openTerminal"));
+  els.browserButton = menuItem("globe", "Isolated Chrome browser", () => { if (!state.busy) post("setBrowser", { on: !state.meta.browser }); }, { "aria-pressed": "false" });
   els.newButton = h("button", { class: "new-chat-btn", "aria-label": "New chat", title: "New chat", onclick: newChat }, icon("plus"), h("span", { class: "new-chat-label", text: "New" }));
-  els.settingsButton = iconButton("gear", "Cortex controls", () => openPanel("settings"), { "aria-haspopup": "dialog" });
-  ui.inspector = saved.inspector !== undefined ? saved.inspector : "auto"; // "auto", "open", "closed"
-  els.inspectorButton = iconButton("sidebar", "Toggle inspector", () => {
-    const wide = window.innerWidth >= 560;
-    const currentlyShown = ui.inspector === "open" || (ui.inspector === "auto" && wide);
+  els.settingsButton = iconButton("gear", "Axon controls", () => openPanel("settings"), { "aria-haspopup": "dialog" });
+  ui.inspector = saved.inspector !== undefined ? saved.inspector : "closed"; // "open" or "closed" (hidden by default)
+  els.inspectorButton = menuItem("sidebar", "Toggle inspector", () => {
+    const currentlyShown = ui.inspector === "open";
     ui.inspector = currentlyShown ? "closed" : "open";
     if (!currentlyShown && !ctx.data && !state.busy) loadContext();
     persist();
     render();
-  }, { "aria-pressed": "true" });
-  const topbar = h("header", { class: "topbar" }, els.titleButton, els.tuiButton, els.browserButton, els.contextButton, els.activityButton, els.newButton, els.settingsButton, els.inspectorButton);
+  }, { "aria-pressed": "false" });
+  let moreOpen = false;
+  function closeMore() {
+    if (!moreOpen) return;
+    moreOpen = false;
+    els.moreMenu.classList.add("hidden");
+    els.moreButton.setAttribute("aria-expanded", "false");
+  }
+  els.moreButton = iconButton("more", "More tools", (e) => {
+    e.stopPropagation();
+    moreOpen = !moreOpen;
+    els.moreMenu.classList.toggle("hidden", !moreOpen);
+    els.moreButton.setAttribute("aria-expanded", String(moreOpen));
+  }, { "aria-haspopup": "menu", "aria-expanded": "false" });
+  els.moreMenu = h("div", { class: "more-menu hidden", role: "menu", "aria-label": "Workspace tools" },
+    els.inspectorButton, els.contextButton, els.activityButton,
+    h("div", { class: "more-sep", role: "separator" }),
+    els.browserButton, els.tuiButton);
+  const moreWrap = h("div", { class: "more-wrap" }, els.moreButton, els.moreMenu);
+  document.addEventListener("mousedown", (e) => { if (moreOpen && !moreWrap.contains(e.target)) closeMore(); });
+  document.addEventListener("keydown", (e) => { if (moreOpen && e.key === "Escape") { e.stopPropagation(); closeMore(); els.moreButton.focus(); } });
+  const topbar = h("header", { class: "topbar" }, els.titleButton, els.newButton, moreWrap, els.settingsButton);
 
   els.bannerText = h("p");
   els.banner = h("section", { class: "banner hidden", role: "alert" }, els.bannerText,
     h("button", { class: "btn", text: "Reconnect", onclick: () => post("restart") }));
 
   els.thread = h("div", { id: "thread", class: "thread", role: "log", "aria-label": "Conversation", tabIndex: 0 });
-  els.thread.addEventListener("scroll", () => els.jump.classList.toggle("hidden", nearBottom()));
+  // Whether the thread follows new output, kept from scroll events so a
+  // streaming frame never forces a layout just to ask.
+  let pinned = true;
+  let lastTop = 0;
+  const unpin = () => { pinned = false; els.jump.classList.remove("hidden"); };
+  els.thread.addEventListener("wheel", (e) => { if (e.deltaY < 0) unpin(); }, { passive: true });
+  els.thread.addEventListener("touchmove", unpin, { passive: true });
+  els.thread.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) unpin(); });
+  els.thread.addEventListener("scroll", () => { const top = els.thread.scrollTop; if (els.thread.scrollTop + els.thread.clientHeight >= els.thread.scrollHeight - 4) pinned = true; lastTop = top; if (els.thread.scrollTop < 300) growWindow(); els.jump.classList.toggle("hidden", pinned); }, { passive: true });
   els.thread.addEventListener("toggle", (e) => { const k = e.target && e.target.dataset && e.target.dataset.key; if (k) disclosure.set(k, e.target.open); }, true);
   els.jump = h("button", { class: "jump hidden", text: "↓ Latest", onclick: () => { scrollToBottom(); els.jump.classList.add("hidden"); } });
 
   els.activity = h("section", { id: "activity", class: "activity hidden", "aria-label": "Runtime activity", tabIndex: 0 });
   els.context = h("section", { id: "contextView", class: "activity context-view hidden", "aria-label": "Model context", tabIndex: 0 });
-  els.main = h("main", { class: "main", "aria-label": "Cortex workspace" }, els.thread, els.activity, els.context, els.jump);
+  els.main = h("main", { class: "main", "aria-label": "Axon workspace" }, els.thread, els.activity, els.context, els.jump);
 
   els.direction = h("section", { id: "directionBar", class: "direction-card hidden", "aria-label": "Direction checkpoints" });
   els.goal = h("div", { id: "goal", class: "goal-bar hidden", role: "status", "aria-live": "polite" });
@@ -131,7 +175,7 @@
   const dock = h("div", { class: "dock" }, els.direction, els.goal, els.plan, els.statusLine);
 
   els.menu = h("div", { id: "slashMenu", class: "menu hidden", role: "listbox", "aria-label": "Commands" });
-  els.prompt = h("textarea", { id: "prompt", rows: 1, placeholder: "Ask Cortex to build, fix or explain…", "aria-label": "Message Cortex", "aria-describedby": "composerHelp" });
+  els.prompt = h("textarea", { id: "prompt", rows: 1, placeholder: "Ask Axon to build, fix or explain…", "aria-label": "Message Axon", "aria-describedby": "composerHelp" });
   els.cwdChip = h("button", { class: "chip", "aria-label": "Working directory", onclick: () => openPanel("settings", "workspace") }, icon("folder"), h("span"));
   els.modelChip = h("button", { class: "chip", "aria-label": "Model", onclick: () => openPanel("settings", "model") }, icon("cpu"), h("span"));
   els.slashButton = iconButton("slash", "Commands", () => { if (!els.prompt.value.startsWith("/")) els.prompt.value = "/" + els.prompt.value; els.prompt.focus(); onPromptInput(); });
@@ -157,22 +201,26 @@
   els.mic = iconButton("mic", "Dictate", () => post(dictation.on ? "dictationStop" : "dictationStart"), { "aria-pressed": "false" });
   els.mic.classList.add("mic");
   els.send = h("button", { class: "send", "aria-label": "Send message", title: "Send (Enter)", onclick: () => (state.busy ? post("cancel") : send()) }, icon("send"));
-  const composer = h("div", { class: "composer" }, els.menu, els.attachTray, els.attachWarn,
-    h("div", { class: "composer-row" }, els.attachButton, els.slashButton, els.prompt, els.mic, els.send));
   const composerHelp = h("span", { id: "composerHelp", class: "sr-only", text: "Enter to send · Shift+Enter for a new line · / for commands" });
   els.footCost = h("span", { class: "telemetry-cost" });
   els.footTokens = h("span", { class: "telemetry-tokens" });
   els.footRight = h("button", { class: "telemetry-btn", "aria-label": "Token usage and session cost", onclick: () => openPanel("settings", "session") }, els.footCost, els.footTokens);
-  els.maximizerChip = h("button", { class: "chip maximizer-chip", "aria-label": "Toggle Ideal Maximizer (3 Frontier Judges)", onclick: () => { if (!state.busy) post("setMentor", { on: true, maximizer: !state.meta.maximizer }); } });
+  els.maximizerChip = h("button", { class: "chip maximizer-chip hidden", "aria-label": "Toggle Ideal Maximizer (3 Frontier Judges)", onclick: () => { if (!state.busy) post("setMentor", { on: true, maximizer: !state.meta.maximizer }); } });
   els.routeBadge = h("button", { class: "chip route-chip", "aria-label": "Provider route", onclick: () => openPanel("settings", "model") });
-  const underBar = h("div", { class: "composer-meta" }, els.cwdChip, els.footRight, h("span", { class: "spacer" }), els.maximizerChip, els.modelChip, els.routeBadge, els.meter);
+  const composer = h("div", { class: "composer" }, els.menu, els.attachTray, els.attachWarn,
+    h("div", { class: "composer-input-row" }, els.prompt),
+    h("div", { class: "composer-bar" },
+      h("div", { class: "composer-left" }, els.attachButton, els.slashButton, els.mic, els.footRight),
+      h("div", { class: "composer-right" }, els.modelChip, els.routeBadge, els.send)));
+  const underBar = h("div", { class: "composer-meta hidden" }, els.cwdChip, els.maximizerChip, els.meter);
   els.composerWrap = h("div", { id: "composerWrap", class: "composer-wrap" }, composer, composerHelp, underBar);
 
   els.inspector = h("aside", { id: "inspector", class: "inspector", "aria-label": "Environment and context inspector" });
   const chatCol = h("div", { class: "chat-col" }, els.main, dock, els.composerWrap);
   const split = h("div", { class: "workspace-split" }, chatCol, els.inspector);
 
-  els.app = h("div", { class: "app" }, topbar, els.banner, split);
+  els.updateBar = h("section", { class: "update-bar hidden", role: "status", "aria-label": "Axon update" });
+  els.app = h("div", { class: "app" }, topbar, els.banner, els.updateBar, split);
   els.overlay = h("div", { class: "overlay hidden", onmousedown: (e) => { if (e.target === els.overlay) closePanel(); } });
   els.announcer = h("div", { class: "sr-only", role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const skip = h("a", { class: "skip-link", href: "#prompt", text: "Skip to message", onclick: (e) => { e.preventDefault(); setView("chat"); els.prompt.focus(); } });
@@ -193,9 +241,64 @@
   function perM(v) { return v > 0 ? "$" + (v * 1e6).toFixed(2) : "free"; }
   function dateGroup(v) { const d = new Date(v); if (Number.isNaN(d.getTime())) return "Older"; const days = Math.floor((Date.now() - d.getTime()) / 86400000); return days < 1 ? "Today" : days < 7 ? "Previous 7 days" : "Older"; }
   function announce(text) { if (els.announcer.textContent !== text) els.announcer.textContent = text; }
-  async function copyText(value) {
-    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(value); return; }
-    const area = h("textarea", { value, style: "position:fixed;opacity:0" }); document.body.append(area); area.select(); document.execCommand("copy"); area.remove();
+
+  // VS Code runs a webview as a subframe with the extension's own permissions,
+  // where navigator.clipboard is refused ("Document is not focused") and
+  // execCommand("copy") does nothing. The extension host owns a real clipboard,
+  // so that is the route that works; the frame-local one is tried first only
+  // because it is synchronous and therefore cheaper.
+  //
+  // That local attempt is not to be trusted with the outcome: it can reject,
+  // it can throw before it ever returns a promise (a denied permission does),
+  // and it can stay pending forever. Each of those must fall through to the
+  // host, so it is wrapped and given a short deadline of its own.
+  const LOCAL_COPY_MS = 250;
+  const HOST_COPY_MS = 3000;
+  let copySeq = 0;
+  const pendingCopies = new Map();
+  function tryLocalCopy(text) {
+    let pending;
+    try {
+      pending = navigator.clipboard && navigator.clipboard.writeText
+        ? navigator.clipboard.writeText(text)
+        : null;
+    } catch { return Promise.resolve(false); }
+    if (!pending || typeof pending.then !== "function") return Promise.resolve(false);
+    return Promise.race([
+      pending.then(() => true, () => false),
+      new Promise((resolve) => setTimeout(() => resolve(false), LOCAL_COPY_MS)),
+    ]);
+  }
+  function copyText(value) {
+    const text = String(value == null ? "" : value);
+    return tryLocalCopy(text).then((done) => {
+      if (done) return;
+      return new Promise((resolve, reject) => {
+        const id = ++copySeq;
+        pendingCopies.set(id, { resolve, reject });
+        post("copyToClipboard", { id, text });
+        setTimeout(() => { if (pendingCopies.delete(id)) reject(new Error("copy timed out")); }, HOST_COPY_MS);
+      });
+    });
+  }
+
+  // A copy button says what happened: "Copied" only when the text really
+  // reached the clipboard, "Copy failed" when neither route took it. The
+  // label it returns to is the one it shipped with, not a hardcoded "Copy".
+  function wireCopy(button, value, label) {
+    const idle = label || button.textContent || "Copy";
+    let reset = 0;
+    button.onclick = () => {
+      const text = typeof value === "function" ? value() : value;
+      clearTimeout(reset);
+      copyText(text).then(
+        () => { button.textContent = "Copied"; announce("Copied"); },
+        () => { button.textContent = "Copy failed"; announce("Could not copy"); }
+      ).then(() => {
+        reset = setTimeout(() => { button.textContent = idle; }, 1200);
+      });
+    };
+    return button;
   }
 
   // Tool names as the agent's work reads to a person.
@@ -211,6 +314,48 @@
     council: "Frontier Council", mentor_consult: "Frontier Council", ideal_maximizer: "Frontier Council", direction_checkpoint: "Direction",
     chatgpt_chat: "ChatGPT", claude_chat: "Claude", gemini_chat: "Gemini",
   };
+  // One mark per kind of work, so a row is known before it is read.
+  const TOOL_ICONS = {
+    read: "file", read_file: "file", write: "pencil", edit: "pencil", write_file: "pencil",
+    search: "search", grep: "search", glob: "search", explore: "compass", checkpoint: "fold", recall: "layers",
+    goal: "flag", direction_checkpoint: "flag", task: "list", todo_write: "list",
+    new_page: "page", navigate_page: "globe", select_page: "page", close_page: "page", list_pages: "page", take_snapshot: "page",
+    take_screenshot: "camera", screenshot: "camera", view_image: "eye",
+    click: "cursor", hover: "cursor", drag: "cursor", fill: "cursor", fill_form: "cursor", type_text: "cursor", press_key: "cursor",
+    council: "people", mentor_consult: "people", ideal_maximizer: "people", chatgpt_chat: "people", claude_chat: "people", gemini_chat: "people",
+  };
+  const toolIcon = (name) => TOOL_ICONS[name] || (/web|url|fetch|network|http/.test(name || "") ? "globe" : "terminal");
+  // Arguments that are sentences, not code.
+  const PROSE_TOOLS = new Set(["explore", "council", "mentor_consult", "ideal_maximizer", "direction_checkpoint", "chatgpt_chat", "claude_chat", "gemini_chat", "checkpoint", "goal", "task", "todo_write", "click", "hover", "wait_for"]);
+  const PATH_TOOLS = new Set(["read", "read_file", "write", "edit", "write_file", "view_image"]);
+  // What a call works on. A path shows its file name bright and whole, its folders quiet.
+  function argNode(ev) {
+    const text = summarize(ev);
+    const a = parseJSON(ev.args);
+    const path = PATH_TOOLS.has(ev.name) && a.path ? relPath(a.path) : "";
+    if (!path || !text.startsWith(path)) return h("span", { class: "step-arg" + (PROSE_TOOLS.has(ev.name) ? " prose" : ""), title: text, text });
+    const cut = path.lastIndexOf("/") + 1;
+    return h("span", { class: "step-arg path", title: text },
+      cut ? h("span", { class: "arg-dir", text: path.slice(0, cut) }) : null,
+      h("span", { class: "arg-file", text: path.slice(cut) }),
+      text.length > path.length ? h("span", { class: "arg-tail", text: text.slice(path.length) }) : null);
+  }
+  // How long a call took, once it is long enough to matter.
+  function duration(ms) {
+    if (!(ms >= 1000)) return "";
+    const s = ms / 1000;
+    return s < 10 ? s.toFixed(1) + "s" : s < 60 ? Math.round(s) + "s" : Math.floor(s / 60) + "m " + Math.round(s % 60) + "s";
+  }
+  // A call's arguments as a person would write them: the command itself, or one per line.
+  function inputText(ev) {
+    const a = parseJSON(ev.args), keys = Object.keys(a);
+    if (!keys.length || Array.isArray(a)) return formatJSON(ev.args);
+    const show = (v) => typeof v === "string" ? v : JSON.stringify(v, null, 2);
+    if (a.command) return [String(a.command), ...keys.filter((k) => k !== "command").map((k) => "# " + k + ": " + show(a[k]))].join("\n");
+    return keys.map((k) => { const v = show(a[k]); return k + ":" + (v.includes("\n") ? "\n  " + v.replace(/\n/g, "\n  ") : " " + v); }).join("\n");
+  }
+  // The output without the bookkeeping around it.
+  const outputText = (out) => formatJSON(String(out).replace(/^\[#[^\]]*\]\s*/, "").replace(/^exit_code: 0\n?/, ""));
   const WRITE_TOOLS = new Set(["write", "edit", "write_file"]);
   function toolTitle(ev) {
     if (ev.name === "write") { const a = parseJSON(ev.args); return a.mode === "save" ? "Write" : "Edit"; }
@@ -298,8 +443,7 @@
     const flushList = () => { if (list) { container.append(list); list = null; } };
     const flushCode = () => {
       const codeEl = h("code", { class: language ? "language-" + language : null, text: code.join("\n") });
-      const copy = h("button", { class: "code-copy", text: "Copy", "aria-label": "Copy code block" });
-      copy.onclick = async () => { try { await copyText(codeEl.textContent); copy.textContent = "Copied"; } catch { copy.textContent = "Copy failed"; } setTimeout(() => (copy.textContent = "Copy"), 1200); };
+      const copy = wireCopy(h("button", { class: "code-copy", text: "Copy", "aria-label": "Copy code block" }), () => codeEl.textContent);
       container.append(h("pre", null, copy, codeEl)); code = []; language = "";
     };
     const flush = () => { flushParagraph(); flushList(); };
@@ -386,8 +530,7 @@
               h("span", { class: "msg-img-name", text: a.name || fileName(a.path) }))
           : h("button", { class: "msg-file-pill", title: a.path || a.name, "aria-label": "Open attached file " + (a.name || ""), onclick: () => a.path && post("openAttachment", { path: a.path }) },
               icon("file"), h("span", { text: a.name || fileName(a.path) })))) : null;
-      const copy = h("button", { class: "ghost", text: "Copy", "aria-label": "Copy prompt" });
-      copy.onclick = async () => { await copyText(content); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1200); };
+      const copy = wireCopy(h("button", { class: "ghost", text: "Copy", "aria-label": "Copy prompt" }), content);
       const reuse = h("button", { class: "ghost", text: "Reuse", "aria-label": "Edit in composer", onclick: () => {
         els.prompt.value = content;
         if (atts.length) pendingAttachments = atts.map((x) => Object.assign({}, x));
@@ -397,20 +540,26 @@
       return h("article", { class: "turn user", "data-message-id": m.id || "", "aria-label": "You" },
         h("div", { class: "user-wrap" }, h("div", { class: "user-box" }, boxKids), (content || atts.length) ? h("div", { class: "user-actions" }, copy, reuse) : null));
     }
-    const art = h("article", { class: "turn assistant", "data-message-id": m.id || "", "aria-label": "Cortex" });
+    const art = h("article", { class: "turn assistant", "data-message-id": m.id || "", "aria-label": "Axon" });
     const events = m.reasoning ? [{ id: "reasoning", kind: "thinking", text: m.reasoning }, ...(m.events || [])] : m.events || [];
-    if (events.length) art.append(h("div", { class: "steps" }, flowNodes(m, events)));
+    if (events.length) {
+      // A long turn draws only its latest steps: hundreds at once froze the chat for seconds on open.
+      const from = expandedSteps.has(m.id) ? 0 : Math.max(0, events.length - STEP_CAP);
+      let start = from;
+      while (start > 0 && events[start].kind === "tool" && events[start].reply != null && events[start - 1].reply === events[start].reply) start--;
+      const more = start ? h("button", { class: "ghost earlier-steps", text: "Show " + start + " earlier steps", onclick: () => { expandedSteps.add(m.id); nodes.delete(m.id); renderThread(); } }) : null;
+      art.append(h("div", { class: "steps" }, more, flowNodes(m, events.slice(start))));
+    }
     const changes = events.filter((e) => e.kind === "tool" && WRITE_TOOLS.has(e.name) && e.change);
     if (changes.length) art.append(changesCard(changes));
     const text = h("div", { class: "text" });
     if (m.content) markdown(text, m.content);
     art.append(text);
-    const files = new Map(events.flatMap((e) => e.files || []).map((f) => [f.path, f]));
-    if (files.size) art.append(h("div", { class: "files", role: "group", "aria-label": "Files" }, [...files.values()].map(fileCard)));
+    const files = fileVersions(events.flatMap((e) => e.files || []));
+    if (files.length) art.append(fileStrip(files, m.id));
     if (m.notice) art.append(h("div", { class: "notice" + (m.status === "failed" ? " failed" : ""), text: m.notice }));
     if (m.content && m.status !== "running") {
-      const copy = h("button", { class: "ghost", text: "Copy", "aria-label": "Copy response" });
-      copy.onclick = async () => { await copyText(m.content); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1200); };
+      const copy = wireCopy(h("button", { class: "ghost", text: "Copy", "aria-label": "Copy response" }), m.content);
       const toolCount = events.filter((e) => e.kind === "tool").length;
       const editCount = changes.length;
       const metaBits = [toolCount ? toolCount + (toolCount === 1 ? " step" : " steps") : "", editCount ? editCount + (editCount === 1 ? " file edited" : " files edited") : ""].filter(Boolean).join(" · ");
@@ -429,11 +578,13 @@
       const ev = events[i];
       const first = nodes.length;
       if (ev.kind === "thinking") {
-        // A thought reads as a few muted lines where it happened; click for all of it.
+        // A thought is one line where it happened; click for all of it.
         // The one being written stays open.
         const live = m.status === "running" && i === lastThought && i === events.length - 1;
         const d = details("thinking:" + m.id + ":" + (ev.id || i), "thinking" + (live ? " live" : ""), live);
-        d.append(h("summary", { "aria-label": live ? "Thinking" : "Thought" }, h("span", { class: "glyph", "aria-hidden": "true", text: "✻" }), h("span", { class: "thinking-body", text: (ev.text || "").trim() })));
+        d.append(h("summary", { "aria-label": live ? "Thinking" : "Thought" },
+          h("span", { class: "step-icon" }, icon("thought")), h("span", { class: "think-name", text: live ? "Thinking" : "Thought" }),
+          h("span", { class: "thinking-body", text: (ev.text || "").replace(/\*\*/g, "").trim() }), h("span", { class: "step-chevron" }, icon("chevron"))));
         nodes.push(d);
       } else if (ev.kind === "text") {
         const t = h("div", { class: "text interim" });
@@ -457,10 +608,10 @@
   function stepNode(m, ev, index) {
     if (ev.kind !== "tool") {
       // Context work, notices and errors: one quiet line each.
-      const glyph = ev.kind === "prune" ? "✻" : ev.kind === "error" ? "!" : "·";
+      const glyph = ev.kind === "prune" ? "fold" : ev.kind === "error" || ev.status === "error" ? "alert" : "info";
       const row = h("div", { class: "note-row " + (ev.kind === "error" || ev.status === "error" ? "error " : "") + (ev.status === "running" ? "running" : "") },
-        h("span", { class: "glyph", "aria-hidden": "true", text: glyph }),
-        h("span", null, h("strong", { text: ev.name || ev.title || ev.kind }), ev.detail ? " · " + ev.detail : "", ev.status === "skipped" ? " · skipped" : ""));
+        h("span", { class: "step-icon" }, icon(glyph)),
+        h("span", { class: "note-text" }, h("strong", { text: ev.name || ev.title || ev.kind }), ev.detail ? " · " + ev.detail : "", ev.status === "skipped" ? " · skipped" : ""));
       return row;
     }
     const key = "step:" + m.id + ":" + (ev.id || index);
@@ -471,11 +622,13 @@
     if (status === "reverted") meta.push("reverted");
     const result = outcome(ev);
     if (result) meta.push(h("span", { class: result.bad ? "bad" : "", text: result.text }));
+    if (status !== "running" && duration(ev.ms)) meta.push(h("span", { text: duration(ev.ms) }));
     d.append(h("summary", { "aria-label": toolTitle(ev) + " " + summarize(ev) + " " + status },
-      h("span", { class: "dot", "aria-hidden": "true", text: "●" }),
+      h("span", { class: "step-icon" }, icon(toolIcon(ev.name))),
       h("span", { class: "step-name", text: toolTitle(ev) }),
-      h("span", { class: "step-arg", text: summarize(ev) }),
-      meta.length ? h("span", { class: "step-meta" }, meta) : null));
+      argNode(ev),
+      meta.length ? h("span", { class: "step-meta" }, meta) : null,
+      h("span", { class: "step-chevron" }, icon("chevron"))));
     const body = h("div", { class: "step-body" });
     // Steps inside the call (an explorer's reads and searches). While it runs
     // the newest few show under the row and the chat goes on below; once done
@@ -491,10 +644,10 @@
         running ? null : h("button", { class: "substep more", text: steps.length + " step" + (steps.length === 1 ? "" : "s") + " · show", "aria-label": "Show the " + steps.length + " steps", onclick: () => { d.open = true; } }));
       body.append(h("ol", { class: "substep-list", "aria-label": "Steps" }, steps.map((s) => h("li", { text: s }))));
     }
-    if (ev.args) body.append(h("div", { class: "io" }, h("span", { class: "io-label", text: "IN" }), h("pre", { tabIndex: 0, text: formatJSON(ev.args) })));
+    if (ev.args) body.append(h("div", { class: "io" }, h("span", { class: "io-label", text: parseJSON(ev.args).command ? "Command" : "Input" }), h("pre", { tabIndex: 0, text: inputText(ev) })));
     const out = ev.result || ev.detail || "";
-    body.append(h("div", { class: "io" + (status === "error" ? " err" : "") }, h("span", { class: "io-label", text: status === "error" ? "ERR" : "OUT" }),
-      h("pre", { tabIndex: 0, text: out ? formatJSON(out) : status === "running" ? "Running…" : "No output." })));
+    body.append(h("div", { class: "io" + (status === "error" ? " err" : "") }, h("span", { class: "io-label", text: status === "error" ? "Error" : "Output" }),
+      h("pre", { tabIndex: 0, text: outputText(out) ? outputText(out) : status === "running" ? "Running…" : "No output." })));
     const a = parseJSON(ev.args), filePath = a.path || a.file;
     if (filePath) {
       const actions = h("div", { class: "step-actions" }, h("button", { class: "btn", text: "Open file", onclick: () => post("openToolPath", { tool: ev }) }));
@@ -516,37 +669,131 @@
 
   // Pictures the agent takes or looks at. Rows are rebuilt while a turn
   // streams, so the pixels are kept here by key and asked for only once.
+  // A picture that has not decoded yet sits behind a placeholder and is
+  // fetched again; after three failed tries its card shows an error.
+  const MAX_PICTURE_TRIES = 3;
+  const PICTURE_RETRY_MS = 900;
   const MAX_PICTURES = 80;
-  const pictures = new Map();
-  function shotCard(image) {
-    const img = h("img", { alt: image.name, "data-shot": image.key });
-    const data = pictures.get(image.key);
-    if (data) img.src = data;
-    else if (data === undefined) {
-      pictures.set(image.key, null);
+  const pictures = new Map(); // key -> { data, tries, error, timer }
+  const pictureFor = (key) => {
+    let entry = pictures.get(key);
+    if (!entry) {
+      entry = { data: "", tries: 0, error: false, timer: 0 };
+      pictures.set(key, entry);
       if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value);
-      post("loadImage", { path: image.path, key: image.key });
     }
-    return h("button", { class: "browser-shot", title: image.path, "aria-label": "Open image " + image.name, onclick: () => post("openAttachment", { path: image.path }) }, img);
+    return entry;
+  };
+  function shotCard(image) {
+    const entry = pictureFor(image.key);
+    const img = h("img", { alt: image.name, "data-shot": image.key });
+    const slot = h("span", { class: "shot-rect", "aria-hidden": "true" });
+    const card = h("button", { class: "browser-shot", title: image.path, "data-path": image.path, "aria-label": "Open image " + image.name, onclick: () => post("openAttachment", { path: image.path }) }, slot, img);
+    img.addEventListener("load", () => { card.classList.remove("loading", "failed"); card.removeAttribute("aria-busy"); img.hidden = false; slot.hidden = true; });
+    img.addEventListener("error", () => { img.removeAttribute("src"); showPicture(card, image, entry); });
+    showPicture(card, image, entry);
+    return card;
   }
+  // Puts one card into the state its picture is in: loading (and asks for the
+  // pixels), loaded, or a failed-to-load error.
+  function showPicture(card, image, entry) {
+    const img = card.querySelector("img"), slot = card.querySelector(".shot-rect");
+    if (entry.data) {
+      card.classList.remove("loading", "failed");
+      card.removeAttribute("aria-busy");
+      card.title = image.path;
+      entry.error = false;
+      if (img.getAttribute("src") !== entry.data) img.src = entry.data;
+      return;
+    }
+    if (entry.error) {
+      card.classList.remove("loading");
+      card.classList.add("failed");
+      card.removeAttribute("aria-busy");
+      if (slot) { slot.hidden = false; slot.textContent = "Image failed to load"; }
+      card.title = "Could not load " + image.name + " after " + MAX_PICTURE_TRIES + " tries";
+      return;
+    }
+    card.classList.remove("failed");
+    card.classList.add("loading");
+    card.setAttribute("aria-busy", "true");
+    card.title = "Loading image " + image.name + (entry.tries ? " (try " + Math.min(entry.tries + 1, MAX_PICTURE_TRIES) + " of " + MAX_PICTURE_TRIES + ")" : "");
+    if (slot) slot.hidden = false;
+    requestPicture(image.key, image.path, entry);
+  }
+  function requestPicture(key, path, entry) {
+    if (!key) return;
+    if (entry.timer) return;
+    if (entry.tries >= MAX_PICTURE_TRIES) { entry.error = true; refreshPictures(key); return; }
+    entry.tries += 1;
+    post("loadImage", { path, key, attempt: entry.tries });
+    entry.timer = setTimeout(() => { entry.timer = 0; retryPicture(key); }, PICTURE_RETRY_MS);
+  }
+  // No pixels came back (an empty preview or no answer at all): one driver per
+  // key. Retry state never depends on the DOM — the card may be rebuilt at any
+  // moment while a turn streams, so refreshPictures paints whatever is on
+  // screen and the counter alone decides when to give up.
+  function retryPicture(key) {
+    const entry = pictures.get(key);
+    if (!entry || entry.data || entry.error) return;
+    clearTimeout(entry.timer);
+    entry.timer = 0;
+    if (entry.tries >= MAX_PICTURE_TRIES) { entry.error = true; refreshPictures(key); return; }
+    refreshPictures(key);
+  }
+  // An empty answer (file not on disk yet, host busy) is asked again, a few
+  // times, instead of leaving the card blank for good.
   function pictureLoaded(key, preview) {
-    pictures.set(key, preview || "");
-    if (preview) for (const img of document.querySelectorAll("img[data-shot]")) if (img.dataset.shot === key) img.src = preview;
+    const entry = pictureFor(key);
+    if (entry.timer) { clearTimeout(entry.timer); entry.timer = 0; }
+    if (preview) { entry.data = preview; entry.error = false; refreshPictures(key); }
+    else retryPicture(key);
+  }
+  const imageName = (card) => (card.getAttribute("aria-label") || "").replace(/^Open image /, "");
+  const cssEscape = (value) => (window.CSS && CSS.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, "\\$&"));
+  function refreshPictures(key) {
+    const entry = pictures.get(key);
+    if (!entry) return;
+    for (const img of document.querySelectorAll("img[data-shot]")) {
+      if (img.dataset.shot !== key) continue;
+      const card = img.closest(".browser-shot");
+      if (card) showPicture(card, { key, name: imageName(card), path: card.dataset.path || "" }, entry);
+    }
   }
 
-  // A file the agent made or downloaded: click for its folder, or open it. In
-  // the web chat the agent is on another machine, so the same click downloads.
-  function fileCard(file) {
-    const remote = Boolean(window.axonRemoteFiles);
-    const type = /\.([^.]+)$/.exec(file.name);
-    const size = file.size < 1024 ? file.size + " B" : file.size < 1048576 ? Math.round(file.size / 1024) + " KB" : (file.size / 1048576).toFixed(1) + " MB";
-    return h("div", { class: "file-card" },
-      h("button", { class: "file-main", title: file.path, "aria-label": remote ? "Download " + file.name : "Show " + file.name + " in folder", onclick: () => post("revealFile", { path: file.path }) },
-        icon("file"),
-        h("span", { class: "file-name", text: file.name }),
-        h("span", { class: "file-info", text: (type ? type[1].toUpperCase() + " · " : "") + size })),
-      file.openable ? h("button", { class: "btn", text: "Open", "aria-label": "Open " + file.name, onclick: () => post("openFile", { path: file.path }) }) : null,
-      h("button", { class: "btn", text: remote ? "Download" : "Show in folder", "aria-hidden": "true", tabindex: "-1", onclick: () => post("revealFile", { path: file.path }) }));
+  // Every screenshot call saves to a folder of its own, so pictures with one
+  // name are versions of one thing. Any other file is itself: two index.html
+  // in two folders are two pages. Oldest first, both inside and across groups.
+  function fileVersions(files) {
+    const latest = new Map();
+    for (const file of files) { latest.delete(file.path); latest.set(file.path, file); }
+    const groups = new Map();
+    for (const file of latest.values()) {
+      const key = /\.(?:png|jpe?g|webp|gif)$/i.test(file.name) ? file.name.toLowerCase() : file.path;
+      const versions = [...(groups.get(key) || []), file];
+      groups.delete(key);
+      groups.set(key, versions);
+    }
+    return [...groups.values()];
+  }
+
+  // Files sit in one row of small chips; a click opens the file (or its folder).
+  const FILE_CHIPS = 4;
+  function fileChip(versions) {
+    const file = versions[versions.length - 1], n = versions.length;
+    const act = () => post(file.openable && !window.axonRemoteFiles ? "openFile" : "revealFile", { path: file.path });
+    return h("button", { class: "file-chip", title: file.path + (n > 1 ? " (" + n + " versions)" : ""), "aria-label": "Open " + file.name, onclick: act,
+      oncontextmenu: (e) => { e.preventDefault(); post("revealFile", { path: file.path }); } },
+      icon("file"), h("span", { class: "file-name", text: file.name }), n > 1 ? h("span", { class: "file-ver", text: "v" + n }) : null);
+  }
+  function fileStrip(files, messageId) {
+    const strip = h("div", { class: "files", role: "group", "aria-label": "Files" }, files.slice(0, FILE_CHIPS).map(fileChip));
+    if (files.length > FILE_CHIPS) {
+      const d = details("files:" + (messageId || ""), "file-more");
+      d.append(h("summary", { text: "+" + (files.length - FILE_CHIPS) + " more" }), ...files.slice(FILE_CHIPS).map(fileChip));
+      strip.append(d);
+    }
+    return strip;
   }
 
   function changesCard(events) {
@@ -578,7 +825,7 @@
     const start = (text) => { els.prompt.value = text; onPromptInput(); els.prompt.focus(); };
     return h("div", { class: "welcome" },
       h("div", { class: "welcome-mark" }, h("span", { class: "spark", "aria-hidden": "true", text: "✻" }), h("span", { text: "What can we build?" })),
-      h("p", { text: state.meta.error || "Cortex explores your code, makes the change, and proves it with your project's own checks." }),
+      h("p", { text: state.meta.error || "Axon explores your code, makes the change, and proves it with your project's own checks." }),
       [["Understand this project", "Architecture, entry points and conventions", "Explain this project's architecture and main entry points. Do not modify files."],
        ["Review my changes", "Bugs, edge cases and missing tests", "Review the current git diff for correctness issues and missing edge cases. Do not modify files."],
        ["Fix a failing test", "Find the cause, change it, prove it", "Run the tests, find why the failing one fails, fix it and prove it with the test."]]
@@ -589,33 +836,79 @@
   // selection, focus and open rows survive.
   const nodes = new Map();
   let threadFrame = 0, forceBottom = false;
+  const WINDOW_STEP = 20;
+  const STEP_CAP = 40;
+  const expandedSteps = new Set();
+  let windowSize = WINDOW_STEP, windowChat;
+  function growWindow() {
+    if (windowSize >= state.messages.length) return;
+    const fromBottom = els.thread.scrollHeight - els.thread.scrollTop;
+    windowSize += WINDOW_STEP;
+    paintThread();
+    els.thread.scrollTop = els.thread.scrollHeight - fromBottom;
+  }
   function nearBottom() { return els.thread.scrollTop + els.thread.clientHeight >= els.thread.scrollHeight - 80; }
-  function scrollToBottom() { els.thread.scrollTop = els.thread.scrollHeight; }
+  function scrollToBottom() { els.thread.scrollTop = els.thread.scrollHeight; lastTop = els.thread.scrollTop; }
   function renderThread(bottom) {
     forceBottom = forceBottom || Boolean(bottom);
     if (threadFrame) return;
-    threadFrame = requestAnimationFrame(paintThread);
+    const paint = () => { if (!threadFrame) return; try { paintThread(); } catch (e) { threadFrame = 0; report(e); } };
+    threadFrame = requestAnimationFrame(paint) || 1;
+    setTimeout(paint, 100);
+  }
+  // A message's serialized form, kept per object: messages are replaced, not
+  // changed, except a streaming reply, which drops its entry on each delta. So
+  // a frame serializes only what changed, not the whole history.
+  const signatures = new WeakMap();
+  function signatureOf(m) {
+    let s = signatures.get(m);
+    if (s === undefined) { s = JSON.stringify(m); signatures.set(m, s); }
+    return s;
+  }
+  // A turn is pushed live ("message") and arrives again inside the whole
+  // history snapshot that follows a hydrate or sessionHistory post, so the same
+  // id can show up twice. Keep the first copy of each id, in order.
+  function withoutDuplicates(messages) {
+    const seen = new Set();
+    return (Array.isArray(messages) ? messages : []).filter((m) => {
+      if (!m || !m.id) return true;
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+  }
+  function upsertMessage(message) {
+    if (!message) return;
+    const i = message.id ? state.messages.findIndex((x) => x && x.id === message.id) : -1;
+    if (i >= 0) state.messages[i] = message; else state.messages.push(message);
   }
   function paintThread() {
     threadFrame = 0;
-    const follow = forceBottom || nearBottom();
+    const follow = forceBottom || pinned;
     forceBottom = false;
     const desired = [];
     const seen = new Set();
     if (!state.messages.length) desired.push(nodes.get("__welcome") || (nodes.set("__welcome", welcome()), nodes.get("__welcome")));
+    // Windowing: only the latest messages are drawn; scrolling up draws more.
+    if (windowChat !== state.meta.sessionPath) { windowChat = state.meta.sessionPath; windowSize = WINDOW_STEP; }
+    const first = Math.max(0, state.messages.length - windowSize);
     state.messages.forEach((m, i) => {
+      if (i < first) return;
       const id = m.id || "history-" + i;
       seen.add(id);
-      const signature = JSON.stringify(m) + (state.busy ? "1" : "0") + (state.meta.undoing ? "1" : "0");
+      // The same cached string compares by reference; only a changed message
+      // pays for a full compare.
+      const signature = signatureOf(m), flags = i === state.messages.length - 1 ? (state.busy ? "1" : "0") + (state.meta.undoing ? "1" : "0") : "";
       let entry = nodes.get(id);
-      if (!entry || entry.signature !== signature) { entry = { signature, node: messageNode(m) }; nodes.set(id, entry); }
+      if (!entry || entry.flags !== flags || entry.signature !== signature) { entry = { signature, flags, node: messageNode(m) }; nodes.set(id, entry); }
       desired.push(entry.node);
     });
     for (const k of [...nodes.keys()]) if (k !== "__welcome" && !seen.has(k)) nodes.delete(k);
-    desired.forEach((node, i) => { const cur = els.thread.children[i]; if (node !== cur) els.thread.insertBefore(node, cur || null); });
-    while (els.thread.children.length > desired.length) els.thread.lastElementChild.remove();
-    if (follow) scrollToBottom();
-    els.jump.classList.toggle("hidden", ui.view !== "chat" || nearBottom());
+    let cur = els.thread.firstElementChild;
+    for (const node of desired) { if (node === cur) cur = cur.nextElementSibling; else els.thread.insertBefore(node, cur); }
+    while (cur) { const next = cur.nextElementSibling; cur.remove(); cur = next; }
+    if (follow) { pinned = true; scrollToBottom(); }
+    els.jump.classList.toggle("hidden", ui.view !== "chat" || pinned);
   }
 
   // ---------------------------------------------------------------------------
@@ -673,15 +966,25 @@
     const g = state.meta.goal;
     if (!g || ui.view !== "chat") { els.goal.classList.add("hidden"); els.goal.replaceChildren(); return; }
     const label = { met: "✓", failed: "✗", stale: "↻", open: "·", unverifiable: "?" };
-    const items = [h("span", { class: "goal-intent", text: "Goal: " + g.intent, title: g.intent })];
-    if (g.unchecked) items.push(h("span", { class: "goal-crit unchecked", text: "no check recorded", title: "Files changed but no criteria were recorded" }));
-    for (const k of g.criteria || []) {
-      items.push(h("span", {
+    const crits = g.criteria || [];
+    const metCount = crits.filter((k) => k.state === "met").length;
+    const anyFailed = crits.some((k) => k.state === "failed") || Boolean(g.unchecked);
+    const badgeText = g.unchecked ? "unchecked" : crits.length ? `${metCount}/${crits.length} ${metCount === crits.length ? "✓" : "·"}` : "";
+    const badgeClass = anyFailed ? "goal-badge err" : (crits.length && metCount === crits.length) ? "goal-badge ok" : "goal-badge";
+    const box = details("goal", "goal-pill", false);
+    const summary = h("summary", { class: "goal-summary" },
+      h("span", { class: "goal-intent", text: "Goal: " + g.intent, title: g.intent }),
+      badgeText ? h("span", { class: badgeClass, text: badgeText }) : null);
+    const bodyItems = [];
+    if (g.unchecked) bodyItems.push(h("span", { class: "goal-crit unchecked", text: "no check recorded", title: "Files changed but no criteria were recorded" }));
+    for (const k of crits) {
+      bodyItems.push(h("span", {
         class: "goal-crit " + k.state, text: k.id + " " + (label[k.state] || k.state), "aria-label": k.id + " " + k.state + ": " + k.text,
         title: k.text + " — " + k.state + (k.evidence ? " (#" + k.evidence + ")" : "") + (k.oracle ? " · oracle: " + k.oracle : "") + (k.note ? " · " + k.note : ""),
       }));
     }
-    els.goal.replaceChildren(...items);
+    box.replaceChildren(summary, h("div", { class: "goal-body" }, h("div", { class: "goal-full", text: g.intent }), bodyItems.length ? h("div", { class: "goal-crits" }, ...bodyItems) : null));
+    els.goal.replaceChildren(box);
     els.goal.classList.remove("hidden");
   }
 
@@ -726,17 +1029,17 @@
     ["/new", "Start a new conversation"], ["/undo", "Restore the last edit byte for byte"], ["/cd", "Change the working directory"],
     ["/pwd", "Show the working directory"], ["/model", "Choose the model"], ["/pruner", "Choose who decides checkpoints"],
     ["/explorer", "Choose the read-only explorer"], ["/session", "Session details"], ["/switch", "Past conversations"],
-    ["/trace", "Open the trace log"], ["/timemap", "Heatmap of where time and tokens went"], ["/config", "Open the configuration"], ["/tui", "Open the Cortex terminal UI"],
+    ["/trace", "Open the trace log"], ["/timemap", "Heatmap of where time and tokens went"], ["/config", "Open the configuration"], ["/tui", "Open the Axon terminal UI"],
     ["/browser", "Connect existing Chrome Tab-Group extension"],
     ["/mentor", "Toggle Frontier Mentor (or /mentor login)"], ["/maximizer", "Toggle 3-Judge Ideal Maximizer"], ["/agile", "Toggle agile mode: fast actions, short thinking"],
-    ["/quit", "Stop the Cortex runtime"], ["/help", "Commands and shortcuts"],
+    ["/quit", "Stop the Axon runtime"], ["/help", "Commands and shortcuts"],
   ];
 
   function autoGrow() { els.prompt.style.height = "auto"; els.prompt.style.height = Math.min(180, Math.max(20, els.prompt.scrollHeight)) + "px"; }
   function persist() {
     if (vscode.setState) {
       const slim = pendingAttachments.map((a) => ({ path: a.path, name: a.name, kind: a.kind, isImageFile: a.isImageFile, size: a.size, preview: (a.preview || "").length <= 120000 ? a.preview : "" }));
-      vscode.setState({ view: ui.view, draft: els.prompt.value, inspector: ui.inspector, attachments: slim });
+      vscode.setState({ simple: ui.simple, view: ui.view, draft: els.prompt.value, inspector: ui.inspector, attachments: slim });
     }
   }
 
@@ -912,7 +1215,7 @@
     els.send.title = busy ? "Stop (Esc)" : hasBlockedImages() ? "Current model does not support images" : "Send (Enter)";
     const hasInput = Boolean(els.prompt.value.trim()) || pendingAttachments.length > 0;
     els.send.disabled = !busy && (!hasInput || Boolean(m.undoing) || hasBlockedImages());
-    els.prompt.placeholder = busy ? "Cortex is working — Esc to stop" : "Type / for commands";
+    els.prompt.placeholder = busy ? "Axon is working — Esc to stop" : "Type / for commands";
     els.prompt.setAttribute("aria-busy", String(busy));
     els.cwdChip.lastChild.textContent = fileName(m.cwd) || shortPath(m.cwd) || "Workspace";
     els.cwdChip.title = m.cwd ? "Working directory: " + m.cwd : "Choose working directory";
@@ -1055,7 +1358,8 @@
 
   function historyPanel() {
     const q = ui.historyQuery.toLowerCase();
-    const sessions = (state.meta.sessions || []).filter((s) => !q || ((s.title || "") + " " + (s.cwd || "")).toLowerCase().includes(q));
+    // Chats nobody wrote in are not past conversations.
+    const sessions = (state.meta.sessions || []).filter((s) => (s.current || s.turn !== 0) && (!q || ((s.title || "") + " " + (s.cwd || "")).toLowerCase().includes(q)));
     const search = h("input", { type: "search", class: "search", placeholder: "Search conversations", "aria-label": "Search saved conversations", value: ui.historyQuery,
       oninput: (e) => { ui.historyQuery = e.target.value; renderPanel(); } });
     const list = [];
@@ -1074,15 +1378,49 @@
       h("div", { class: "panel-body" }, h("div", { class: "inline" }, search, h("button", { class: "btn", text: "New chat", onclick: () => { closePanel(); newChat(); } })), list));
   }
 
-  const TABS = [["model", "Model"], ["context", "Context"], ["session", "Session"], ["workspace", "Workspace"], ["help", "Help"]];
+  // Only a host that can switch versions sends meta.update.
+  function renderUpdateBar() {
+    const u = state.meta.update || {};
+    const key = JSON.stringify([u.offer, u.installing, u.reload, u.error, u.current, u.latest]);
+    if (els.updateBar.dataset.key === key) return;
+    els.updateBar.dataset.key = key;
+    let body = [];
+    if (u.installing) body = [h("p", { text: "Switching to axon " + u.installing + "…" })];
+    else if (u.reload) body = [h("p", { text: "The Axon extension was updated too. Reload the window to use it." }), h("button", { class: "btn primary", text: "Reload", onclick: () => post("reloadWindow") })];
+    else if (u.offer) body = [h("p", { text: u.error || (u.current === u.latest ? "The Axon extension has an update to " + u.latest + "." : "Axon " + u.latest + " is available. You have " + u.current + ".") }),
+      h("button", { class: "btn primary", text: "Update", onclick: () => post("installRelease", { tag: u.latest }) }),
+      h("button", { class: "btn", text: "All versions", onclick: () => openPanel("settings", "version") }),
+      h("button", { class: "btn", text: "Skip", title: "Do not ask again about " + u.latest, onclick: () => post("skipRelease") })];
+    els.updateBar.replaceChildren(...body);
+    els.updateBar.classList.toggle("hidden", !body.length);
+  }
+
+  function versionTab() {
+    const u = state.meta.update || {};
+    const note = u.installing ? "Switching to axon " + u.installing + "…" : u.error || (u.loading ? "Looking for releases…" : "");
+    return h("div", { class: "section" },
+      h("div", { class: "inline version-head" }, h("div", { class: "section-title", text: "Axon " + (u.current || "version unknown") }),
+        h("button", { class: "btn", text: "Check now", disabled: Boolean(u.loading || u.installing), onclick: () => post("checkReleases") })),
+      note ? h("div", { class: "notice" + (u.error && !u.installing ? " failed" : ""), role: "status", text: note }) : null,
+      (u.releases || []).map((r) => {
+        const current = r.tag === u.current;
+        return h("div", { class: "version-row" + (current ? " active" : "") },
+          h("span", { class: "row-main" }, h("span", { class: "row-title", text: r.tag + (r.tag === u.latest ? " · latest" : "") }), h("span", { class: "row-sub", text: new Date(r.date).toLocaleDateString() })),
+          current ? h("span", { class: "row-end", text: "Installed" })
+            : h("button", { class: "btn", text: "Use", "aria-label": "Use axon " + r.tag, disabled: Boolean(u.installing), onclick: () => post("installRelease", { tag: r.tag }) }));
+      }));
+  }
+
+  const TABS = [["model", "Model"], ["context", "Context"], ["session", "Session"], ["workspace", "Workspace"], ["version", "Version"], ["help", "Help"]];
   function settingsPanel() {
-    const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Controls" }, TABS.map(([k, label]) => h("button", {
+    const tabList = TABS.filter(([k]) => k !== "version" || state.meta.update);
+    const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Controls" }, tabList.map(([k, label]) => h("button", {
       class: "tab", role: "tab", "aria-selected": String(ui.tab === k), tabIndex: ui.tab === k ? 0 : -1, text: label,
       onclick: () => { ui.tab = k; renderPanel(); },
       onkeydown: (e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-        const i = TABS.findIndex(([x]) => x === ui.tab), n = (i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
-        ui.tab = TABS[n][0]; renderPanel(); els.overlay.querySelector('.tab[aria-selected="true"]').focus();
+        const i = tabList.findIndex(([x]) => x === ui.tab), n = (i + (e.key === "ArrowRight" ? 1 : tabList.length - 1)) % tabList.length;
+        ui.tab = tabList[n][0]; renderPanel(); els.overlay.querySelector('.tab[aria-selected="true"]').focus();
       },
     })));
     const body = h("div", { class: "panel-body", role: "tabpanel", "aria-label": (TABS.find(([k]) => k === ui.tab) || TABS[0])[1] });
@@ -1090,8 +1428,10 @@
     else if (ui.tab === "context") body.append(contextTab());
     else if (ui.tab === "session") body.append(sessionTab());
     else if (ui.tab === "workspace") body.append(workspaceTab());
+    else if (ui.tab === "version" && state.meta.update) body.append(versionTab());
     else body.append(helpTab());
-    return panelFrame("Cortex controls", tabs, body);
+    const simple = h("label", { class: "simple-toggle" }, h("input", { type: "checkbox", checked: ui.simple, onchange: (e) => { ui.simple = e.target.checked; document.body.classList.toggle("simple", ui.simple); persist(); } }), h("span", { text: "Simple view: only the answer, files and what is running" }));
+    return panelFrame("Axon controls", simple, tabs, body);
   }
 
   function askModels() {
@@ -1302,7 +1642,7 @@
       h("div", { class: "section-title", text: "Runtime" }),
       h("div", { class: "actions" },
         h("button", { class: "btn", text: "Open configuration", onclick: () => post("openConfig") }),
-        h("button", { class: "btn", text: "Open Cortex TUI", onclick: () => post("openTerminal") }),
+        h("button", { class: "btn", text: "Open Axon TUI", onclick: () => post("openTerminal") }),
         h("button", { class: "btn", text: "Restart runtime", disabled: state.busy, onclick: () => post("restart") }),
         h("button", { class: "btn danger", text: "Stop runtime", onclick: () => post("stopRuntime") })));
   }
@@ -1350,7 +1690,14 @@
           h("span", { class: "event-desc", text: [e.tool && (e.tool.Name || e.tool.name), e.text || e.error, e.chunks > 1 ? e.chunks + " chunks" : ""].filter(Boolean).join(" · ").slice(0, 180) }),
           h("time", { class: "event-time", text: Number.isNaN(t.getTime()) ? "" : t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })),
           h("pre", { tabIndex: 0, "aria-label": "Event payload", text: formatJSON(e) }),
-          h("button", { class: "btn", text: "Copy event", onclick: () => copyText(formatJSON(e)).then(() => announce("Event copied")).catch(() => announce("Could not copy event")) }));
+          h("button", { class: "btn", text: "Copy event", onclick: (ev) => {
+            const btn = ev.currentTarget;
+            clearTimeout(btn._reset);
+            copyText(formatJSON(e)).then(
+              () => { btn.textContent = "Copied"; announce("Event copied"); },
+              () => { btn.textContent = "Copy failed"; announce("Could not copy event"); }
+            ).then(() => { btn._reset = setTimeout(() => { btn.textContent = "Copy event"; }, 1200); });
+          } }));
         return h("li", null, d);
       }) : [h("li", { class: "empty-note", text: all.length ? "No events match these filters." : "Runtime activity appears here when you start a conversation." })]));
       activityParts.note.textContent = state.journalError ? "Journal unavailable: " + state.journalError : rows.length + " entries · streaming chunks grouped · full payloads in Open log";
@@ -1505,10 +1852,12 @@
 
   function renderInspector() {
     const m = state.meta, u = m.usage || {}, d = ctx.data;
-    els.inspector.classList.toggle("force-open", ui.inspector === "open");
-    els.inspector.classList.toggle("force-closed", ui.inspector === "closed");
-    const wide = window.innerWidth >= 560;
-    els.inspectorButton.setAttribute("aria-pressed", String(ui.inspector === "open" || (ui.inspector === "auto" && wide)));
+    const isOpen = ui.inspector === "open";
+    els.inspector.classList.toggle("force-open", isOpen);
+    els.inspector.classList.toggle("force-closed", !isOpen);
+    els.inspectorButton.setAttribute("aria-pressed", String(isOpen));
+    const hasActiveTool = isOpen || ui.view !== "chat" || Boolean(m.browser);
+    els.moreButton.classList.toggle("has-active", hasActiveTool);
 
     const proj = fileName(m.cwd) || "Workspace";
     const envRows = h("div", { class: "ins-section" },
@@ -1518,6 +1867,11 @@
         h("span", { class: "ins-env-text", text: m.error ? "Disconnected" : state.busy ? (m.status || "Running") : "Local runtime · Ready" })),
       h("button", { class: "ins-env-btn", "aria-label": "Inspector: change workspace", title: m.cwd || "", onclick: () => openPanel("settings", "workspace") },
         icon("folder"), h("span", { class: "ins-env-strong", text: proj }), m.cwd ? h("span", { class: "ins-env-dim", text: " · " + shortPath(m.cwd) }) : null),
+      m.envOffer ? h("div", { class: "ins-env-row", title: "Lets " + m.envOffer.names.join(", ") + " run commands on this machine, in " + m.envOffer.folder },
+        icon("desktop"), h("span", { class: "ins-env-dim", text: "axon env on " + m.envOffer.names.join(", ") + ", not here" }),
+        h("button", { class: "ins-link", text: "Install here", "aria-label": "Inspector: install axon env on this machine", onclick: () => post("envInstall") }),
+        h("button", { class: "ins-link", text: "No", "aria-label": "Inspector: never offer axon env here", onclick: () => post("envDecline") })) : null,
+      m.envNote ? h("div", { class: "ins-env-row" }, h("span", { class: "ins-env-dim", text: m.envNote })) : null,
       h("button", { class: "ins-env-btn", "aria-label": "Inspector: choose model", onclick: () => openPanel("settings", "model") },
         icon("cpu"), h("span", { class: "ins-env-strong", text: shortModel(m.model) || "No model" }),
         h("span", { class: "ins-env-dim", text: " · " + (m.vision ? "vision" : "text") + " · " + (m.route ? m.route : m.provider || "default") })),
@@ -1586,7 +1940,7 @@
           text: m.chromeExtensionConnected ? "Council tabs" : "Connect Ext",
           "aria-label": "Inspector: open Mentor Chrome login",
           disabled: m.mentorAvailable === false,
-          title: "Open ChatGPT, Claude & Gemini Web inside the 'Cortex · Council' Tab Group in your existing Chrome",
+          title: "Open ChatGPT, Claude & Gemini Web inside the 'Axon · Council' Tab Group in your existing Chrome",
           onclick: () => post("openMentorLogin"),
         })),
       h("div", { class: "ins-env-row ins-switch-row" },
@@ -1697,12 +2051,19 @@
     els.inspector.replaceChildren(envRows, mentorSection, ctxSection, costSection);
   }
 
+  let renderFrame = 0;
   function render() {
+    if (renderFrame) return;
+    const paint = () => { if (!renderFrame) return; renderFrame = 0; try { renderNow(); } catch (e) { report(e); } };
+    renderFrame = requestAnimationFrame(paint) || 1;
+    setTimeout(paint, 100);
+  }
+  function renderNow() {
     const m = state.meta;
     const busy = state.busy || Boolean(m.undoing);
     if (busy && !ui.busySince) ui.busySince = Date.now();
     if (!busy) ui.busySince = 0;
-    els.titleText.textContent = m.sessionTitle || "Cortex";
+    els.titleText.textContent = m.sessionTitle || "Axon";
     els.version.textContent = m.axonVersion || "";
     els.stateDot.className = "state-dot" + (m.error ? " error" : busy ? " busy" : "");
     // New chat stays clickable while a turn runs: it opens in the idle chat.
@@ -1716,6 +2077,7 @@
     els.bannerText.textContent = m.error || "";
     els.banner.classList.toggle("hidden", !m.error);
     els.banner.querySelector("button").disabled = state.busy;
+    renderUpdateBar();
     const chat = ui.view === "chat";
     els.thread.classList.toggle("hidden", !chat);
     els.activity.classList.toggle("hidden", ui.view !== "activity");
@@ -1728,24 +2090,39 @@
   }
 
   const SECTIONS = { model: "model", setup: "model", pruner: "context", explorer: "context", context: "context", session: "session", workspace: "workspace", commands: "help", help: "help" };
+  let hydrated = false;
+  function report(e) { try { post("webviewError", { message: String((e && (e.stack || e.message)) || e).slice(0, 2000) }); } catch {} }
+  window.addEventListener("error", (e) => report(e.error || e.message));
+  window.addEventListener("unhandledrejection", (e) => report(e.reason));
   window.addEventListener("message", ({ data: msg }) => {
     if (!msg || typeof msg !== "object") return;
     switch (msg.type) {
-      case "hydrate":
-        state = Object.assign({ messages: [], busy: false, meta: {}, events: [] }, msg.state || {});
-        state.meta = state.meta || {};
+      case "hydrate": {
+        hydrated = true;
+        const next = Object.assign({ messages: [], busy: false, meta: {}, events: [] }, msg.state || {});
+        next.meta = next.meta || {};
+        if (next.meta.sessionPath !== state.meta.sessionPath) { nodes.clear(); disclosure.clear(); forceBottom = true; }
+        state = Object.assign(next, { messages: withoutDuplicates(next.messages) });
         render();
         break;
+      }
       case "message":
-        state.messages.push(msg.message);
+        upsertMessage(msg.message);
         renderThread(msg.message && msg.message.role === "user");
         break;
       case "assistantDelta": {
         const m = state.messages.find((x) => x.id === msg.id);
-        if (m) { m.content = (m.content || "") + msg.text; renderThread(); }
+        if (m) { m.content = (m.content || "") + msg.text; signatures.delete(m); renderThread(); }
         break;
       }
       case "image": pictureLoaded(msg.key, msg.preview); break;
+      case "copyResult": {
+        const pending = pendingCopies.get(msg.id);
+        if (!pending) break;
+        pendingCopies.delete(msg.id);
+        if (msg.ok) pending.resolve(); else pending.reject(new Error(msg.error || "copy failed"));
+        break;
+      }
       case "messageUpdate": {
         const i = state.messages.findIndex((x) => x.id === msg.message.id);
         if (i >= 0) state.messages[i] = msg.message; else state.messages.push(msg.message);
@@ -1753,7 +2130,8 @@
         break;
       }
       case "sessionHistory":
-        state.messages = Array.isArray(msg.messages) ? msg.messages : [];
+        if (msg.meta) { state.meta = msg.meta; state.busy = Boolean(msg.busy); }
+        state.messages = withoutDuplicates(Array.isArray(msg.messages) ? msg.messages : []);
         // Another chat: block ids (m1, m2...) repeat across chats, so nothing
         // keyed by them, and no context snapshot, may carry over.
         nodes.clear();
@@ -1807,6 +2185,9 @@
       case "dictationPartial": dictWrite(msg.text, false); break;
       case "dictationFinal": dictWrite(msg.text, true); break;
       case "dictationError": setMic(false, false); break;
+      case "hostChrome":
+        document.body.classList.toggle("host-sidebar-closed", msg.sidebarOpen === false);
+        break;
     }
   });
 
@@ -1818,6 +2199,8 @@
 
   autoGrow();
   render();
+  // Ask for the chat until it comes: a lost "ready" would leave the page blank forever.
   post("ready");
+  const askAgain = setInterval(() => { if (hydrated) clearInterval(askAgain); else post("ready"); }, 1000);
   if (ui.view === "context") loadContext();
 })();

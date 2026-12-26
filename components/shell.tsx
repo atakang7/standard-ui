@@ -153,26 +153,39 @@ export function Shell() {
       ) : null}
 
       <main className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] px-4">
-          {!sidebarOpen ? (
-            <button type="button" onClick={() => setSidebarOpen(true)} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
-              <SidebarIcon size={16} />
+        {project ? (
+          !sidebarOpen ? (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="absolute left-2.5 top-[7px] z-20 inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              aria-label="Show sidebar"
+              title="Show sidebar"
+            >
+              <SidebarIcon size={15} />
             </button>
-          ) : null}
-          <span className="truncate text-[13px] font-medium">
-            {project ? <span className="text-[var(--muted)]">{project.name}{title ? " / " : ""}</span> : null}
-            {title}
-          </span>
-        </header>
+          ) : null
+        ) : (
+          <header className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] px-4">
+            {!sidebarOpen ? (
+              <button type="button" onClick={() => setSidebarOpen(true)} className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
+                <SidebarIcon size={16} />
+              </button>
+            ) : null}
+            <span className="truncate text-[13px] font-medium text-[var(--fg)]">
+              {title || (view.kind === "chat" ? "Quick chat" : view.kind === "orchestrator" ? "Orchestrator" : "")}
+            </span>
+          </header>
+        )}
 
         {error ? (
-          <button type="button" onClick={() => setError("")} className="mx-auto mb-2 bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
+          <button type="button" onClick={() => setError("")} className="mx-auto my-2 rounded-md bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
             {error}
           </button>
         ) : null}
 
         {project ? (
-          <AxonFrame key={`${project.id}#${agentId}`} project={project} agentId={agentId} dark={dark} onOpenThread={openThread} />
+          <AxonFrame key={`${project.id}#${agentId}`} project={project} agentId={agentId} dark={dark} sidebarOpen={sidebarOpen} onOpenThread={openThread} />
         ) : view.kind === "chat" ? (
           <ChatView
             key={`c-${viewKey}`}
