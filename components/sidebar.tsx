@@ -20,6 +20,7 @@ type SidebarProps = {
   onView: (view: View) => void;
   onNewThread: (projectId: string) => void;
   onCloseThread: (projectId: string, agentId: string) => void;
+  onReorderProjects: (fromId: string, toId: string, position: "before" | "after") => void;
   onDeleteChat: (id: string) => void;
   onToggleTheme: () => void;
   onCollapse: () => void;
@@ -28,7 +29,7 @@ type SidebarProps = {
 const rowBase = "group flex h-[30px] w-full items-center gap-2 border-l-2 border-transparent px-3 text-left text-[13.5px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 const rowActive = "border-l-[var(--fg)] bg-[var(--active)] text-[var(--fg)] font-semibold";
-const rowAction = "p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
+const rowAction = "rounded-[3px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
 const matches = (project: Project, repo: GitHubRepo) => samePath(project.path, repo.localPath) || project.name.toLowerCase() === repo.name.toLowerCase();
@@ -48,13 +49,15 @@ const THREAD_STATE = {
 
 function StatusDot({ status }: { status: Thread["status"] }) {
   const { dot, label } = THREAD_STATE[status];
-  return <span title={label} role="img" aria-label={label} className={`h-[8px] w-[8px] shrink-0 ${dot}`} />;
+  return <span title={label} role="img" aria-label={label} className={`h-[8px] w-[8px] shrink-0 rounded-[2px] ${dot}`} />;
 }
 
 export function Sidebar(props: SidebarProps) {
   const { view, projects, threads, repos, cloning } = props;
   const [reposOpen, setReposOpen] = useState(false);
   const [repoQuery, setRepoQuery] = useState("");
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; pos: "before" | "after" } | null>(null);
 
   const activeProject = view?.kind === "session" ? view.projectId : "";
 
@@ -98,26 +101,73 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
-        {/* Projects (Axon workspaces) */}
+        {/* Projects (Axon workspaces) — drag or Alt+↑/↓ to arrange */}
         <div className="flex flex-col">
-          {projects.map((project) => {
+          {projects.map((project, index) => {
             const list = threads[project.id] ?? [];
             const isActive = project.id === activeProject;
             const current = isActive && view?.kind === "session" ? view.agentId || "main" : "";
             const several = list.length > 1;
             const primary = list[0];
+            const isDragging = draggingId === project.id;
+            const dropBefore = dropTarget?.id === project.id && dropTarget.pos === "before";
+            const dropAfter = dropTarget?.id === project.id && dropTarget.pos === "after";
 
             return (
-              <div key={project.id} className="flex flex-col">
-                <div className={`${rowBase} ${isActive && !several ? rowActive : rowIdle} pr-1.5`}>
+              <div
+                key={project.id}
+                draggable
+                onDragStart={(e) => {
+                  setDraggingId(project.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", project.id);
+                }}
+                onDragOver={(e) => {
+                  if (!draggingId || draggingId === project.id) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const pos = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                  setDropTarget((prev) => (prev?.id === project.id && prev.pos === pos ? prev : { id: project.id, pos }));
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDropTarget((prev) => (prev?.id === project.id ? null : prev));
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const fromId = draggingId || e.dataTransfer.getData("text/plain");
+                  if (fromId && fromId !== project.id && dropTarget?.id === project.id) {
+                    props.onReorderProjects(fromId, project.id, dropTarget.pos);
+                  }
+                  setDraggingId(null);
+                  setDropTarget(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingId(null);
+                  setDropTarget(null);
+                }}
+                className={`flex flex-col ${isDragging ? "opacity-40" : ""} ${dropBefore ? "border-t-2 border-t-[var(--fg)]" : ""} ${dropAfter ? "border-b-2 border-b-[var(--fg)]" : ""}`}
+              >
+                <div className={`${rowBase} ${isActive && !several ? rowActive : rowIdle} cursor-grab pr-1.5 active:cursor-grabbing`}>
                   <span className="flex w-[16px] shrink-0 justify-center">
                     {several ? <FolderIcon size={15} className="text-[var(--fg-2)]" /> : <StatusDot status={primary?.status ?? "idle"} />}
                   </span>
                   <button
                     type="button"
                     className="min-w-0 flex-1 truncate text-left"
-                    title={project.path}
+                    title={`${project.path} · Drag or Alt+↑/↓ to arrange`}
                     onClick={() => props.onView({ kind: "session", projectId: project.id })}
+                    onKeyDown={(e) => {
+                      if (e.altKey && e.key === "ArrowUp" && index > 0) {
+                        e.preventDefault();
+                        props.onReorderProjects(project.id, projects[index - 1].id, "before");
+                      } else if (e.altKey && e.key === "ArrowDown" && index < projects.length - 1) {
+                        e.preventDefault();
+                        props.onReorderProjects(project.id, projects[index + 1].id, "after");
+                      }
+                    }}
                   >
                     {project.name}
                   </button>
@@ -234,11 +284,11 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="flex h-[38px] items-center justify-between border-t border-[var(--line)] px-2.5">
-        <div className="flex items-center border border-[var(--line-strong)] bg-[var(--canvas)] p-0.5 font-[family-name:var(--font-code)] text-[10.5px]">
+        <div className="flex items-center rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] p-0.5 font-[family-name:var(--font-code)] text-[10.5px]">
           <button
             type="button"
             onClick={() => props.onSelectChatBackend("local")}
-            className={`px-2 py-0.5 ${props.chatBackend === "local" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
+            className={`rounded-[3px] px-2 py-0.5 ${props.chatBackend === "local" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
             title="Local chat storage (default)"
           >
             Local
@@ -246,7 +296,7 @@ export function Sidebar(props: SidebarProps) {
           <button
             type="button"
             onClick={() => props.onSelectChatBackend("clickhouse")}
-            className={`px-2 py-0.5 ${props.chatBackend === "clickhouse" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
+            className={`rounded-[3px] px-2 py-0.5 ${props.chatBackend === "clickhouse" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
             title="ClickHouse chat storage"
           >
             CH
@@ -256,7 +306,7 @@ export function Sidebar(props: SidebarProps) {
         <button
           type="button"
           onClick={props.onToggleTheme}
-          className="inline-flex h-8 w-8 items-center justify-center text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Toggle theme"
           title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
         >

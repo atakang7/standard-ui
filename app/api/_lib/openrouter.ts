@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import type { OpenRouterSettings } from "../../../lib/types";
 
 const BASE_URL = "https://openrouter.ai/api/v1";
 const MODELS_TTL_MS = 10 * 60 * 1000;
@@ -22,6 +23,7 @@ export type OpenRouterModel = {
   supportsTools: boolean;
   supportsStructured: boolean;
   isFree: boolean;
+  supportedParameters: string[];
 };
 
 export type ChatTurn = { role: "system" | "user" | "assistant"; content: string };
@@ -37,7 +39,7 @@ function readEnvValue(file: string, key: string) {
   }
 }
 
-/** Axon's own .env key first, so the orchestrator and Axon always share one working key; env as fallback. */
+/** Axon's own .env key first, so OAI and Axon always share one working key; env as fallback. */
 export function openRouterKey() {
   const files = [process.env.AXON_ENV?.trim(), path.join(homedir(), ".config", "axon", ".env")].filter(Boolean) as string[];
   for (const file of files) {
@@ -55,6 +57,100 @@ function headers() {
     "Content-Type": "application/json",
     "X-Title": "OAI",
   };
+}
+
+function splitCsv(value?: string): string[] {
+  if (!value) return [];
+  return value.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+function finiteNum(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** Build the OpenRouter /chat/completions request body, omitting unset fields so upstream defaults apply. */
+export function buildChatPayload(model: string, messages: ChatTurn[], settings?: OpenRouterSettings): Record<string, unknown> {
+  const s = settings ?? {};
+  const payload: Record<string, unknown> = {
+    model,
+    messages,
+    max_tokens: finiteNum(s.maxTokens) && (s.maxTokens as number) > 0 ? Math.round(s.maxTokens as number) : MAX_ANSWER_TOKENS,
+    stream: true,
+    stream_options: { include_usage: true },
+  };
+
+  // Reasoning / Thinking
+  const reasoning: Record<string, unknown> = {};
+  if (s.reasoningEffort) {
+    if (s.reasoningEffort === "none") reasoning.enabled = false;
+    else reasoning.effort = s.reasoningEffort;
+  }
+  const rMax = finiteNum(s.reasoningMaxTokens);
+  if (rMax && rMax > 0) reasoning.max_tokens = Math.round(rMax);
+  if (s.reasoningExclude) reasoning.exclude = true;
+  if (Object.keys(reasoning).length) payload.reasoning = reasoning;
+
+  // Plugins (Web search, Response healing)
+  const plugins: Array<Record<string, unknown>> = [];
+  if (s.webSearch) {
+    const web: Record<string, unknown> = { id: "web" };
+    const maxResults = finiteNum(s.webMaxResults);
+    if (maxResults && maxResults > 0) web.max_results = Math.round(maxResults);
+    if (s.webEngine) web.engine = s.webEngine;
+    plugins.push(web);
+  }
+  if (s.responseHealing) plugins.push({ id: "response-healing" });
+  if (plugins.length) payload.plugins = plugins;
+
+  // Output & Context
+  if (s.verbosity) payload.verbosity = s.verbosity;
+  if (s.middleOut) payload.transforms = ["middle-out"];
+  if (s.jsonMode) payload.response_format = { type: "json_object" };
+  const stopSeqs = splitCsv(s.stop);
+  if (stopSeqs.length) payload.stop = stopSeqs;
+
+  // Sampling
+  const temp = finiteNum(s.temperature);
+  if (temp !== undefined) payload.temperature = temp;
+  const topP = finiteNum(s.topP);
+  if (topP !== undefined) payload.top_p = topP;
+  const topK = finiteNum(s.topK);
+  if (topK !== undefined) payload.top_k = Math.round(topK);
+  const minP = finiteNum(s.minP);
+  if (minP !== undefined) payload.min_p = minP;
+  const topA = finiteNum(s.topA);
+  if (topA !== undefined) payload.top_a = topA;
+  const freqPen = finiteNum(s.frequencyPenalty);
+  if (freqPen !== undefined) payload.frequency_penalty = freqPen;
+  const presPen = finiteNum(s.presencePenalty);
+  if (presPen !== undefined) payload.presence_penalty = presPen;
+  const repPen = finiteNum(s.repetitionPenalty);
+  if (repPen !== undefined) payload.repetition_penalty = repPen;
+  const seed = finiteNum(s.seed);
+  if (seed !== undefined) payload.seed = Math.round(seed);
+
+  // Provider routing
+  const provider: Record<string, unknown> = {};
+  if (s.providerSort) provider.sort = s.providerSort;
+  const order = splitCsv(s.providerOrder);
+  if (order.length) provider.order = order;
+  const only = splitCsv(s.providerOnly);
+  if (only.length) provider.only = only;
+  const ignore = splitCsv(s.providerIgnore);
+  if (ignore.length) provider.ignore = ignore;
+  const quantizations = splitCsv(s.providerQuantizations);
+  if (quantizations.length) provider.quantizations = quantizations;
+  if (s.providerAllowFallbacks === false) provider.allow_fallbacks = false;
+  if (s.providerRequireParameters) provider.require_parameters = true;
+  if (s.providerDataCollection) provider.data_collection = s.providerDataCollection;
+  if (s.providerZdr) provider.zdr = true;
+  if (Object.keys(provider).length) payload.provider = provider;
+
+  // Fallback models
+  const fallbacks = splitCsv(s.fallbackModels);
+  if (fallbacks.length) payload.models = [model, ...fallbacks.filter((m) => m !== model)];
+
+  return payload;
 }
 
 let modelCache: { at: number; models: OpenRouterModel[] } | null = null;
@@ -97,13 +193,14 @@ export async function listModels(): Promise<OpenRouterModel[]> {
       supportsTools: params.includes("tools"),
       supportsStructured: params.includes("structured_outputs") || params.includes("response_format"),
       isFree: promptPrice === 0 && completionPrice === 0,
+      supportedParameters: params,
     };
   });
   modelCache = { at: Date.now(), models };
   return models;
 }
 
-/** One non-streaming completion; the orchestrator parses tool calls from the full text. */
+/** One non-streaming completion. */
 export async function complete(options: { model: string; messages: ChatTurn[]; signal?: AbortSignal }) {
   const response = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
@@ -119,18 +216,12 @@ export async function complete(options: { model: string; messages: ChatTurn[]; s
 }
 
 /** A completion as it is written: pieces of the model's thinking, answer, and final OpenRouter usage/provider telemetry. */
-export async function* streamChat(options: { model: string; messages: ChatTurn[]; signal?: AbortSignal }) {
+export async function* streamChat(options: { model: string; messages: ChatTurn[]; settings?: OpenRouterSettings; signal?: AbortSignal }) {
   const startedAt = Date.now();
   const response = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify({
-      model: options.model,
-      messages: options.messages,
-      max_tokens: MAX_ANSWER_TOKENS,
-      stream: true,
-      stream_options: { include_usage: true },
-    }),
+    body: JSON.stringify(buildChatPayload(options.model, options.messages, options.settings)),
     signal: options.signal,
   });
   if (!response.ok || !response.body) {
@@ -168,7 +259,7 @@ export async function* streamChat(options: { model: string; messages: ChatTurn[]
       }
       const delta = chunk.choices?.[0]?.delta ?? {};
       const text = String(delta.content ?? "");
-      const thinking = String(delta.reasoning ?? "");
+      const thinking = String(delta.reasoning ?? delta.reasoning_content ?? "");
       if (text || thinking) {
         if (!firstTokenAt) firstTokenAt = Date.now();
         yield { text, thinking };

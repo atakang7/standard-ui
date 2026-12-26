@@ -4,13 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { streamLines } from "../lib/ndjson";
 import { chatTurn } from "../lib/turns";
-import type { ChatMessage, ChatTurnMeta, Model, Turn } from "../lib/types";
+import type { ChatMessage, ChatTurnMeta, Model, OpenRouterSettings, Turn } from "../lib/types";
 import { Composer } from "./composer";
+import { GlobeIcon, SidebarIcon, SlidersIcon } from "./icons";
 import { formatContextLabel, formatModelPrice, ModelPicker, shortModelName } from "./model-picker";
+import { activeSummaryTags, countActiveSettings, OpenRouterControls } from "./openrouter-controls";
 import { Transcript } from "./transcript";
 
 const MODEL_KEY = "oai_chat_model";
 const SYSTEM_KEY = "oai_chat_system_v1";
+const SETTINGS_KEY = "oai_or_settings_v1";
 const DEFAULT_MODEL = "anthropic/claude-sonnet-4";
 
 /** An answer that takes longer than this is not coming. */
@@ -23,6 +26,15 @@ type StreamEvent =
   | { type: "meta"; meta: ChatTurnMeta }
   | { type: "error"; message: string };
 
+const QUICK_THINK: Array<{ id: NonNullable<OpenRouterSettings["reasoningEffort"]>; label: string }> = [
+  { id: "", label: "Think" },
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Med" },
+  { id: "high", label: "High" },
+  { id: "max", label: "Max" },
+  { id: "none", label: "Off" },
+];
+
 function fmtTok(n: number) {
   return n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, "")}K` : String(n);
 }
@@ -31,22 +43,31 @@ function fmtUsd(n: number) {
   return n === 0 ? "$0" : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`;
 }
 
-function Tag({ children }: { children: string }) {
+function Cap({ code, title }: { code: string; title: string }) {
   return (
-    <span className="border border-[var(--line-strong)] bg-[var(--canvas)] px-1.5 py-0.5 font-[family-name:var(--font-code)] text-[10.5px] text-[var(--fg-2)]">
-      {children}
+    <span
+      title={title}
+      className="rounded-[3px] bg-[var(--hover)] px-1 py-[1px] font-[family-name:var(--font-code)] text-[10px] font-semibold text-[var(--fg-2)]"
+    >
+      {code}
     </span>
   );
 }
 
-/** Compact OpenRouter chat studio: 1-line model/capability/telemetry bar, optional system prompt, Local/ClickHouse storage. */
+/** Compact OpenRouter chat: single 44px topbar + full OpenRouter controls popover + Axon-style bottom telemetry line. */
 export function ChatView({
   sessionId,
+  title,
   backend = "local",
+  sidebarOpen = true,
+  onOpenSidebar,
   onSession,
 }: {
   sessionId?: string;
+  title?: string;
   backend?: "local" | "clickhouse";
+  sidebarOpen?: boolean;
+  onOpenSidebar?: () => void;
   onSession: (id: string) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -54,7 +75,8 @@ export function ChatView({
   const [model, setModel] = useState(DEFAULT_MODEL);
   const [modelMeta, setModelMeta] = useState<Model | null>(null);
   const [systemPrompt, setSystemPrompt] = useState("");
-  const [systemOpen, setSystemOpen] = useState(false);
+  const [settings, setSettings] = useState<OpenRouterSettings>({});
+  const [controlsOpen, setControlsOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const session = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(Boolean(sessionId));
@@ -63,6 +85,32 @@ export function ChatView({
   useEffect(() => {
     setModel(localStorage.getItem(MODEL_KEY) || DEFAULT_MODEL);
     setSystemPrompt(localStorage.getItem(SYSTEM_KEY) || "");
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      if (saved && typeof saved === "object") setSettings(saved as OpenRouterSettings);
+    } catch {
+      // ignore malformed localStorage
+    }
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<OpenRouterSettings>) => {
+    setSettings((current) => {
+      const next = { ...current, ...patch };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const updateSystemPrompt = useCallback((value: string) => {
+    setSystemPrompt(value);
+    localStorage.setItem(SYSTEM_KEY, value);
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    setSettings({});
+    setSystemPrompt("");
+    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem(SYSTEM_KEY);
   }, []);
 
   useEffect(() => {
@@ -113,7 +161,14 @@ export function ChatView({
     try {
       await streamLines<StreamEvent>(
         "/standard-ui/api/chat",
-        { model, sessionId: session.current, prompt, backend, ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}) },
+        {
+          model,
+          sessionId: session.current,
+          prompt,
+          backend,
+          ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}),
+          settings,
+        },
         controller.signal,
         (event) => {
           if (event.type === "session") {
@@ -164,14 +219,33 @@ export function ChatView({
   const providerName = stats.lastProvider || modelMeta?.provider || (model.includes("/") ? model.split("/")[0] : "openrouter");
   const priceText = modelMeta
     ? modelMeta.isFree
-      ? "FREE"
+      ? "free"
       : `${formatModelPrice(modelMeta.promptPrice)}/${formatModelPrice(modelMeta.completionPrice)}`
     : "";
+  const ctxPct = modelMeta?.contextLength && stats.promptTokens
+    ? Math.min(100, Math.round((stats.promptTokens / modelMeta.contextLength) * 100))
+    : 0;
 
-  const modelBar = (
-    <div className="shrink-0 border-b border-[var(--line)] bg-[var(--rail)] px-4 py-1.5">
-      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
+  const activeCount = useMemo(() => countActiveSettings(settings, systemPrompt), [settings, systemPrompt]);
+  const summaryTags = useMemo(() => activeSummaryTags(settings), [settings]);
+
+  const showQuickThink = Boolean(modelMeta?.supportsReasoning || settings.reasoningEffort);
+
+  const topBar = (
+    <header className="relative shrink-0 border-b border-[var(--line)] bg-[var(--canvas)]">
+      <div className="flex h-[44px] items-center justify-between gap-2 px-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          {!sidebarOpen && onOpenSidebar ? (
+            <button
+              type="button"
+              onClick={onOpenSidebar}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              aria-label="Show sidebar"
+              title="Show sidebar"
+            >
+              <SidebarIcon size={16} />
+            </button>
+          ) : null}
           <ModelPicker
             value={model}
             disabled={busy}
@@ -180,108 +254,158 @@ export function ChatView({
             onChange={handleModelChange}
             onResolve={setModelMeta}
           />
-          <Tag>{providerName.toUpperCase()}</Tag>
-          {modelMeta?.contextLength ? <Tag>{`${formatContextLabel(modelMeta.contextLength)} ctx`}</Tag> : null}
-          {priceText ? <Tag>{priceText}</Tag> : null}
-          {modelMeta?.supportsReasoning ? <Tag>Reasoning</Tag> : null}
-          {hasVision ? <Tag>Vision</Tag> : null}
-          {hasFile ? <Tag>Files</Tag> : null}
-          {hasAudio ? <Tag>Audio</Tag> : null}
-          {modelMeta?.supportsTools ? <Tag>Tools</Tag> : null}
-        </div>
-
-        <div className="flex items-center gap-2 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">
-          {stats.hasCost || stats.promptTokens || stats.completionTokens ? (
-            <span
-              className="flex items-center gap-1.5"
-              title={`Prompt: ${stats.promptTokens} · Completion: ${stats.completionTokens} · Cached: ${stats.cachedTokens}`}
-            >
-              {stats.hasCost ? <strong className="font-semibold text-[var(--fg)]">{fmtUsd(stats.cost)}</strong> : null}
-              <span>{`${fmtTok(stats.promptTokens)}/${fmtTok(stats.completionTokens)}`}</span>
-              {stats.cachedTokens > 0 ? <span className="text-[var(--ok)]">{`${Math.round((stats.cachedTokens / Math.max(1, stats.promptTokens)) * 100)}% cache`}</span> : null}
-              {stats.lastTps > 0 ? <span>{`${stats.lastTps}t/s`}</span> : null}
+          {title ? (
+            <span className="hidden min-w-0 truncate text-[13px] text-[var(--muted)] lg:inline" title={title}>
+              · {title}
             </span>
           ) : null}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">
+          <span className="hidden items-center gap-1.5 xl:inline-flex" title={model}>
+            <span>{providerName}</span>
+            {modelMeta?.contextLength ? <><span>·</span><span>{formatContextLabel(modelMeta.contextLength)}</span></> : null}
+            {priceText ? <><span>·</span><span>{priceText}</span></> : null}
+          </span>
+          <span className="hidden items-center gap-0.5 md:inline-flex">
+            {modelMeta?.supportsReasoning ? <Cap code="R" title="Reasoning" /> : null}
+            {hasVision ? <Cap code="V" title="Vision" /> : null}
+            {modelMeta?.supportsTools ? <Cap code="T" title="Tools" /> : null}
+            {hasFile ? <Cap code="F" title="Files" /> : null}
+            {hasAudio ? <Cap code="A" title="Audio" /> : null}
+          </span>
+
+          {showQuickThink ? (
+            <select
+              aria-label="Reasoning effort"
+              title="Reasoning / thinking effort"
+              disabled={busy}
+              value={settings.reasoningEffort ?? ""}
+              onChange={(e) => updateSettings({ reasoningEffort: e.target.value as OpenRouterSettings["reasoningEffort"] })}
+              className={`h-7 cursor-pointer rounded-[4px] border px-1.5 text-[11px] ${
+                settings.reasoningEffort
+                  ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                  : "border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--muted)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+              }`}
+            >
+              {QUICK_THINK.map((opt) => (
+                <option key={opt.id || "_auto"} value={opt.id}>
+                  {opt.id ? `Think: ${opt.label}` : "Think: Auto"}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
           <button
             type="button"
-            onClick={() => setSystemOpen((open) => !open)}
-            className={`border px-1.5 py-0.5 text-[10.5px] ${
-              systemOpen || systemPrompt.trim()
+            disabled={busy}
+            onClick={() => updateSettings({ webSearch: !settings.webSearch })}
+            className={`inline-flex h-7 items-center gap-1 rounded-[4px] border px-1.5 text-[11px] ${
+              settings.webSearch
                 ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
                 : "border-[var(--line-strong)] text-[var(--muted)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
             }`}
-            title="System instructions"
+            title="Toggle OpenRouter Web Search (:online)"
           >
-            Sys{systemPrompt.trim() ? " ●" : ""}
+            <GlobeIcon size={13} />
+            <span className="hidden sm:inline">Web</span>
+          </button>
+
+          <button
+            type="button"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={() => setControlsOpen((open) => !open)}
+            className={`inline-flex h-7 items-center gap-1 rounded-[4px] border px-2 text-[11px] ${
+              controlsOpen || activeCount > 0
+                ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                : "border-[var(--line-strong)] text-[var(--muted)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+            }`}
+            title="All OpenRouter parameters (reasoning, web, sampling, provider routing, system prompt)"
+            aria-expanded={controlsOpen}
+          >
+            <SlidersIcon size={13} />
+            {activeCount > 0 ? <span>{activeCount}</span> : null}
           </button>
         </div>
       </div>
 
-      {systemOpen ? (
-        <div className="mx-auto mt-1.5 w-full max-w-3xl">
-          <textarea
-            value={systemPrompt}
-            onChange={(e) => {
-              setSystemPrompt(e.target.value);
-              localStorage.setItem(SYSTEM_KEY, e.target.value);
-            }}
-            rows={2}
-            placeholder="System instructions (optional)…"
-            className="w-full resize-y border border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 py-1.5 text-[13px] text-[var(--fg)] placeholder:text-[var(--subtle)]"
-          />
-        </div>
-      ) : null}
+      <OpenRouterControls
+        open={controlsOpen}
+        onClose={() => setControlsOpen(false)}
+        settings={settings}
+        onChange={updateSettings}
+        onReset={resetSettings}
+        systemPrompt={systemPrompt}
+        onSystemPrompt={updateSystemPrompt}
+        modelMeta={modelMeta}
+      />
+    </header>
+  );
+
+  // Axon-style quiet single-line footer directly underneath the composer.
+  const telemetryStrip = (
+    <div className="mx-auto mt-1.5 flex w-full max-w-3xl items-center justify-between gap-3 px-7 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">
+      <div className="flex min-w-0 items-center gap-1.5 truncate">
+        {stats.hasCost ? <strong className="font-semibold text-[var(--fg)]">{fmtUsd(stats.cost)}</strong> : null}
+        {stats.promptTokens || stats.completionTokens ? (
+          <span title={`Prompt: ${stats.promptTokens} · Completion: ${stats.completionTokens} · Cached: ${stats.cachedTokens}`}>
+            {`${fmtTok(stats.promptTokens)} in · ${fmtTok(stats.completionTokens)} out`}
+          </span>
+        ) : (
+          <span className="truncate">{model}</span>
+        )}
+        {stats.cachedTokens > 0 ? (
+          <span className="text-[var(--ok)]">· {Math.round((stats.cachedTokens / Math.max(1, stats.promptTokens)) * 100)}% cache</span>
+        ) : null}
+        {stats.lastTps > 0 ? <span>· {stats.lastTps}t/s</span> : null}
+        {summaryTags.length ? (
+          <span className="hidden text-[var(--fg-2)] sm:inline">· {summaryTags.join(" · ")}</span>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span>{backend === "clickhouse" ? "clickhouse" : "local"}</span>
+        {modelMeta?.contextLength ? (
+          <span title={`Context window: ${formatContextLabel(modelMeta.contextLength)}`}>
+            · {stats.promptTokens ? `${ctxPct}%` : formatContextLabel(modelMeta.contextLength)}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 
-  const composer = (
-    <Composer
-      busy={busy}
-      placeholder={turns.length ? "Reply…" : `Ask ${modelMeta ? shortModelName(modelMeta.name) : "model"}…`}
-      onSend={send}
-      onStop={stop}
-      left={
-        <span className="truncate px-1.5 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">
-          {stats.hasCost ? `${fmtUsd(stats.cost)} · ` : ""}
-          {modelMeta ? `${formatContextLabel(modelMeta.contextLength)} ctx · ${priceText}` : model}
-        </span>
-      }
-      right={<ModelPicker value={model} disabled={busy} onChange={handleModelChange} />}
-    />
+  const composerBlock = (
+    <div>
+      <Composer
+        busy={busy}
+        placeholder={turns.length ? "Reply…" : `Message ${modelMeta ? shortModelName(modelMeta.name) : model.split("/").pop()}…`}
+        onSend={send}
+        onStop={stop}
+      />
+      {telemetryStrip}
+    </div>
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {modelBar}
+      {topBar}
 
       {!turns.length ? (
-        <div className="flex min-h-0 flex-1 flex-col justify-center px-6 pb-20">
+        <div className="flex min-h-0 flex-1 flex-col justify-center pb-16">
           {loading ? null : (
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-l-2 border-[var(--fg)] pl-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-[17px] font-bold tracking-[-0.02em] text-[var(--fg)]">
-                    {modelMeta ? shortModelName(modelMeta.name) : model.split("/").pop()}
-                  </span>
-                  <span className="font-[family-name:var(--font-code)] text-[11.5px] text-[var(--muted)]">{model}</span>
-                </div>
-                {modelMeta?.maxCompletionTokens ? (
-                  <span className="font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)]">
-                    max {formatContextLabel(modelMeta.maxCompletionTokens)} out
-                  </span>
-                ) : null}
-              </div>
+            <div className="flex flex-col gap-2.5">
               {modelMeta?.description ? (
-                <p className="line-clamp-2 pl-3.5 text-[13px] text-[var(--muted)]">{modelMeta.description}</p>
+                <p className="mx-auto w-full max-w-3xl truncate px-7 text-[12.5px] text-[var(--muted)]" title={modelMeta.description}>
+                  {modelMeta.description}
+                </p>
               ) : null}
-              <div className="pt-1">{composer}</div>
+              {composerBlock}
             </div>
           )}
         </div>
       ) : (
         <>
           <Transcript turns={turns} busy={busy} status={live?.content ? "Writing" : "Thinking"} />
-          <div className="pb-4">{composer}</div>
+          <div className="pb-3">{composerBlock}</div>
         </>
       )}
     </div>

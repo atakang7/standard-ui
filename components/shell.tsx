@@ -11,10 +11,33 @@ import { Sidebar, type View } from "./sidebar";
 const THEME_KEY = "standard_llm_appearance_mode_v2";
 const VIEW_KEY = "oai_view_v1";
 const CHAT_BACKEND_KEY = "oai_chat_backend_v1";
+const PROJECT_ORDER_KEY = "oai_project_order_v1";
 
 export type ChatBackend = "local" | "clickhouse";
 
 const THREADS_MS = 3500;
+
+function readProjectOrder(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROJECT_ORDER_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function applyProjectOrder(list: Project[], order: string[]): Project[] {
+  if (!order.length) return list;
+  const rank = new Map(order.map((id, idx) => [id, idx]));
+  return [...list].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
 
 const listChats = (backend: ChatBackend) =>
   api<{ sessions: SessionSummary[] }>(`/standard-ui/api/chat/sessions?backend=${backend}`).then((body) => body.sessions);
@@ -34,8 +57,25 @@ export function Shell() {
 
   const loadProjects = useCallback(async () => {
     const body = await api<{ projects: Project[] }>("/standard-ui/api/axon/projects");
-    setProjects(body.projects);
-    return body.projects;
+    const ordered = applyProjectOrder(body.projects, readProjectOrder());
+    setProjects(ordered);
+    return ordered;
+  }, []);
+
+  const reorderProjects = useCallback((fromId: string, toId: string, position: "before" | "after") => {
+    if (fromId === toId) return;
+    setProjects((current) => {
+      const fromIndex = current.findIndex((p) => p.id === fromId);
+      const toIndex = current.findIndex((p) => p.id === toId);
+      if (fromIndex < 0 || toIndex < 0) return current;
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      const targetIndex = next.findIndex((p) => p.id === toId);
+      const insertAt = position === "after" ? targetIndex + 1 : targetIndex;
+      next.splice(insertAt, 0, moved);
+      localStorage.setItem(PROJECT_ORDER_KEY, JSON.stringify(next.map((p) => p.id)));
+      return next;
+    });
   }, []);
 
   const loadChats = useCallback(
@@ -173,6 +213,7 @@ export function Shell() {
           }}
           onNewThread={(projectId) => void newThread(projectId)}
           onCloseThread={(projectId, id) => void closeThread(projectId, id)}
+          onReorderProjects={reorderProjects}
           repos={repos}
           cloning={cloning}
           onOpenRepo={(fullName) => void openRepo(fullName)}
@@ -183,51 +224,20 @@ export function Shell() {
       ) : null}
 
       <main className="relative flex min-w-0 flex-1 flex-col">
-        {project ? (
-          !sidebarOpen ? (
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="absolute left-2.5 top-[6px] z-20 inline-flex h-8 w-8 items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
-              aria-label="Show sidebar"
-              title="Show sidebar"
-            >
-              <SidebarIcon size={16} />
-            </button>
-          ) : null
-        ) : view?.kind === "chat" ? (
-          <header className="flex h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] px-4">
-            <div className="flex min-w-0 items-center gap-2">
-              {!sidebarOpen ? (
-                <button type="button" onClick={() => setSidebarOpen(true)} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
-                  <SidebarIcon size={16} />
-                </button>
-              ) : null}
-              <span className="truncate text-[14px] font-semibold text-[var(--fg)]">
-                {title || "New chat"}
-              </span>
-            </div>
-            <div className="flex items-center border border-[var(--line-strong)] bg-[var(--rail)] p-0.5 font-[family-name:var(--font-code)] text-[11px]">
-              <button
-                type="button"
-                onClick={() => selectChatBackend("local")}
-                className={`px-2 py-0.5 ${chatBackend === "local" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
-              >
-                Local
-              </button>
-              <button
-                type="button"
-                onClick={() => selectChatBackend("clickhouse")}
-                className={`px-2 py-0.5 ${chatBackend === "clickhouse" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
-              >
-                ClickHouse
-              </button>
-            </div>
-          </header>
+        {project && !sidebarOpen ? (
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="absolute left-2.5 top-[6px] z-20 inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+            aria-label="Show sidebar"
+            title="Show sidebar"
+          >
+            <SidebarIcon size={16} />
+          </button>
         ) : null}
 
         {error ? (
-          <button type="button" onClick={() => setError("")} className="mx-auto my-2 border border-[var(--err)] bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
+          <button type="button" onClick={() => setError("")} className="mx-auto my-2 rounded-[5px] border border-[var(--err)] bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
             {error}
           </button>
         ) : null}
@@ -238,7 +248,10 @@ export function Shell() {
           <ChatView
             key={`c-${chatBackend}-${viewKey}`}
             sessionId={view.id}
+            title={title}
             backend={chatBackend}
+            sidebarOpen={sidebarOpen}
+            onOpenSidebar={() => setSidebarOpen(true)}
             onSession={(id) => {
               setView((current) => (current?.kind === "chat" && !current.id ? { kind: "chat", id } : current));
               void loadChats(chatBackend);

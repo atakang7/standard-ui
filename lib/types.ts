@@ -48,6 +48,51 @@ export type Model = {
   supportsTools: boolean;
   supportsStructured: boolean;
   isFree: boolean;
+  supportedParameters?: string[];
+};
+
+/** Full OpenRouter Chat Completions configuration exposed in normal chats. */
+export type OpenRouterSettings = {
+  // Reasoning / Thinking
+  reasoningEffort?: "" | "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  reasoningMaxTokens?: number;
+  reasoningExclude?: boolean;
+
+  // Web Search & Plugins
+  webSearch?: boolean;
+  webMaxResults?: number;
+  webEngine?: "" | "native" | "exa";
+  responseHealing?: boolean;
+
+  // Output & Context
+  verbosity?: "" | "low" | "medium" | "high" | "max";
+  maxTokens?: number;
+  middleOut?: boolean;
+  jsonMode?: boolean;
+  stop?: string;
+
+  // Sampling
+  temperature?: number;
+  topP?: number;
+  topK?: number;
+  minP?: number;
+  topA?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
+  repetitionPenalty?: number;
+  seed?: number;
+
+  // Provider Routing
+  providerSort?: "" | "price" | "throughput" | "latency";
+  providerOrder?: string;
+  providerOnly?: string;
+  providerIgnore?: string;
+  providerQuantizations?: string;
+  providerAllowFallbacks?: boolean;
+  providerRequireParameters?: boolean;
+  providerDataCollection?: "" | "allow" | "deny";
+  providerZdr?: boolean;
+  fallbackModels?: string;
 };
 
 /** A stored conversation as the sidebar lists it. */

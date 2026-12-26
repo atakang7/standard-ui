@@ -118,8 +118,8 @@ export function ModelPicker({
         onClick={() => setOpen((current) => !current)}
         className={
           prominent
-            ? "inline-flex h-8 items-center gap-2 border border-[var(--line-strong)] bg-[var(--raised)] px-2.5 text-[13.5px] font-semibold text-[var(--fg)] hover:border-[var(--fg)] disabled:opacity-50"
-            : "inline-flex h-8 items-center gap-1.5 px-2.5 text-[13px] font-medium text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)] disabled:opacity-50"
+            ? "inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-[var(--line-strong)] bg-[var(--raised)] px-2 text-[13px] font-semibold text-[var(--fg)] hover:border-[var(--fg)] disabled:opacity-50"
+            : "inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2 text-[13px] font-medium text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)] disabled:opacity-50"
         }
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -130,7 +130,7 @@ export function ModelPicker({
 
       {open ? (
         <div
-          className={`absolute z-30 w-[28rem] max-w-[92vw] overflow-hidden border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--pop-shadow)] ${
+          className={`absolute z-30 w-[28rem] max-w-[92vw] overflow-hidden rounded-[7px] border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--pop-shadow)] ${
             placement === "down" ? "left-0 top-[calc(100%+6px)]" : "bottom-full right-0 mb-2"
           }`}
         >

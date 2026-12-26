@@ -230,7 +230,7 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-6 pb-6 pt-8">
         {turns.map((turn) =>
           turn.role === "user" ? (
-            <div key={turn.id} className="ml-auto max-w-[85%] whitespace-pre-wrap bg-[var(--bubble)] px-4 py-2.5 text-[14px] leading-7">
+            <div key={turn.id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-[7px] bg-[var(--bubble)] px-4 py-2.5 text-[14px] leading-7">
               {turn.text}
             </div>
           ) : (

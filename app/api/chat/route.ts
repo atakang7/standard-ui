@@ -1,4 +1,4 @@
-import type { ChatMessage } from "../../../lib/types";
+import type { ChatMessage, OpenRouterSettings } from "../../../lib/types";
 import { getChatStore } from "../_lib/chat-sessions";
 import { streamChat, type ChatTurn } from "../_lib/openrouter";
 import { titleFrom } from "../_lib/session-store";
@@ -8,10 +8,18 @@ export const runtime = "nodejs";
 
 /** One turn of a plain chat: the model's answer, streamed as NDJSON and stored when it ends. */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { model?: string; sessionId?: string; prompt?: string; backend?: string; systemPrompt?: string };
+  const body = (await request.json().catch(() => ({}))) as {
+    model?: string;
+    sessionId?: string;
+    prompt?: string;
+    backend?: string;
+    systemPrompt?: string;
+    settings?: OpenRouterSettings;
+  };
   const model = String(body.model || "").trim();
   const prompt = String(body.prompt || "").trim();
   const systemPrompt = String(body.systemPrompt || "").trim();
+  const settings = body.settings && typeof body.settings === "object" ? body.settings : undefined;
   if (!model || !prompt) return Response.json({ error: "Model and prompt are required." }, { status: 400 });
   const store = getChatStore(body.backend);
 
@@ -49,7 +57,7 @@ export async function POST(request: Request) {
       let meta: ChatMessage["meta"];
       emit({ type: "session", id: session.id });
       try {
-        for await (const part of streamChat({ model, messages: turns, signal: stopped.signal })) {
+        for await (const part of streamChat({ model, messages: turns, settings, signal: stopped.signal })) {
           if (part.thinking) emit({ type: "thinking", text: part.thinking });
           if (part.text) emit({ type: "text", text: part.text });
           if (part.meta) {
