@@ -1,13 +1,12 @@
 export type PaletteId =
   | "obsidian"
-  | "tokyo"
-  | "cyber"
-  | "catppuccin"
-  | "gruvbox"
-  | "dracula"
-  | "sunset"
-  | "nord"
-  | "matrix";
+  | "bordeaux"
+  | "matcha"
+  | "prussian"
+  | "terracotta"
+  | "espresso"
+  | "aubergine"
+  | "slate";
 
 export const PALETTE_KEY = "oai_palette_v1";
 
@@ -15,28 +14,35 @@ export interface PaletteMeta {
   id: PaletteId;
   name: string;
   tagline: string;
-  /** Three-color visual preview: [surface, primary accent, secondary accent] */
+  /** Three-color preview: [light paper, signature accent, dark cellar] */
   swatches: [string, string, string];
 }
 
 export const PALETTES: PaletteMeta[] = [
-  { id: "obsidian", name: "Obsidian", tagline: "Pure monochrome studio", swatches: ["#0c0d10", "#eef0f4", "#646c7d"] },
-  { id: "tokyo", name: "Tokyo Night", tagline: "Midnight indigo & neon cyan", swatches: ["#1a1b26", "#7aa2f7", "#bb9af7"] },
-  { id: "cyber", name: "Cyberpunk", tagline: "Laser yellow & neon magenta", swatches: ["#0d0618", "#fcee0a", "#ff2a85"] },
-  { id: "catppuccin", name: "Catppuccin", tagline: "Velvet mocha, mauve & peach", swatches: ["#1e1e2e", "#cba6f7", "#fab387"] },
-  { id: "gruvbox", name: "Gruvbox", tagline: "Warm espresso & burnt orange", swatches: ["#282828", "#fe8019", "#fabd2f"] },
-  { id: "dracula", name: "Dracula", tagline: "Vampire slate, orchid & pink", swatches: ["#282a36", "#bd93f9", "#ff79c6"] },
-  { id: "sunset", name: "Outrun", tagline: "Twilight plum & molten gold", swatches: ["#1a0f28", "#ff6b35", "#ffd166"] },
-  { id: "nord", name: "Nordic", tagline: "Polar slate & aurora ice", swatches: ["#2e3440", "#88c0d0", "#a3be8c"] },
-  { id: "matrix", name: "Matrix CRT", tagline: "Phosphor green & acid lime", swatches: ["#030f07", "#00ff66", "#ccff00"] },
+  { id: "obsidian", name: "Graphite", tagline: "Gallery chalk & carbon", swatches: ["#f8f8f7", "#141413", "#0c0d10"] },
+  { id: "bordeaux", name: "Bordeaux", tagline: "Fine wine, oxblood & cream", swatches: ["#f7f1ea", "#721c2c", "#160b0f"] },
+  { id: "matcha", name: "Matcha", tagline: "Kyoto forest & washi paper", swatches: ["#f2f2e8", "#2b593f", "#0e1511"] },
+  { id: "prussian", name: "Prussian", tagline: "Maritime ink, brass & cotton", swatches: ["#f2f4f7", "#1b3b6f", "#0d1421"] },
+  { id: "terracotta", name: "Terracotta", tagline: "Tuscan sienna & limestone", swatches: ["#f6efe8", "#a64226", "#17110e"] },
+  { id: "espresso", name: "Espresso", tagline: "Cognac leather & parchment", swatches: ["#f4ede2", "#8a4b16", "#140f0b"] },
+  { id: "aubergine", name: "Aubergine", tagline: "Imperial fig & alabaster", swatches: ["#f5f2f7", "#5c2d6e", "#140e1a"] },
+  { id: "slate", name: "Verdigris", tagline: "Petrol teal, copper & mist", swatches: ["#eff4f4", "#1b5e63", "#0d1618"] },
 ];
 
 const LEGACY_MAP: Record<string, PaletteId> = {
-  cobalt: "tokyo",
-  amber: "gruvbox",
-  emerald: "matrix",
-  rose: "sunset",
-  violet: "dracula",
+  cobalt: "prussian",
+  tokyo: "prussian",
+  amber: "espresso",
+  gruvbox: "espresso",
+  emerald: "matcha",
+  matrix: "matcha",
+  rose: "bordeaux",
+  sunset: "terracotta",
+  violet: "aubergine",
+  dracula: "aubergine",
+  catppuccin: "aubergine",
+  cyber: "bordeaux",
+  nord: "slate",
 };
 
 export function normalizePalette(value: string | undefined | null): PaletteId {
