@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../lib/clipboard";
-import { getFontPreset } from "../lib/fonts";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
 
 const POLL_BUSY_MS = 150;
 const POLL_IDLE_MS = 2500;
+const STREAM_MS_KEY = "oai_axon_stream_ms_v1";
 const MAX_CACHED_WORKSPACES = 24;
 const PERSIST_PREFIX = "axon_snap_v1_";
 
@@ -102,21 +102,18 @@ export function AxonFrame({
   project,
   agentId,
   dark,
-  fontId,
   sidebarOpen,
   onOpenThread,
 }: {
   project: Project;
   agentId: string;
   dark: boolean;
-  fontId: string;
   sidebarOpen: boolean;
   onOpenThread: (projectId: string, agentId: string) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const darkRef = useRef(dark);
-  const fontIdRef = useRef(fontId);
   const sidebarOpenRef = useRef(sidebarOpen);
   const loadedVersion = useRef("");
   const onOpenThreadRef = useRef(onOpenThread);
@@ -124,7 +121,6 @@ export function AxonFrame({
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
   darkRef.current = dark;
-  fontIdRef.current = fontId;
   sidebarOpenRef.current = sidebarOpen;
   onOpenThreadRef.current = onOpenThread;
 
@@ -167,11 +163,6 @@ export function AxonFrame({
   }, [sidebarOpen]);
 
   useEffect(() => {
-    const preset = getFontPreset(fontId);
-    frameRef.current?.contentWindow?.postMessage({ type: "font", family: preset.family, href: preset.href, weight: preset.weight }, "*");
-  }, [fontId]);
-
-  useEffect(() => {
     let stopped = false;
     const send = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
 
@@ -198,12 +189,20 @@ export function AxonFrame({
 
     let polling = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let busyPollMs = (() => {
+      try {
+        const raw = Number(localStorage.getItem(STREAM_MS_KEY) || POLL_BUSY_MS);
+        return Number.isFinite(raw) ? Math.min(1000, Math.max(POLL_BUSY_MS, raw)) : POLL_BUSY_MS;
+      } catch {
+        return POLL_BUSY_MS;
+      }
+    })();
 
     const schedule = () => {
       if (stopped) return;
       if (timer) clearTimeout(timer);
       if (document.visibilityState !== "visible") return;
-      timer = setTimeout(poll, busy ? POLL_BUSY_MS : POLL_IDLE_MS);
+      timer = setTimeout(poll, busy ? busyPollMs : POLL_IDLE_MS);
     };
 
     function apply(payload: Payload) {
@@ -354,8 +353,6 @@ export function AxonFrame({
         if (!shown) revision = -1;
         send({ type: "theme", isDark: darkRef.current });
         send({ type: "hostChrome", sidebarOpen: sidebarOpenRef.current });
-        const preset = getFontPreset(fontIdRef.current);
-        send({ type: "font", family: preset.family, href: preset.href, weight: preset.weight });
         send({ type: "dictationState", recording: false, disabled: !SpeechRec, host: true });
         send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
         if (shown) {
@@ -375,6 +372,13 @@ export function AxonFrame({
       if (incoming?.type === "dictationAbort") { stopDictation(false); return; }
       if (incoming?.type === "dictationChunk") { return; }
       if (incoming?.type === "reloadWindow") { location.reload(); return; }
+      if (incoming?.type === "setStreamCadence") {
+        const ms = Number(incoming.ms);
+        busyPollMs = Number.isFinite(ms) ? Math.min(1000, Math.max(POLL_BUSY_MS, ms)) : POLL_BUSY_MS;
+        try { localStorage.setItem(STREAM_MS_KEY, String(busyPollMs)); } catch { /* ignore */ }
+        schedule();
+        return;
+      }
       if (incoming?.type === "webviewError") {
         console.error("[axon-webview]", incoming.message);
         return;

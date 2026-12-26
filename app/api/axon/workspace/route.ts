@@ -40,6 +40,8 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const projectId = params.get("projectId")?.trim() || "";
     const runtime = await resolveRuntime(projectId, params.get("agentId")?.trim() || "main");
+    // Warm the real Axon binary in the background so model/provider/session metadata populate immediately.
+    if (!runtime.isAlive) void runtime.start().catch(() => undefined);
     const since = Number(params.get("since") ?? -1);
     const have = Number(params.get("have") ?? 0);
     return reply(request, { ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });

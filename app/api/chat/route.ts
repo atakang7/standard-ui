@@ -1,5 +1,5 @@
 import type { ChatMessage } from "../../../lib/types";
-import { chatSessions } from "../_lib/chat-sessions";
+import { getChatStore } from "../_lib/chat-sessions";
 import { streamChat, type ChatTurn } from "../_lib/openrouter";
 import { titleFrom } from "../_lib/session-store";
 
@@ -8,10 +8,11 @@ export const runtime = "nodejs";
 
 /** One turn of a plain chat: the model's answer, streamed as NDJSON and stored when it ends. */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { model?: string; sessionId?: string; prompt?: string };
+  const body = (await request.json().catch(() => ({}))) as { model?: string; sessionId?: string; prompt?: string; backend?: string };
   const model = String(body.model || "").trim();
   const prompt = String(body.prompt || "").trim();
   if (!model || !prompt) return Response.json({ error: "Model and prompt are required." }, { status: 400 });
+  const store = getChatStore(body.backend);
 
   const message = (role: ChatMessage["role"], rest: Partial<ChatMessage>): ChatMessage => ({
     id: `${role[0]}-${Date.now().toString(36)}`,
@@ -21,8 +22,8 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
   });
 
-  const known = (body.sessionId && (await chatSessions.get(body.sessionId))) || (await chatSessions.create(titleFrom(prompt)));
-  const session = await chatSessions.save({ ...known, messages: [...known.messages, message("user", { content: prompt })] });
+  const known = (body.sessionId && (await store.get(body.sessionId))) || (await store.create(titleFrom(prompt)));
+  const session = await store.save({ ...known, messages: [...known.messages, message("user", { content: prompt })] });
   const turns: ChatTurn[] = session.messages.filter((item) => item.content.trim()).map(({ role, content }) => ({ role, content }));
 
   const stopped = new AbortController();
@@ -55,10 +56,10 @@ export async function POST(request: Request) {
       }
       if (error) emit({ type: "error", message: error });
       // Deleted while the model was writing: leave it deleted.
-      const latest = await chatSessions.get(session.id);
+      const latest = await store.get(session.id).catch(() => null);
       if (latest) {
         const answer = message("assistant", { content, thinking: thinking || undefined, error: error || undefined });
-        await chatSessions.save({ ...latest, messages: [...latest.messages, answer] }).catch(() => undefined);
+        await store.save({ ...latest, messages: [...latest.messages, answer] }).catch(() => undefined);
       }
       try {
         controller.close();

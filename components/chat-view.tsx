@@ -21,8 +21,16 @@ type StreamEvent =
   | { type: "text"; text: string }
   | { type: "error"; message: string };
 
-/** A plain chat with one model. It is stored with its first message, so there are no empty chats. */
-export function ChatView({ sessionId, onSession }: { sessionId?: string; onSession: (id: string) => void }) {
+/** A plain chat with any OpenRouter model, stored in Local (default) or ClickHouse. */
+export function ChatView({
+  sessionId,
+  backend = "local",
+  onSession,
+}: {
+  sessionId?: string;
+  backend?: "local" | "clickhouse";
+  onSession: (id: string) => void;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [live, setLive] = useState<ChatMessage | null>(null);
   const [model, setModel] = useState("");
@@ -39,7 +47,7 @@ export function ChatView({ sessionId, onSession }: { sessionId?: string; onSessi
     let timer: ReturnType<typeof setTimeout> | undefined;
     let left = false;
     const load = () =>
-      api<{ session: { messages: ChatMessage[] } }>(`/standard-ui/api/chat/sessions?id=${encodeURIComponent(sessionId)}`)
+      api<{ session: { messages: ChatMessage[] } }>(`/standard-ui/api/chat/sessions?id=${encodeURIComponent(sessionId)}&backend=${backend}`)
         .then(({ session: { messages: stored } }) => {
           if (left) return;
           setMessages(stored);
@@ -61,7 +69,7 @@ export function ChatView({ sessionId, onSession }: { sessionId?: string; onSessi
       clearTimeout(timer);
       session.current = undefined;
     };
-  }, [sessionId]);
+  }, [sessionId, backend]);
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
@@ -76,7 +84,7 @@ export function ChatView({ sessionId, onSession }: { sessionId?: string; onSessi
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      await streamLines<StreamEvent>("/standard-ui/api/chat", { model, sessionId: session.current, prompt }, controller.signal, (event) => {
+      await streamLines<StreamEvent>("/standard-ui/api/chat", { model, sessionId: session.current, prompt, backend }, controller.signal, (event) => {
         if (event.type === "session") {
           session.current = event.id;
           onSession(event.id);
