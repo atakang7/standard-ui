@@ -43,6 +43,7 @@
     if (msg.type === "theme" && document.body) {
       document.body.classList.toggle("vscode-dark", Boolean(msg.isDark));
       document.body.classList.toggle("vscode-light", !msg.isDark);
+      if (typeof msg.palette === "string") document.body.dataset.palette = msg.palette;
     }
   });
 

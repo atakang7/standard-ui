@@ -2,6 +2,7 @@ import "./globals.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { ErrorReporter } from "../components/error-reporter";
+import { normalizePalette, PALETTE_KEY } from "../lib/palettes";
 
 export const metadata = {
   title: "OAI",
@@ -24,11 +25,12 @@ function resolveServerMode(mode: AppearanceMode): ResolvedMode {
   return mode === "light" ? "light" : "dark";
 }
 
-function createThemeBootstrapScript(serverMode: AppearanceMode) {
+function createThemeBootstrapScript(serverMode: AppearanceMode, serverPalette: string) {
   return `
 (() => {
   try {
     const key = ${JSON.stringify(APPEARANCE_MODE_KEY)};
+    const pKey = ${JSON.stringify(PALETTE_KEY)};
     const serverMode = ${JSON.stringify(serverMode)};
     const rawMode = window.localStorage.getItem(key);
     const mode =
@@ -43,23 +45,30 @@ function createThemeBootstrapScript(serverMode: AppearanceMode) {
     document.documentElement.dataset.colorMode = resolvedMode;
     document.documentElement.style.colorScheme = resolvedMode;
     document.cookie = key + "=" + mode + "; Path=/; Max-Age=31536000; SameSite=Lax";
+    const savedPalette = window.localStorage.getItem(pKey) || ${JSON.stringify(serverPalette)};
+    document.documentElement.dataset.palette = savedPalette;
+    document.cookie = pKey + "=" + savedPalette + "; Path=/; Max-Age=31536000; SameSite=Lax";
   } catch {
     document.documentElement.dataset.colorMode = "dark";
     document.documentElement.style.colorScheme = "dark";
+    document.documentElement.dataset.palette = "obsidian";
   }
 })();
 `;
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const storedMode = normalizeAppearanceMode(cookies().get(APPEARANCE_MODE_KEY)?.value);
+  const cookieStore = cookies();
+  const storedMode = normalizeAppearanceMode(cookieStore.get(APPEARANCE_MODE_KEY)?.value);
   const initialResolvedMode = resolveServerMode(storedMode);
-  const themeBootstrapScript = createThemeBootstrapScript(storedMode);
+  const initialPalette = normalizePalette(cookieStore.get(PALETTE_KEY)?.value);
+  const themeBootstrapScript = createThemeBootstrapScript(storedMode, initialPalette);
 
   return (
     <html
       lang="en"
       data-color-mode={initialResolvedMode}
+      data-palette={initialPalette}
       style={{ colorScheme: initialResolvedMode }}
       suppressHydrationWarning
     >

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, post } from "../lib/api";
+import { normalizePalette, PALETTE_KEY, type PaletteId } from "../lib/palettes";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { SidebarIcon } from "./icons";
 import { AxonFrame } from "./axon-frame";
@@ -59,6 +60,7 @@ export function Shell() {
   const [view, setView] = useState<View | null>(null);
   const [viewKey, setViewKey] = useState(0);
   const [dark, setDark] = useState(false);
+  const [palette, setPalette] = useState<PaletteId>("obsidian");
   const [chatBackend, setChatBackend] = useState<ChatBackend>("local");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [error, setError] = useState("");
@@ -123,6 +125,7 @@ export function Shell() {
 
   useEffect(() => {
     setDark(document.documentElement.dataset.colorMode === "dark");
+    setPalette(normalizePalette(document.documentElement.dataset.palette || localStorage.getItem(PALETTE_KEY)));
     setProjectUsed(readProjectUsed());
     const savedBackend: ChatBackend = localStorage.getItem(CHAT_BACKEND_KEY) === "clickhouse" ? "clickhouse" : "local";
     setChatBackend(savedBackend);
@@ -212,6 +215,13 @@ export function Shell() {
     setDark(!dark);
   }
 
+  function selectPalette(next: PaletteId) {
+    document.documentElement.dataset.palette = next;
+    localStorage.setItem(PALETTE_KEY, next);
+    document.cookie = `${PALETTE_KEY}=${next}; path=/; max-age=31536000`;
+    setPalette(next);
+  }
+
   const project = view?.kind === "session" ? projects.find((item) => item.id === view.projectId) : undefined;
   const open = project ? threads[project.id] ?? [] : [];
   const wanted = (view?.kind === "session" && view.agentId) || "main";
@@ -242,6 +252,8 @@ export function Shell() {
           chatBackend={chatBackend}
           onSelectChatBackend={selectChatBackend}
           dark={dark}
+          palette={palette}
+          onSelectPalette={selectPalette}
           onView={(next) => {
             setView(next);
             setViewKey((key) => key + 1);
@@ -278,7 +290,7 @@ export function Shell() {
         ) : null}
 
         {project ? (
-          <AxonFrame project={project} agentId={agentId} dark={dark} sidebarOpen={sidebarOpen} onOpenThread={openThread} />
+          <AxonFrame project={project} agentId={agentId} dark={dark} palette={palette} sidebarOpen={sidebarOpen} onOpenThread={openThread} />
         ) : view?.kind === "chat" ? (
           <ChatView
             key={`c-${chatBackend}-${viewKey}`}

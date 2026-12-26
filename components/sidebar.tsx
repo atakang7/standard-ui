@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PALETTES, type PaletteId } from "../lib/palettes";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { ChevronIcon, CloseIcon, FolderIcon, MoonIcon, OaiLogo, PlusIcon, SearchIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
 
@@ -18,6 +19,8 @@ type SidebarProps = {
   chatBackend: "local" | "clickhouse";
   onSelectChatBackend: (backend: "local" | "clickhouse") => void;
   dark: boolean;
+  palette: PaletteId;
+  onSelectPalette: (palette: PaletteId) => void;
   onView: (view: View) => void;
   onNewThread: (projectId: string) => void;
   onCloseThread: (projectId: string, agentId: string) => void;
@@ -29,7 +32,7 @@ type SidebarProps = {
 
 const rowBase = "group flex h-[30px] w-full items-center gap-2 border-l-2 border-transparent px-3 text-left text-[13.5px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
-const rowActive = "border-l-[var(--fg)] bg-[var(--active)] text-[var(--fg)] font-semibold";
+const rowActive = "border-l-[var(--accent)] bg-[var(--active)] text-[var(--fg)] font-semibold";
 const rowAction = "rounded-[3px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
@@ -104,7 +107,7 @@ export function Sidebar(props: SidebarProps) {
     <aside className="flex h-full w-[248px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
       <div className="flex h-[44px] items-center justify-between border-b border-[var(--line)] px-3.5">
         <span className="inline-flex items-center gap-1.5 text-[16px] font-bold tracking-[-0.04em] text-[var(--fg)] uppercase">
-          <OaiLogo size={20} className="shrink-0 text-[var(--fg)]" />
+          <OaiLogo size={20} className="shrink-0 text-[var(--accent)]" />
           <span>OAI</span>
         </span>
         <div className="flex items-center gap-0.5">
@@ -329,12 +332,12 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
-      <div className="flex h-[38px] items-center justify-between border-t border-[var(--line)] px-2.5">
+      <div className="flex h-[38px] items-center justify-between gap-2 border-t border-[var(--line)] px-2.5">
         <div className="flex items-center rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] p-0.5 font-[family-name:var(--font-code)] text-[10.5px]">
           <button
             type="button"
             onClick={() => props.onSelectChatBackend("local")}
-            className={`rounded-[3px] px-2 py-0.5 ${props.chatBackend === "local" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
+            className={`rounded-[3px] px-1.5 py-0.5 ${props.chatBackend === "local" ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
             title="Local chat storage (default)"
           >
             Local
@@ -342,21 +345,40 @@ export function Sidebar(props: SidebarProps) {
           <button
             type="button"
             onClick={() => props.onSelectChatBackend("clickhouse")}
-            className={`rounded-[3px] px-2 py-0.5 ${props.chatBackend === "clickhouse" ? "bg-[var(--fg)] font-semibold text-[var(--canvas)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
+            className={`rounded-[3px] px-1.5 py-0.5 ${props.chatBackend === "clickhouse" ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
             title="ClickHouse chat storage"
           >
             CH
           </button>
         </div>
 
+        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Color palette">
+          {PALETTES.map((p) => {
+            const active = props.palette === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={p.name}
+                title={p.name}
+                onClick={() => props.onSelectPalette(p.id)}
+                style={{ backgroundColor: p.swatch }}
+                className={`h-[10px] w-[10px] rounded-[2.5px] ${active ? "ring-1 ring-[var(--fg)] ring-offset-2 ring-offset-[var(--rail)]" : "opacity-65 hover:opacity-100"}`}
+              />
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={props.onToggleTheme}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Toggle theme"
           title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
         >
-          {props.dark ? <SunIcon size={17} /> : <MoonIcon size={17} />}
+          {props.dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
         </button>
       </div>
     </aside>

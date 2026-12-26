@@ -107,18 +107,21 @@ export function AxonFrame({
   project,
   agentId,
   dark,
+  palette = "obsidian",
   sidebarOpen,
   onOpenThread,
 }: {
   project: Project;
   agentId: string;
   dark: boolean;
+  palette?: string;
   sidebarOpen: boolean;
   onOpenThread: (projectId: string, agentId: string) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const darkRef = useRef(dark);
+  const paletteRef = useRef(palette);
   const sidebarOpenRef = useRef(sidebarOpen);
   const loadedVersion = useRef("");
   const onOpenThreadRef = useRef(onOpenThread);
@@ -126,6 +129,7 @@ export function AxonFrame({
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
   darkRef.current = dark;
+  paletteRef.current = palette;
   sidebarOpenRef.current = sidebarOpen;
   onOpenThreadRef.current = onOpenThread;
 
@@ -156,12 +160,12 @@ export function AxonFrame({
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0b0c0e" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
-<body class="vscode-${mode}${sidebarCls}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(assets.js)}</body></html>`;
+<body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets]);
 
   useEffect(() => {
-    frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark }, "*");
-  }, [dark]);
+    frameRef.current?.contentWindow?.postMessage({ type: "theme", isDark: dark, palette }, "*");
+  }, [dark, palette]);
 
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage({ type: "hostChrome", sidebarOpen }, "*");
@@ -362,7 +366,7 @@ export function AxonFrame({
       if (incoming?.type === "ready") {
         ready.current = true;
         if (!shown) revision = -1;
-        send({ type: "theme", isDark: darkRef.current });
+        send({ type: "theme", isDark: darkRef.current, palette: paletteRef.current });
         send({ type: "hostChrome", sidebarOpen: sidebarOpenRef.current });
         send({ type: "dictationState", recording: false, disabled: !SpeechRec, host: true });
         send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
