@@ -39,3 +39,21 @@ export const CopyIcon = make(<><rect x="9" y="9" width="12" height="12" rx="2" /
 export const CheckIcon = make(<path d="m5 12 5 5L20 7" />);
 export const SlidersIcon = make(<><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>);
 export const GlobeIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>);
+
+/** Geometric OAI emblem: chamfered O frame + A apex + I core. */
+export function OaiLogo({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <rect x="2.25" y="2.25" width="19.5" height="19.5" rx="4.5" stroke="currentColor" strokeWidth="2.1" />
+      <path d="M7.5 16.5 12 7l4.5 9.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="10.9" y="13.2" width="2.2" height="3.6" rx="0.8" fill="currentColor" />
+    </svg>
+  );
+}

@@ -380,6 +380,57 @@ export function ChatView({
         placeholder={turns.length ? "Reply…" : `Message ${modelMeta ? shortModelName(modelMeta.name) : model.split("/").pop()}…`}
         onSend={send}
         onStop={stop}
+        left={
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => updateSettings({ webSearch: !settings.webSearch })}
+              className={`inline-flex h-6 items-center gap-1 rounded-[4px] border px-1.5 font-[family-name:var(--font-code)] text-[10.5px] ${
+                settings.webSearch
+                  ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                  : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              }`}
+              title="Toggle OpenRouter Web Search (:online)"
+            >
+              <GlobeIcon size={12} />
+              <span>Web</span>
+            </button>
+            {showQuickThink ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const order: Array<NonNullable<OpenRouterSettings["reasoningEffort"]>> = ["", "low", "medium", "high", "max", "none"];
+                  const idx = order.indexOf(settings.reasoningEffort ?? "");
+                  updateSettings({ reasoningEffort: order[(idx + 1) % order.length] });
+                }}
+                className={`inline-flex h-6 items-center rounded-[4px] border px-1.5 font-[family-name:var(--font-code)] text-[10.5px] ${
+                  settings.reasoningEffort
+                    ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                    : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+                }`}
+                title="Cycle reasoning effort (Auto → Low → Med → High → Max → Off)"
+              >
+                Think{settings.reasoningEffort ? `: ${settings.reasoningEffort}` : ""}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => setControlsOpen((open) => !open)}
+              className={`inline-flex h-6 items-center gap-1 rounded-[4px] border px-1.5 font-[family-name:var(--font-code)] text-[10.5px] ${
+                activeCount > 0
+                  ? "border-[var(--line-strong)] bg-[var(--canvas)] font-semibold text-[var(--fg)]"
+                  : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              }`}
+              title="OpenRouter parameters (sampling, routing, system prompt)"
+            >
+              <SlidersIcon size={12} />
+              <span>{activeCount > 0 ? `${activeCount} active` : "Tune"}</span>
+            </button>
+          </>
+        }
       />
       {telemetryStrip}
     </div>

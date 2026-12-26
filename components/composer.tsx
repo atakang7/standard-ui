@@ -13,7 +13,7 @@ type ComposerProps = {
   right?: ReactNode;
 };
 
-/** Pill composer: Enter sends, Shift+Enter breaks the line, Esc interrupts a running turn. */
+/** Precision studio composer: Enter sends, Shift+Enter breaks the line, Esc interrupts a running turn. */
 export function Composer({ busy, disabled, placeholder, onSend, onStop, left, right }: ComposerProps) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -38,17 +38,19 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onStop]);
 
-  const canSend = Boolean(text.trim()) && !busy && !disabled;
+  const trimmed = text.trim();
+  const canSend = Boolean(trimmed) && !busy && !disabled;
+  const estTokens = trimmed.length >= 40 ? Math.ceil(trimmed.length / 4) : 0;
 
   function send() {
     if (!canSend) return;
-    onSend(text.trim());
+    onSend(trimmed);
     setText("");
   }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6">
-      <div className="rounded-[7px] border border-[var(--line-strong)] bg-[var(--raised)] p-2 shadow-[var(--shadow)] focus-within:border-[color-mix(in_srgb,var(--fg)_25%,transparent)]">
+      <div className="overflow-hidden rounded-[9px] border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--shadow)] focus-within:border-[color-mix(in_srgb,var(--fg)_42%,transparent)]">
         <textarea
           ref={ref}
           rows={1}
@@ -62,32 +64,50 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               send();
             }
           }}
-          className="block max-h-[280px] min-h-[42px] w-full resize-none bg-transparent px-2.5 pt-1.5 text-[14px] leading-6 placeholder:text-[var(--subtle)] disabled:opacity-60"
+          className="block max-h-[280px] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-2 pt-3 text-[14.5px] leading-[1.6] text-[var(--fg)] placeholder:text-[var(--subtle)] disabled:opacity-60"
         />
-        <div className="flex items-center gap-1 pt-1">
-          <div className="flex min-w-0 flex-1 items-center gap-1">{left}</div>
-          {right}
-          {busy ? (
-            <button
-              type="button"
-              onClick={onStop}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[var(--fg)] text-[var(--canvas)] hover:opacity-85"
-              aria-label="Stop"
-              title="Stop (Esc)"
-            >
-              <StopIcon size={12} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={send}
-              disabled={!canSend}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[var(--fg)] text-[var(--canvas)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)]"
-              aria-label="Send"
-            >
-              <ArrowUpIcon size={16} strokeWidth={2} />
-            </button>
-          )}
+
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--rail)] px-2.5 py-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">{left}</div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {right}
+            {estTokens > 0 ? (
+              <span
+                className="font-[family-name:var(--font-code)] text-[10.5px] text-[var(--muted)] tabular-nums"
+                title="Estimated prompt tokens"
+              >
+                ~{estTokens >= 1000 ? `${(estTokens / 1000).toFixed(1)}K` : estTokens} tok
+              </span>
+            ) : (
+              <span className="hidden font-[family-name:var(--font-code)] text-[10.5px] text-[var(--subtle)] sm:inline">
+                {busy ? "esc stop" : "↵ send · ⇧↵ line"}
+              </span>
+            )}
+            {busy ? (
+              <button
+                type="button"
+                onClick={onStop}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] bg-[var(--fg)] px-2.5 text-[11.5px] font-semibold text-[var(--canvas)] hover:opacity-85"
+                aria-label="Stop"
+                title="Stop (Esc)"
+              >
+                <StopIcon size={10} />
+                <span>Stop</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={send}
+                disabled={!canSend}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-[var(--fg)] text-[var(--canvas)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)]"
+                aria-label="Send"
+                title="Send (Enter)"
+              >
+                <ArrowUpIcon size={15} strokeWidth={2.1} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
