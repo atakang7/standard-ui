@@ -158,7 +158,7 @@ export function Shell() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="absolute left-2.5 top-[7px] z-20 inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              className="absolute left-2.5 top-[7px] z-20 inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               aria-label="Show sidebar"
               title="Show sidebar"
             >
@@ -166,9 +166,9 @@ export function Shell() {
             </button>
           ) : null
         ) : (
-          <header className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] px-4">
+          <header className="flex h-[42px] shrink-0 items-center gap-2 border-b border-[var(--line)] px-4">
             {!sidebarOpen ? (
-              <button type="button" onClick={() => setSidebarOpen(true)} className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
+              <button type="button" onClick={() => setSidebarOpen(true)} className="p-1.5 text-[var(--muted)] hover:bg-[var(--hover)]" aria-label="Show sidebar">
                 <SidebarIcon size={16} />
               </button>
             ) : null}
@@ -179,7 +179,7 @@ export function Shell() {
         )}
 
         {error ? (
-          <button type="button" onClick={() => setError("")} className="mx-auto my-2 rounded-md bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
+          <button type="button" onClick={() => setError("")} className="mx-auto my-2 border border-[var(--err)] bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
             {error}
           </button>
         ) : null}

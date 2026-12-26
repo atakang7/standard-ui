@@ -84,7 +84,7 @@ export function AxonFrame({
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0c0d10" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#09090b" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
 <body class="vscode-${mode}${sidebarCls}">${script(`window.axonSavedState=${savedState(project.id, agentId).replace(/</g, "\\u003c")};`)}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets, project.id, agentId]);

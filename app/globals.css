@@ -5,48 +5,48 @@
   --font-code: "Geist Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --canvas: #ffffff;
-  --rail: #f8f9fb;
+  --rail: #fafafa;
   --raised: #ffffff;
-  --hover: rgba(15, 23, 42, 0.045);
-  --active: rgba(15, 23, 42, 0.085);
-  --bubble: #f3f4f7;
-  --code-bg: #f7f8fa;
-  --line: rgba(15, 23, 42, 0.08);
-  --line-strong: rgba(15, 23, 42, 0.16);
-  --fg: #111318;
-  --fg-2: #323741;
-  --muted: #656c7a;
-  --subtle: #949ba8;
-  --accent: #111318;
-  --accent-soft: #f3f4f7;
+  --hover: #f2f3f6;
+  --active: #e9eaee;
+  --bubble: #f5f5f7;
+  --code-bg: #f8f8fa;
+  --line: #e4e5e9;
+  --line-strong: #c4c6ce;
+  --fg: #09090b;
+  --fg-2: #2c2f36;
+  --muted: #5c606a;
+  --subtle: #8c909c;
+  --accent: #09090b;
+  --accent-soft: #f2f3f6;
   --ok: #12924a;
   --err: #d1361f;
   --err-soft: #fdf0ee;
-  --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-  --pop-shadow: 0 18px 44px rgba(15, 23, 42, 0.14);
+  --shadow: none;
+  --pop-shadow: 0 12px 32px rgba(9, 9, 11, 0.14);
 }
 
 html[data-color-mode="dark"] {
-  --canvas: #0c0d10;
-  --rail: #0f1115;
-  --raised: #13151a;
-  --hover: rgba(255, 255, 255, 0.055);
-  --active: rgba(255, 255, 255, 0.1);
-  --bubble: #171a21;
-  --code-bg: #101217;
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --fg: #eef0f4;
-  --fg-2: #c5c9d3;
-  --muted: #8b91a0;
-  --subtle: #5c6270;
-  --accent: #eef0f4;
-  --accent-soft: rgba(255, 255, 255, 0.06);
+  --canvas: #09090b;
+  --rail: #0c0c0f;
+  --raised: #0f1014;
+  --hover: #14151b;
+  --active: #1b1d25;
+  --bubble: #121318;
+  --code-bg: #0d0e12;
+  --line: #1f2128;
+  --line-strong: #323540;
+  --fg: #fafafa;
+  --fg-2: #d4d6dc;
+  --muted: #8e929b;
+  --subtle: #5a5e68;
+  --accent: #fafafa;
+  --accent-soft: #14151b;
   --ok: #34d378;
   --err: #f8614d;
   --err-soft: rgba(248, 97, 77, 0.12);
-  --shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
-  --pop-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  --shadow: none;
+  --pop-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
 * {

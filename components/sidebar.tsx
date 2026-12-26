@@ -24,10 +24,10 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] transition-colors";
+const rowBase = "group flex h-8 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-[13px] transition-colors";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
-const rowActive = "bg-[var(--active)] text-[var(--fg)] font-medium";
-const rowAction = "rounded p-1 text-[var(--muted)] opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
+const rowActive = "border-l-[var(--fg)] bg-[var(--active)] text-[var(--fg)] font-medium";
+const rowAction = "p-1 text-[var(--muted)] opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
 const matches = (project: Project, repo: GitHubRepo) => samePath(project.path, repo.localPath) || project.name.toLowerCase() === repo.name.toLowerCase();
@@ -47,7 +47,7 @@ const THREAD_STATE = {
 
 function StatusDot({ status }: { status: Thread["status"] }) {
   const { dot, label } = THREAD_STATE[status];
-  return <span title={label} role="img" aria-label={label} className={`h-[6px] w-[6px] shrink-0 rounded-full ${dot}`} />;
+  return <span title={label} role="img" aria-label={label} className={`h-[6px] w-[6px] shrink-0 ${dot}`} />;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -74,12 +74,12 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="flex h-full w-[244px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
-      <div className="flex h-11 items-center justify-between px-3.5">
-        <span className="text-[13px] font-semibold tracking-tight text-[var(--fg)]">Axon</span>
+      <div className="flex h-[42px] items-center justify-between border-b border-[var(--line)] px-3.5">
+        <span className="font-[family-name:var(--font-code)] text-[12px] font-semibold tracking-[0.08em] text-[var(--fg)] uppercase">Axon</span>
         <button
           type="button"
           onClick={props.onCollapse}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Hide sidebar"
           title="Hide sidebar"
         >
@@ -87,10 +87,10 @@ export function Sidebar(props: SidebarProps) {
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <div className="flex h-7 items-center justify-between px-2 pt-1 text-[11px] font-medium tracking-wide text-[var(--subtle)] uppercase">
+      <div className="min-h-0 flex-1 overflow-y-auto px-0 pb-3">
+        <div className="flex h-7 items-center justify-between px-3.5 pt-2 text-[10.5px] font-semibold tracking-[0.08em] text-[var(--subtle)] uppercase">
           <span>Projects</span>
-          <span className="font-normal tabular-nums">{projects.length}</span>
+          <span className="font-[family-name:var(--font-code)] font-normal tabular-nums">{projects.length}</span>
         </div>
 
         <div className="mt-0.5 flex flex-col gap-0.5">
@@ -164,17 +164,17 @@ export function Sidebar(props: SidebarProps) {
             <button
               type="button"
               onClick={() => setReposOpen((open) => !open)}
-              className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-[12px] font-medium text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              className="flex h-7 w-full items-center gap-1.5 px-3 text-left text-[11px] font-semibold tracking-[0.06em] text-[var(--muted)] uppercase transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               aria-expanded={reposOpen}
             >
               <ChevronIcon size={12} className={`transition-transform ${reposOpen ? "" : "-rotate-90"}`} />
               <span className="flex-1">GitHub repos</span>
-              <span className="text-[11px] text-[var(--subtle)] tabular-nums">{remoteRepos.length}</span>
+              <span className="font-[family-name:var(--font-code)] text-[11px] font-normal text-[var(--subtle)] tabular-nums">{remoteRepos.length}</span>
             </button>
 
             {reposOpen ? (
               <div className="mt-1.5 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--canvas)] px-2">
+                <div className="mx-2.5 flex items-center gap-1.5 border border-[var(--line-strong)] bg-[var(--canvas)] px-2">
                   <SearchIcon size={12} className="shrink-0 text-[var(--subtle)]" />
                   <input
                     value={repoQuery}
@@ -240,7 +240,7 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
-      <div className="flex h-10 items-center justify-between border-t border-[var(--line)] px-2.5">
+      <div className="flex h-10 items-center justify-between border-t border-[var(--line)] px-2">
         <div className="flex items-center gap-0.5">
           <button
             type="button"
@@ -248,7 +248,7 @@ export function Sidebar(props: SidebarProps) {
               setOtherOpen(true);
               props.onView({ kind: "chat" });
             }}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] transition ${view.kind === "chat" ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+            className={`inline-flex h-7 items-center gap-1.5 px-2 text-[12px] transition ${view.kind === "chat" ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
             title="Quick chat (no project)"
           >
             <PlusIcon size={13} />
@@ -260,7 +260,7 @@ export function Sidebar(props: SidebarProps) {
               setOtherOpen(true);
               props.onView({ kind: "orchestrator" });
             }}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition ${view.kind === "orchestrator" ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
+            className={`inline-flex h-7 w-7 items-center justify-center transition ${view.kind === "orchestrator" ? "bg-[var(--active)] text-[var(--fg)]" : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"}`}
             title="Orchestrator"
             aria-label="Orchestrator"
           >
@@ -271,7 +271,7 @@ export function Sidebar(props: SidebarProps) {
         <button
           type="button"
           onClick={props.onToggleTheme}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="inline-flex h-7 w-7 items-center justify-center text-[var(--muted)] transition hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Toggle theme"
           title={props.dark ? "Switch to light theme" : "Switch to dark theme"}
         >
