@@ -210,21 +210,42 @@ export function StatusLine({ busy, status }: { busy: boolean; status?: string })
 }
 
 export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boolean; status?: string }) {
-  const endRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const lastTop = useRef(0);
+  const programmatic = useRef(false);
 
   useEffect(() => {
-    if (pinned.current) endRef.current?.scrollIntoView({ block: "end" });
-  });
+    const el = scrollerRef.current;
+    if (!el || !pinned.current) return;
+    programmatic.current = true;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+  }, [turns, busy]);
 
   return (
     <div
       ref={scrollerRef}
-      className="min-h-0 flex-1 overflow-y-auto"
+      style={{ overflowAnchor: "none" }}
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      onWheel={(e) => {
+        if (e.deltaY < 0) pinned.current = false;
+      }}
+      onTouchMove={() => {
+        pinned.current = false;
+      }}
       onScroll={(event) => {
         const el = event.currentTarget;
-        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        const top = el.scrollTop;
+        if (programmatic.current) {
+          programmatic.current = false;
+          lastTop.current = top;
+          return;
+        }
+        const atBottom = el.scrollHeight - top - el.clientHeight <= 24;
+        if (top < lastTop.current - 2 && !atBottom) pinned.current = false;
+        else if (atBottom) pinned.current = true;
+        lastTop.current = top;
       }}
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-6 pb-6 pt-8">
@@ -238,7 +259,6 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
           ),
         )}
         <StatusLine busy={busy} status={status} />
-        <div ref={endRef} />
       </div>
     </div>
   );

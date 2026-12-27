@@ -31,6 +31,83 @@ let pageBuild = "";
 /** In-memory LRU snapshot cache across project & thread switches: 0ms instant hydration. */
 const workspaceCache = new Map<string, CachedWorkspace>();
 
+/** Fast bounded LRU cache for decoded image data URLs (survives project switches & DOM rebuilds). */
+const MAX_IMAGE_CACHE = 64;
+const imageDataCache = new Map<string, string>();
+const inFlightImages = new Map<string, Promise<string>>();
+
+function getCachedImage(key: string): string | undefined {
+  const hit = imageDataCache.get(key);
+  if (!hit) return undefined;
+  imageDataCache.delete(key);
+  imageDataCache.set(key, hit);
+  return hit;
+}
+
+function setCachedImage(key: string, dataUrl: string) {
+  if (!dataUrl) return;
+  imageDataCache.delete(key);
+  imageDataCache.set(key, dataUrl);
+  while (imageDataCache.size > MAX_IMAGE_CACHE) {
+    const oldest = imageDataCache.keys().next().value;
+    if (oldest) imageDataCache.delete(oldest);
+    else break;
+  }
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(reader.error || new Error("FileReader failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function fetchAxonImage(projectId: string, agentId: string, filePath: string, key: string): Promise<string> {
+  const cacheKey = key || `${projectId}:${filePath}`;
+  const hit = getCachedImage(cacheKey);
+  if (hit) return Promise.resolve(hit);
+  const pending = inFlightImages.get(cacheKey);
+  if (pending) return pending;
+  const url = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(projectId)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(filePath)}&open=1`;
+  const promise = fetch(url)
+    .then((r) => (r.ok ? r.blob() : null))
+    .then((blob) => (blob && blob.size > 0 ? blobToDataUrl(blob) : ""))
+    .then((dataUrl) => {
+      if (dataUrl) setCachedImage(cacheKey, dataUrl);
+      return dataUrl;
+    })
+    .catch(() => "")
+    .finally(() => {
+      inFlightImages.delete(cacheKey);
+    });
+  inFlightImages.set(cacheKey, promise);
+  return promise;
+}
+
+/** Rewrite relative /standard-ui/api/axon/preview/... URLs to absolute URLs so srcDoc iframes resolve them. */
+function absolutizePreviewUrls(state: any): any {
+  if (!state || !Array.isArray(state.messages) || typeof window === "undefined") return state;
+  const origin = window.location.origin;
+  let changed = false;
+  const messages = state.messages.map((m: any) => {
+    if (!m || !Array.isArray(m.attachments)) return m;
+    let mChanged = false;
+    const attachments = m.attachments.map((a: any) => {
+      if (a && typeof a.preview === "string" && a.preview.startsWith("/")) {
+        mChanged = true;
+        return { ...a, preview: `${origin}${a.preview}` };
+      }
+      return a;
+    });
+    if (!mChanged) return m;
+    changed = true;
+    return { ...m, attachments };
+  });
+  return changed ? { ...state, messages } : state;
+}
+
 const cacheKeyFor = (projectId: string, agentId: string) => `${projectId}#${agentId}`;
 const savedStateKey = (projectId: string, agentId: string) => `axon_webview_state_${projectId}${agentId === "main" ? "" : `#${agentId}`}`;
 
@@ -244,7 +321,7 @@ export function AxonFrame({
         const historyKey = payload.historyKey || "";
         cached = { key: historyKey, messages };
         const { messagesFrom: _skip, ...rest } = state;
-        shown = { ...rest, messages };
+        shown = absolutizePreviewUrls({ ...rest, messages });
         setCachedWorkspace(project.id, agentId, { revision, historyKey, state: shown });
         send({ type: "hydrate", state: shown });
         if (ready.current && !stopped) setHydrated(true);
@@ -404,6 +481,18 @@ export function AxonFrame({
         } catch {
           // storage full or off: only the draft is lost
         }
+        return;
+      }
+      if (incoming?.type === "loadImage") {
+        const key = String(incoming.key || "");
+        const filePath = String(incoming.path || "");
+        if (!filePath) {
+          send({ type: "image", key, preview: "" });
+          return;
+        }
+        void fetchAxonImage(project.id, agentId, filePath, key).then((preview) => {
+          if (!stopped) send({ type: "image", key, preview });
+        });
         return;
       }
       if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {

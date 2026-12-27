@@ -8,6 +8,8 @@ import { ChevronIcon, CloseIcon, FolderIcon, MoonIcon, OaiLogo, PlusIcon, Search
 export type View = { kind: "session"; projectId: string; agentId?: string } | { kind: "chat"; id?: string };
 
 type SidebarProps = {
+  oaiVersion?: string;
+  oaiBuild?: string;
   view: View | null;
   projects: Project[];
   projectUsed: Record<string, number>;
@@ -108,9 +110,19 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside className="flex h-full w-[248px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)]">
       <div className="flex h-[44px] items-center justify-between border-b border-[var(--line)] px-3.5">
-        <span className="inline-flex items-center gap-1.5 text-[16px] font-bold tracking-[-0.04em] text-[var(--fg)] uppercase">
-          <OaiLogo size={20} className="shrink-0 text-[var(--accent)]" />
-          <span>OAI</span>
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[16px] font-bold tracking-[-0.04em] text-[var(--fg)] uppercase">
+            <OaiLogo size={20} className="shrink-0 text-[var(--accent)]" />
+            <span>OAI</span>
+          </span>
+          {props.oaiVersion ? (
+            <span
+              className="rounded-[3px] border border-[var(--line)] bg-[var(--canvas)] px-1 py-px font-[family-name:var(--font-code)] text-[10px] font-medium leading-tight text-[var(--muted)] tabular-nums"
+              title={props.oaiBuild ? `OAI ${props.oaiVersion} · build ${props.oaiBuild}` : `OAI ${props.oaiVersion}`}
+            >
+              {props.oaiVersion}
+            </span>
+          ) : null}
         </span>
         <div className="flex items-center gap-0.5">
           <button

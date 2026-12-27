@@ -53,7 +53,7 @@ function applyProjectOrder(list: Project[], order: string[]): Project[] {
 const listChats = (backend: ChatBackend) =>
   api<{ sessions: SessionSummary[] }>(`/standard-ui/api/chat/sessions?backend=${backend}`).then((body) => body.sessions);
 
-export function Shell() {
+export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string; oaiBuild?: string } = {}) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [threads, setThreads] = useState<Record<string, Thread[]>>({});
   const [chats, setChats] = useState<SessionSummary[]>([]);
@@ -244,6 +244,8 @@ export function Shell() {
     <div className="flex h-dvh overflow-hidden bg-[var(--canvas)]">
       {sidebarOpen ? (
         <Sidebar
+          oaiVersion={oaiVersion}
+          oaiBuild={oaiBuild}
           view={view}
           projects={projects}
           projectUsed={projectUsed}
