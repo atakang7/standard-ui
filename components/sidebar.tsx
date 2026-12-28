@@ -34,7 +34,7 @@ type SidebarProps = {
 
 const rowBase = "group mx-2 flex h-[30px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
-const rowActive = "bg-[var(--active)] text-[var(--fg)]";
+const rowActive = "bg-[var(--active)] text-[var(--fg)] light:font-medium";
 const rowAction = "rounded-[6px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
@@ -62,7 +62,7 @@ function StatusMark({ status }: { status: Thread["status"] }) {
 }
 
 function SectionLabel({ children }: { children: string }) {
-  return <div className="flex h-[28px] items-center px-4 text-[12px] text-[var(--muted)]">{children}</div>;
+  return <div className="flex h-[28px] items-center px-4 text-[12px] text-[var(--muted)] light:h-2"><span className="light:sr-only">{children}</span></div>;
 }
 
 const STALE_PROJECT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -124,7 +124,7 @@ export function Sidebar(props: SidebarProps) {
           </span>
           {props.oaiVersion ? (
             <span
-              className="text-[11px] text-[var(--subtle)] tabular-nums"
+              className="text-[11px] text-[var(--subtle)] tabular-nums light:hidden"
               title={props.oaiBuild ? `OAI ${props.oaiVersion} · build ${props.oaiBuild}` : `OAI ${props.oaiVersion}`}
             >
               {props.oaiVersion}
@@ -147,7 +147,7 @@ export function Sidebar(props: SidebarProps) {
       <button
         type="button"
         onClick={() => props.onView({ kind: "chat" })}
-        className={`mx-2 mb-2 mt-1 flex h-[32px] shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] px-2 text-left text-[13px] text-[var(--fg)] ${inChatView && !view?.id ? "bg-[var(--raised)]" : "bg-[color-mix(in_srgb,var(--raised)_65%,transparent)] hover:bg-[var(--raised)]"}`}
+        className={`mx-2 mb-2 mt-1 flex h-[32px] shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] px-2 text-left text-[13px] text-[var(--fg)] light:border-transparent light:font-medium ${inChatView && !view?.id ? "bg-[var(--raised)]" : "bg-[color-mix(in_srgb,var(--raised)_65%,transparent)] hover:bg-[var(--raised)] light:bg-transparent light:hover:bg-[var(--hover)]"}`}
         title="New OpenRouter chat"
       >
         <PlusIcon size={15} />
@@ -297,7 +297,7 @@ export function Sidebar(props: SidebarProps) {
               <ChevronIcon size={14} className={reposOpen ? "" : "-rotate-90"} />
               <FolderIcon size={15} className="shrink-0" />
               <span>More projects</span>
-              <span className="ml-auto text-[11.5px] text-[var(--subtle)] tabular-nums">{collapsedCount}</span>
+              <span className="ml-auto text-[11.5px] text-[var(--subtle)] tabular-nums light:hidden">{collapsedCount}</span>
             </button>
 
             {reposOpen ? (
@@ -386,7 +386,7 @@ export function Sidebar(props: SidebarProps) {
               <span className="h-2.5 w-2.5 rounded-[2px] border border-white/15" style={{ backgroundColor: activePalette.swatches[1] }} />
               <span className="h-2.5 w-2.5 rounded-[2px] border border-white/15" style={{ backgroundColor: activePalette.swatches[2] }} />
             </span>
-            <span className="max-w-[84px] truncate">{activePalette.name}</span>
+            <span className="max-w-[84px] truncate light:sr-only">{activePalette.name}</span>
           </button>
 
           {themeOpen ? (

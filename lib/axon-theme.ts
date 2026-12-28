@@ -22,14 +22,14 @@ body.vscode-dark[data-palette="obsidian"] {
   --ok: #81c995; --err: #f28b82; --shadow-float: 0 12px 36px rgba(0,0,0,.6);
 }
 body.vscode-light[data-palette="obsidian"] {
-  --bg: #faf9f7; --sidebar-bg: #faf9f7; --frame: #faf9f7;
-  --surface-1: #f5f4f1; --surface-2: #efeeeb; --surface-3: #e4e2de;
-  --user-box-bg: #f0efec; --composer-bg: #fff; --composer-border: rgba(28,27,25,.14); --pop: #fff;
-  --line: rgba(28,27,25,.08); --line-strong: rgba(28,27,25,.14); --hover: rgba(28,27,25,.05);
-  --code-bg: #f4f3f0; --inline-code-bg: #f0efec; --code-fg: #2f55b8;
-  --fg: #1c1b19; --fg-2: #3c3a37; --muted: #6b6864; --faint: #77746f;
-  --accent: #1c1b19; --accent-dim: rgba(28,27,25,.07); --focus: #3b6cf6; --send-bg: #1c1b19; --send-fg: #fff;
-  --ok: #188038; --err: #c5221f; --shadow-float: 0 8px 28px rgba(28,27,25,.14);
+  --bg: #fff; --sidebar-bg: #fff; --frame: #fff;
+  --surface-1: #f6f5f3; --surface-2: #efeeeb; --surface-3: #e4e2de;
+  --user-box-bg: #f3f2f0; --composer-bg: #fff; --composer-border: rgba(28,27,25,.2); --pop: #fff;
+  --line: rgba(28,27,25,.08); --line-strong: rgba(28,27,25,.2); --hover: rgba(20,19,17,.05);
+  --code-bg: #f6f5f3; --inline-code-bg: #f3f2f0; --code-fg: #2449a6;
+  --fg: #121110; --fg-2: #2e2c29; --muted: #55524d; --faint: #696660;
+  --accent: #121110; --accent-dim: rgba(20,19,17,.07); --focus: #2a5df0; --send-bg: #121110; --send-fg: #fff;
+  --ok: #137333; --err: #b3261e; --shadow-float: 0 8px 28px rgba(28,27,25,.14);
 }
 .topbar { background: var(--frame, var(--bg)); border-bottom-color: transparent; }
 .title-text { font-weight: 500; font-size: 13px; }
@@ -63,4 +63,19 @@ body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: 8px; }
 .suggestion { margin-top: 6px; border-color: var(--line); font-weight: 400; }
 .suggestion:hover { border-color: var(--line-strong); }
 .panel, .more-menu, .menu { border-radius: 12px; }
+/* Light: ink on white, and only what the eye needs. Details return on hover or when opened. */
+body.vscode-light { --fs-lg: 15px; background-image: none; }
+body.vscode-light .topbar { backdrop-filter: none; }
+body.vscode-light .title-version, body.vscode-light .new-chat-label { display: none; }
+body.vscode-light .user-box { border-color: transparent; box-shadow: none; }
+body.vscode-light .steps > * + *, body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row) { border-top: 0; }
+body.vscode-light :is(.step, .thinking) > summary, body.vscode-light .note-row { min-height: 28px; }
+body.vscode-light .step-name { font-weight: 500; }
+body.vscode-light .thinking:not([open]):not(.live) .thinking-body { visibility: hidden; }
+body.vscode-light :is(.step, .thinking):not([open]) > summary:not(:hover):not(:focus-visible) > .step-chevron { opacity: 0; }
+body.vscode-light .message-actions { opacity: 0; }
+body.vscode-light .turn.assistant:hover .message-actions, body.vscode-light .message-actions:focus-within { opacity: 1; }
+body.vscode-light .thinking:not([open]):not(.live) > summary { min-height: 22px; }
+body.vscode-light .thinking:not([open]):not(.live) > summary:not(:hover):not(:focus-visible) .think-name { opacity: 0; }
+body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), body.vscode-light .steps :is(summary, .step-arg, .step-meta, .step-icon) { opacity: 1; }
 `;

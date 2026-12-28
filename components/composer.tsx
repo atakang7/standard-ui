@@ -64,7 +64,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               send();
             }
           }}
-          className="!outline-none block max-h-[280px] min-h-[46px] w-full resize-none bg-transparent px-4 pb-1.5 pt-3 text-[14px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--muted)] disabled:opacity-60"
+          className="!outline-none block max-h-[280px] min-h-[46px] w-full resize-none bg-transparent px-4 pb-1.5 pt-3 text-[14px] light:text-[15px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--muted)] disabled:opacity-60"
         />
 
         <div className="group/bar flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
@@ -80,7 +80,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
                 ~{estTokens >= 1000 ? `${(estTokens / 1000).toFixed(1)}K` : estTokens} tok
               </span>
             ) : (
-              <span className="hidden font-[family-name:var(--font-code)] text-[10.5px] text-[var(--subtle)] opacity-45 group-hover/bar:opacity-90 sm:inline">
+              <span className="hidden font-[family-name:var(--font-code)] text-[10.5px] text-[var(--subtle)] opacity-45 group-hover/bar:opacity-90 sm:inline light:!hidden">
                 {busy ? "esc stop" : "↵ send · ⇧↵ line"}
               </span>
             )}

@@ -234,7 +234,7 @@ export function AxonFrame({
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#060608" : "#faf9f7"};color-scheme:${mode}}</style>${FONTS}
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#060608" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${AXON_THEME_CSS}</style></head>
 <body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets]);

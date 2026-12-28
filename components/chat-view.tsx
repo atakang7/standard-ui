@@ -255,19 +255,19 @@ export function ChatView({
             onResolve={setModelMeta}
           />
           {title ? (
-            <span className="hidden min-w-0 truncate text-[13px] text-[var(--muted)] lg:inline" title={title}>
+            <span className="hidden min-w-0 truncate text-[13px] text-[var(--muted)] lg:inline light:!hidden" title={title}>
               · {title}
             </span>
           ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-[var(--muted)] tabular-nums">
-          <span className="hidden items-center gap-1.5 xl:inline-flex" title={model}>
+          <span className="hidden items-center gap-1.5 xl:inline-flex light:!hidden" title={model}>
             <span>{providerName}</span>
             {modelMeta?.contextLength ? <><span>·</span><span>{formatContextLabel(modelMeta.contextLength)}</span></> : null}
             {priceText ? <><span>·</span><span>{priceText}</span></> : null}
           </span>
-          <span className="hidden items-center gap-0.5 md:inline-flex">
+          <span className="hidden items-center gap-0.5 md:inline-flex light:!hidden">
             {modelMeta?.supportsReasoning ? <Cap code="R" title="Reasoning" /> : null}
             {hasVision ? <Cap code="V" title="Vision" /> : null}
             {modelMeta?.supportsTools ? <Cap code="T" title="Tools" /> : null}
@@ -282,7 +282,7 @@ export function ChatView({
               disabled={busy}
               value={settings.reasoningEffort ?? ""}
               onChange={(e) => updateSettings({ reasoningEffort: e.target.value as OpenRouterSettings["reasoningEffort"] })}
-              className={`h-7 cursor-pointer rounded-[8px] border px-1.5 text-[11px] ${
+              className={`light:hidden h-7 cursor-pointer rounded-[8px] border px-1.5 text-[11px] ${
                 settings.reasoningEffort
                   ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
                   : "border-transparent bg-[var(--canvas)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
@@ -300,7 +300,7 @@ export function ChatView({
             type="button"
             disabled={busy}
             onClick={() => updateSettings({ webSearch: !settings.webSearch })}
-            className={`inline-flex h-7 items-center gap-1 rounded-[8px] border px-1.5 text-[11px] ${
+            className={`inline-flex h-7 items-center gap-1 rounded-[8px] border px-1.5 text-[11px] light:hidden ${
               settings.webSearch
                 ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
                 : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
@@ -308,14 +308,14 @@ export function ChatView({
             title="Toggle OpenRouter Web Search (:online)"
           >
             <GlobeIcon size={13} />
-            <span className="hidden sm:inline">Web</span>
+            <span className="hidden sm:inline light:!hidden">Web</span>
           </button>
 
           <button
             type="button"
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => setControlsOpen((open) => !open)}
-            className={`inline-flex h-7 items-center gap-1 rounded-[8px] border px-2 text-[11px] ${
+            className={`inline-flex h-7 items-center gap-1 rounded-[8px] border px-2 text-[11px] light:hidden ${
               controlsOpen || activeCount > 0
                 ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
                 : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
@@ -344,7 +344,7 @@ export function ChatView({
 
   // Axon-style quiet single-line footer directly underneath the composer.
   const telemetryStrip = (
-    <div className="mx-auto mt-1.5 flex w-full max-w-3xl items-center justify-between gap-3 px-7 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">
+    <div className="mx-auto mt-1.5 flex w-full max-w-3xl items-center justify-between gap-3 px-7 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums light:opacity-0 light:hover:opacity-100">
       <div className="flex min-w-0 items-center gap-1.5 truncate">
         {stats.hasCost ? <strong className="font-semibold text-[var(--fg)]">{fmtUsd(stats.cost)}</strong> : null}
         {stats.promptTokens || stats.completionTokens ? (
@@ -393,8 +393,8 @@ export function ChatView({
               }`}
               title="Toggle OpenRouter Web Search (:online)"
             >
-              <GlobeIcon size={12} />
-              <span>Web</span>
+              <GlobeIcon size={12} className="light:size-4" />
+              <span className="light:sr-only">Web</span>
             </button>
             {showQuickThink ? (
               <button
@@ -426,8 +426,8 @@ export function ChatView({
               }`}
               title="OpenRouter parameters (sampling, routing, system prompt)"
             >
-              <SlidersIcon size={12} />
-              <span>{activeCount > 0 ? `${activeCount} active` : "Tune"}</span>
+              <SlidersIcon size={12} className="light:size-4" />
+              <span className={activeCount > 0 ? "" : "light:sr-only"}>{activeCount > 0 ? `${activeCount} active` : "Tune"}</span>
             </button>
           </>
         }

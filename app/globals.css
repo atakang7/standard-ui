@@ -1,16 +1,19 @@
 @import "tailwindcss";
 
+/* Light mode says less: labels an icon or position already carries become screen-reader only. */
+@custom-variant light (html[data-color-mode="light"] &);
+
 :root {
   --font-ui: "Google Sans Flex", "Google Sans", "Inter", "Segoe UI", system-ui, sans-serif;
   --font-code: "Google Sans Code", "Cascadia Code", Consolas, ui-monospace, monospace;
 
-  --canvas: #faf9f7; --rail: #f1f0ee; --raised: #ffffff;
-  --hover: rgba(28, 27, 25, 0.05); --active: rgba(28, 27, 25, 0.08);
-  --bubble: #f0efec; --code-bg: #f2f1ee;
-  --line: rgba(28, 27, 25, 0.08); --line-strong: rgba(28, 27, 25, 0.14); --rail-line: var(--line);
-  --fg: #1c1b19; --fg-2: #3c3a37; --muted: #6b6864; --subtle: #77746f;
-  --accent: #1c1b19; --accent-fg: #ffffff; --accent-soft: rgba(28, 27, 25, 0.07);
-  --signal: #3b6cf6; --code-fg: #2f55b8;
+  --canvas: #ffffff; --rail: #f5f4f2; --raised: #ffffff;
+  --hover: rgba(20, 19, 17, 0.05); --active: rgba(20, 19, 17, 0.09);
+  --bubble: #f3f2f0; --code-bg: #f6f5f3;
+  --line: rgba(28, 27, 25, 0.08); --line-strong: rgba(28, 27, 25, 0.2); --rail-line: transparent;
+  --fg: #121110; --fg-2: #2e2c29; --muted: #55524d; --subtle: #696660;
+  --accent: #121110; --accent-fg: #ffffff; --accent-soft: rgba(28, 27, 25, 0.07);
+  --signal: #2a5df0; --code-fg: #2449a6;
   --ok: #188038; --err: #c5221f; --err-soft: rgba(197, 34, 31, 0.08);
   --shadow: 0 1px 3px rgba(28, 27, 25, 0.06);
   --pop-shadow: 0 8px 28px rgba(28, 27, 25, 0.14), 0 1px 3px rgba(28, 27, 25, 0.08);
@@ -305,4 +308,9 @@ html[data-color-mode="dark"] .chat-panel {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--canvas);
+}
+
+/* Light: a step larger, for reading. */
+html[data-color-mode="light"] .prose {
+  font-size: 15px;
 }
