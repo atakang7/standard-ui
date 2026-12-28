@@ -67,6 +67,32 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** The image server is slow: keep asking this long before a picture counts as failed. */
+const IMAGE_TIMEOUT_MS = 120_000;
+const IMAGE_RETRY_MS = 2_000;
+
+/** Axon gives up on a picture after 3 tries 0.9 s apart; give it one try as long as ours. */
+function patientPictures(js: string): string {
+  return js
+    .replace(/\bMAX_PICTURE_TRIES = \d+/, "MAX_PICTURE_TRIES = 1")
+    .replace(/\bPICTURE_RETRY_MS = \d+/, `PICTURE_RETRY_MS = ${IMAGE_TIMEOUT_MS}`);
+}
+
+async function loadImageUntilReady(url: string): Promise<string> {
+  const deadline = Date.now() + IMAGE_TIMEOUT_MS;
+  for (let left = IMAGE_TIMEOUT_MS; left > 0; left = deadline - Date.now()) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(left) });
+      const blob = res.ok ? await res.blob() : null;
+      if (blob && blob.size > 0) return await blobToDataUrl(blob);
+    } catch {
+      // not ready yet: ask again until the deadline
+    }
+    await new Promise((resolve) => setTimeout(resolve, IMAGE_RETRY_MS));
+  }
+  return "";
+}
+
 function fetchAxonImage(projectId: string, agentId: string, filePath: string, key: string): Promise<string> {
   const cacheKey = key || `${projectId}:${filePath}`;
   const hit = getCachedImage(cacheKey);
@@ -74,9 +100,7 @@ function fetchAxonImage(projectId: string, agentId: string, filePath: string, ke
   const pending = inFlightImages.get(cacheKey);
   if (pending) return pending;
   const url = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(projectId)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(filePath)}&open=1`;
-  const promise = fetch(url)
-    .then((r) => (r.ok ? r.blob() : null))
-    .then((blob) => (blob && blob.size > 0 ? blobToDataUrl(blob) : ""))
+  const promise = loadImageUntilReady(url)
     .then((dataUrl) => {
       if (dataUrl) setCachedImage(cacheKey, dataUrl);
       return dataUrl;
@@ -276,7 +300,7 @@ export function AxonFrame({
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#060608" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${AXON_THEME_CSS}</style></head>
-<body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(assets.js)}</body></html>`;
+<body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(patientPictures(assets.js))}</body></html>`;
   }, [assets]);
 
   useEffect(() => {
