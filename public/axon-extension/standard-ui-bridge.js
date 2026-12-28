@@ -47,6 +47,33 @@
     }
   });
 
+  // Pictures belong to the answer, not to the tool call that made them: lift them
+  // out of the steps and show each once, just above the reply. Runs before paint.
+  function liftPictures(turn) {
+    const steps = turn.querySelector(":scope > .steps");
+    const cards = steps ? steps.querySelectorAll(".shots > .browser-shot") : [];
+    if (!cards.length) return;
+    const pictures = document.createElement("div");
+    pictures.className = "pictures";
+    const byPath = new Map();
+    for (const card of cards) byPath.set(card.dataset.path, card); // the latest version wins
+    pictures.append(...byPath.values());
+    steps.querySelectorAll(".shots").forEach((shots) => shots.remove());
+    steps.after(pictures);
+  }
+  new MutationObserver((records) => {
+    const turns = new Set();
+    for (const { addedNodes } of records) {
+      for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const own = node.closest(".turn.assistant");
+        if (own) turns.add(own);
+        else node.querySelectorAll(".turn.assistant").forEach((turn) => turns.add(turn));
+      }
+    }
+    turns.forEach(liftPictures);
+  }).observe(document.body, { childList: true, subtree: true });
+
   // Axon runs on the server, so its files are downloaded, not shown in a folder.
   window.axonRemoteFiles = true;
 

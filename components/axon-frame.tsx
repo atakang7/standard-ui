@@ -109,6 +109,40 @@ function absolutizePreviewUrls(state: any): any {
   return changed ? { ...state, messages } : state;
 }
 
+const IMAGE_FILE = /\.(?:png|jpe?g|webp|gif)$/i;
+
+/**
+ * Image files a turn produced are pictures to look at, not file chips to open.
+ * All of a turn's pictures ride on its last tool call: Axon draws only the latest
+ * steps of a long turn, and the bridge lifts them out of the steps anyway.
+ */
+function withPictures(state: any): any {
+  if (!state || !Array.isArray(state.messages)) return state;
+  const isPicture = (f: any) => IMAGE_FILE.test(f?.path || "");
+  const messages = state.messages.map((m: any) => {
+    const events: any[] = Array.isArray(m?.events) ? m.events : [];
+    const last = events.map((e) => e.kind).lastIndexOf("tool");
+    if (last < 0) return m;
+    const pictures = new Map<string, any>();
+    for (const e of events) {
+      for (const f of (e.files || []).filter(isPicture)) {
+        pictures.set(f.path, { path: f.path, name: f.name, key: `${f.path}@${e.id || ""}:${f.size ?? ""}` });
+      }
+      for (const image of e.images || []) pictures.set(image.path, image);
+    }
+    if (!pictures.size) return m;
+    return {
+      ...m,
+      events: events.map((e, i) => ({
+        ...e,
+        ...(e.files ? { files: e.files.filter((f: any) => !isPicture(f)) } : {}),
+        images: i === last ? Array.from(pictures.values()) : [],
+      })),
+    };
+  });
+  return { ...state, messages };
+}
+
 const cacheKeyFor = (projectId: string, agentId: string) => `${projectId}#${agentId}`;
 const savedStateKey = (projectId: string, agentId: string) => `axon_webview_state_${projectId}${agentId === "main" ? "" : `#${agentId}`}`;
 
@@ -320,7 +354,7 @@ export function AxonFrame({
         const historyKey = payload.historyKey || "";
         cached = { key: historyKey, messages };
         const { messagesFrom: _skip, ...rest } = state;
-        shown = absolutizePreviewUrls({ ...rest, messages });
+        shown = withPictures(absolutizePreviewUrls({ ...rest, messages }));
         setCachedWorkspace(project.id, agentId, { revision, historyKey, state: shown });
         send({ type: "hydrate", state: shown });
         if (ready.current && !stopped) setHydrated(true);

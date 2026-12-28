@@ -96,4 +96,10 @@ body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), b
 /* Bubble actions sit beside the bubble, so they reserve no empty row below it. */
 .user-wrap { position: relative; }
 .user-actions { position: absolute; right: 100%; bottom: 4px; margin: 0 6px 0 0; }
+/* Pictures: whole, unframed, on the text column. Several share a grid. */
+.pictures { display: grid; gap: 8px; margin: 0 0 12px; justify-items: start; }
+.pictures:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; align-items: start; }
+.pictures .browser-shot { padding: 0; border: 0; border-radius: 12px; background: none; overflow: hidden; cursor: zoom-in; }
+.pictures .browser-shot img { width: auto; height: auto; min-width: 0; max-width: 100%; max-height: 520px; object-fit: contain; border-radius: 12px; }
+.pictures .shot-rect { width: 320px; max-width: 100%; height: 200px; border-radius: 12px; }
 `;
