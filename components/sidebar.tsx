@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { PALETTES, type PaletteId } from "../lib/palettes";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
-import { ChevronIcon, CloseIcon, FolderIcon, MoonIcon, OaiLogo, PlusIcon, SearchIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
+import { ChatIcon, ChevronIcon, CloseIcon, FolderIcon, MoonIcon, OaiLogo, PlusIcon, SearchIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
 
 export type View = { kind: "session"; projectId: string; agentId?: string } | { kind: "chat"; id?: string };
 
@@ -32,7 +32,8 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group mx-2 flex h-[30px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px]";
+/** Sidebar grid: icons start at 16px, text at 39px, trailing marks centre in one column. */
+const rowBase = "group mx-2 flex h-[28px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 const rowActive = "bg-[var(--active)] text-[var(--fg)] light:font-medium";
 const rowAction = "rounded-[6px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
@@ -56,13 +57,13 @@ function StatusMark({ status }: { status: Thread["status"] }) {
       title={working ? "Working" : "Ready"}
       role="img"
       aria-label={working ? "Working" : "Ready"}
-      className={`mx-1 shrink-0 rounded-full ${working ? "h-[11px] w-[11px] border-[1.5px] border-[var(--muted)] border-t-transparent" : "h-[7px] w-[7px] bg-[var(--signal,var(--accent))]"}`}
+      className={`ml-1 shrink-0 rounded-full ${working ? "mr-1.5 h-[11px] w-[11px] border-[1.5px] border-[var(--muted)] border-t-transparent" : "mr-2 h-[7px] w-[7px] bg-[var(--signal,var(--accent))]"}`}
     />
   );
 }
 
 function SectionLabel({ children }: { children: string }) {
-  return <div className="flex h-[28px] items-center px-4 text-[12px] text-[var(--muted)] light:h-2"><span className="light:sr-only">{children}</span></div>;
+  return <div className="flex h-[26px] items-center px-4 text-[12px] text-[var(--muted)] light:h-2"><span className="light:sr-only">{children}</span></div>;
 }
 
 const STALE_PROJECT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -118,7 +119,7 @@ export function Sidebar(props: SidebarProps) {
     <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-[var(--rail-line,var(--line))] bg-[var(--rail)]">
       <div className="flex h-[44px] items-center justify-between pl-4 pr-2.5">
         <span className="inline-flex min-w-0 items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--fg)]">
+          <span className="inline-flex items-center gap-[5px] text-[14px] font-medium text-[var(--fg)]">
             <OaiLogo size={18} className="shrink-0 text-[var(--accent)]" />
             <span>OAI</span>
           </span>
@@ -147,7 +148,7 @@ export function Sidebar(props: SidebarProps) {
       <button
         type="button"
         onClick={() => props.onView({ kind: "chat" })}
-        className={`mx-2 mb-2 mt-1 flex h-[32px] shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] px-2 text-left text-[13px] text-[var(--fg)] light:border-transparent light:font-medium ${inChatView && !view?.id ? "bg-[var(--raised)]" : "bg-[color-mix(in_srgb,var(--raised)_65%,transparent)] hover:bg-[var(--raised)] light:bg-transparent light:hover:bg-[var(--hover)]"}`}
+        className={`mx-2 mb-1 flex h-[30px] shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] px-[7px] text-left text-[13px] text-[var(--fg)] light:border-transparent light:font-medium ${inChatView && !view?.id ? "bg-[var(--raised)]" : "bg-[color-mix(in_srgb,var(--raised)_65%,transparent)] hover:bg-[var(--raised)] light:bg-transparent light:hover:bg-[var(--hover)]"}`}
         title="New OpenRouter chat"
       >
         <PlusIcon size={15} />
@@ -269,10 +270,11 @@ export function Sidebar(props: SidebarProps) {
 
         {/* OpenRouter chats */}
         {props.chats.length > 0 ? (
-          <div className="mt-3 flex flex-col">
+          <div className="mt-2 flex flex-col">
             <SectionLabel>Conversations</SectionLabel>
             {props.chats.slice(0, 14).map((item) => (
               <div key={item.id} className={`${rowBase} ${view?.kind === "chat" && view.id === item.id ? rowActive : rowIdle} pr-1.5`}>
+                <ChatIcon size={15} className="shrink-0 text-[var(--muted)]" />
                 <button type="button" title={item.title} className="min-w-0 flex-1 truncate text-left" onClick={() => props.onView({ kind: "chat", id: item.id })}>
                   {item.title}
                 </button>
@@ -286,24 +288,24 @@ export function Sidebar(props: SidebarProps) {
 
         {/* Inactive (>7d) projects + Remote repos (collapsed behind a single compact trigger) */}
         {collapsedCount > 0 ? (
-          <div className="mt-3">
+          <div className="mt-2">
             <button
               type="button"
               onClick={() => setReposOpen((open) => !open)}
-              className="mx-2 flex h-[30px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              className={`${rowBase} pr-2.5 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]`}
               aria-expanded={reposOpen}
               title={hiddenProjects.length ? `${hiddenProjects.length} inactive projects (>7d) · ${remoteRepos.length} GitHub repos` : "Clone a GitHub repository"}
             >
-              <ChevronIcon size={14} className={reposOpen ? "" : "-rotate-90"} />
               <FolderIcon size={15} className="shrink-0" />
               <span>More projects</span>
               <span className="ml-auto text-[11.5px] text-[var(--subtle)] tabular-nums light:hidden">{collapsedCount}</span>
+              <ChevronIcon size={14} className={`shrink-0 light:ml-auto ${reposOpen ? "" : "-rotate-90"}`} />
             </button>
 
             {reposOpen ? (
               <div className="mt-1 flex flex-col">
-                <div className="mx-2.5 mb-1 flex items-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--raised)] px-2">
-                  <SearchIcon size={12} className="shrink-0 text-[var(--subtle)]" />
+                <div className="mx-2 mb-1 flex items-center gap-2 rounded-[8px] border border-[var(--line)] bg-[var(--raised)] px-[7px]">
+                  <SearchIcon size={15} className="shrink-0 text-[var(--subtle)]" />
                   <input
                     value={repoQuery}
                     onChange={(e) => setRepoQuery(e.target.value)}
@@ -319,7 +321,7 @@ export function Sidebar(props: SidebarProps) {
                     title={`${project.path} (unused for >7d)`}
                     className={`${rowBase} ${rowIdle} text-[var(--fg-2)]`}
                   >
-                    <FolderIcon size={14} className="shrink-0 text-[var(--muted)]" />
+                    <FolderIcon size={15} className="shrink-0 text-[var(--muted)]" />
                     <span className="min-w-0 flex-1 truncate">{project.name}</span>
                     {project.lastUsedAt ? (
                       <span className="text-[11.5px] text-[var(--subtle)] tabular-nums">
@@ -339,7 +341,7 @@ export function Sidebar(props: SidebarProps) {
                       title={repo.description || repo.fullName}
                       className={`${rowBase} ${rowIdle} text-[var(--muted)]`}
                     >
-                      <FolderIcon size={14} className="shrink-0 text-[var(--muted)]" />
+                      <FolderIcon size={15} className="shrink-0 text-[var(--muted)]" />
                       <span className="min-w-0 flex-1 truncate">{repo.name}</span>
                       <span className="text-[11.5px] text-[var(--subtle)] tabular-nums">
                         {busy ? "cloning" : relativeTime(repo.pushedAt)}
@@ -353,7 +355,7 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
-      <div className="flex h-[44px] items-center justify-between gap-2 px-2.5">
+      <div className="flex h-[44px] items-center gap-1 pl-4 pr-3">
         <div className="flex items-center rounded-[8px] bg-[var(--hover)] p-0.5 text-[11.5px]">
           <button
             type="button"
@@ -373,7 +375,7 @@ export function Sidebar(props: SidebarProps) {
           </button>
         </div>
 
-        <div className="relative">
+        <div className="relative ml-auto">
           <button
             type="button"
             onClick={() => setThemeOpen((v) => !v)}

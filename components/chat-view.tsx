@@ -233,7 +233,7 @@ export function ChatView({
 
   const topBar = (
     <header className="relative shrink-0">
-      <div className="flex h-[44px] items-center justify-between gap-2 px-3.5">
+      <div className="flex h-[44px] items-center justify-between gap-2 px-4">
         <div className="flex min-w-0 items-center gap-2">
           {!sidebarOpen && onOpenSidebar ? (
             <button
@@ -344,7 +344,7 @@ export function ChatView({
 
   // Axon-style quiet single-line footer directly underneath the composer.
   const telemetryStrip = (
-    <div className="mx-auto mt-1.5 flex w-full max-w-3xl items-center justify-between gap-3 px-7 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums light:opacity-0 light:hover:opacity-100">
+    <div className="mx-auto mt-1 flex h-5 w-full max-w-[768px] items-center justify-between gap-3 px-6 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums light:opacity-0 light:hover:opacity-100">
       <div className="flex min-w-0 items-center gap-1.5 truncate">
         {stats.hasCost ? <strong className="font-semibold text-[var(--fg)]">{fmtUsd(stats.cost)}</strong> : null}
         {stats.promptTokens || stats.completionTokens ? (
@@ -446,7 +446,7 @@ export function ChatView({
           {loading ? null : (
             <div className="flex flex-col gap-2.5">
               {modelMeta?.description ? (
-                <p className="mx-auto w-full max-w-3xl truncate px-7 text-[12.5px] text-[var(--muted)]" title={modelMeta.description}>
+                <p className="mx-auto w-full max-w-[768px] truncate px-6 text-[12.5px] text-[var(--muted)]" title={modelMeta.description}>
                   {modelMeta.description}
                 </p>
               ) : null}
@@ -457,7 +457,7 @@ export function ChatView({
       ) : (
         <>
           <Transcript turns={turns} busy={busy} status={live?.content ? "Writing" : "Thinking"} />
-          <div className="pb-3">{composerBlock}</div>
+          <div className="pb-1.5">{composerBlock}</div>
         </>
       )}
       </div>

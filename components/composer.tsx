@@ -49,7 +49,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
   }
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-5">
+    <div className="mx-auto w-full max-w-[768px] px-6">
       <div className="overflow-hidden rounded-[16px] border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--fg)_26%,transparent)] focus-within:shadow-[var(--dock-focus)]">
         <textarea
           ref={ref}
@@ -64,11 +64,11 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               send();
             }
           }}
-          className="!outline-none block max-h-[280px] min-h-[46px] w-full resize-none bg-transparent px-4 pb-1.5 pt-3 text-[14px] light:text-[15px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--muted)] disabled:opacity-60"
+          className="!outline-none block max-h-[280px] min-h-[40px] w-full resize-none bg-transparent px-3.5 pb-1 pt-2.5 text-[14px] light:text-[15px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--muted)] disabled:opacity-60"
         />
 
-        <div className="group/bar flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">{left}</div>
+        <div className="group/bar flex items-center justify-between gap-2 pb-2 pl-[7px] pr-2 pt-0.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1">{left}</div>
 
           <div className="flex shrink-0 items-center gap-2">
             {right}

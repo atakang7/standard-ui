@@ -161,7 +161,7 @@ function AssistantTurn({ turn }: { turn: Turn }) {
   const answer = turn.blocks.filter((block) => block.kind === "text").map((block) => (block as { text: string }).text).join("\n\n");
   const metaLine = !turn.running ? formatTurnMeta(turn.meta) : "";
   return (
-    <div className="group/turn flex flex-col gap-3">
+    <div className="group/turn flex flex-col gap-2">
       {turn.blocks.map((block, index) => {
         if (block.kind === "text") return <Markdown key={block.id} text={block.text} />;
         if (block.kind === "thinking") return <ThinkingRow key={block.id} text={block.text} live={turn.running && index === lastIndex} />;
@@ -227,7 +227,7 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
     <div
       ref={scrollerRef}
       style={{ overflowAnchor: "none" }}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]"
       onWheel={(e) => {
         if (e.deltaY < 0) pinned.current = false;
       }}
@@ -248,7 +248,7 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
         lastTop.current = top;
       }}
     >
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-7 px-6 pb-6 pt-8">
+      <div className="mx-auto flex w-full max-w-[746px] flex-col gap-5 px-[13px] pb-4 pt-4">
         {turns.map((turn) =>
           turn.role === "user" ? (
             <div key={turn.id} className="ml-auto max-w-[82%] whitespace-pre-wrap rounded-[16px] border border-[var(--line)] bg-[var(--bubble)] px-3.5 py-2 text-[14px] leading-[1.55] light:border-transparent light:text-[15px]">

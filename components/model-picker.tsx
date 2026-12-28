@@ -118,7 +118,7 @@ export function ModelPicker({
         onClick={() => setOpen((current) => !current)}
         className={
           prominent
-            ? "inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-[var(--line-strong)] bg-[var(--raised)] px-2 text-[13px] font-semibold text-[var(--fg)] hover:border-[var(--fg)] disabled:opacity-50"
+            ? "inline-flex -ml-2 h-7 items-center gap-1.5 rounded-[8px] px-2 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--hover)] disabled:opacity-50"
             : "inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2 text-[13px] font-medium text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)] disabled:opacity-50"
         }
         aria-haspopup="listbox"
