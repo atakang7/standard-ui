@@ -88,7 +88,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 text-[11.5px] font-semibold text-[var(--accent-fg)] hover:opacity-90"
+                className="send-btn inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 text-[11.5px] font-semibold text-[var(--accent-fg)] hover:opacity-90"
                 aria-label="Stop"
                 title="Stop (Esc)"
               >
@@ -100,7 +100,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
                 type="button"
                 onClick={send}
                 disabled={!canSend}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)] "
+                className="send-btn inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)] "
                 aria-label="Send"
                 title="Send (Enter)"
               >

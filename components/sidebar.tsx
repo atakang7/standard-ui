@@ -116,7 +116,7 @@ export function Sidebar(props: SidebarProps) {
   const inChatView = view?.kind === "chat";
 
   return (
-    <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-[var(--rail-line,var(--line))] bg-[var(--rail)]">
+    <aside className="rail flex h-full w-[256px] shrink-0 flex-col border-r border-[var(--rail-line,var(--line))] bg-[var(--rail)]">
       <div className="flex h-[44px] items-center justify-between pl-4 pr-2.5">
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <span className="inline-flex items-center gap-[5px] text-[14px] font-medium text-[var(--fg)]">

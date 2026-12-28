@@ -1,6 +1,8 @@
+import { AXON_THEMES_CSS } from "./themes";
+
 /**
  * Antigravity look for Axon's webview. It lives here, not in webview.css, because that file is
- * replaced from the axon repo by the UI updater. Colours apply to the default palette only.
+ * replaced from the axon repo by the UI updater. Colours here are the default palette; the others come from themes.ts.
  */
 export const AXON_THEME_CSS = `
 body {
@@ -39,21 +41,22 @@ body.vscode-light[data-palette="obsidian"] {
 .new-chat-btn:hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--fg); }
 /* Dark: the conversation is a sunken panel inside the window frame. */
 body.vscode-dark { background: var(--frame, var(--bg)); }
-body.vscode-dark .workspace-split { margin: 0 8px 8px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: 8px; }
-.user-box { border-color: var(--line); border-radius: 16px; padding: 8px 14px; line-height: 1.55; }
-.assistant .text { line-height: 1.6; }
+body.vscode-dark .workspace-split { margin: 0 var(--panel-gap) var(--panel-gap) 0; background-color: var(--bg); border: solid var(--line); border-width: var(--panel-edge); border-radius: var(--panel-r); overflow: hidden; }
+body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: var(--panel-gap); }
+.workspace-split { background-image: var(--texture); background-size: var(--texture-size); }
+.user-box { border-color: var(--line); border-radius: var(--r-box); padding: 8px 14px; line-height: 1.55; }
+.assistant .text { line-height: 1.6; font-family: var(--prose, var(--sans)); }
 .text code { border: 0; color: var(--code-fg, var(--fg)); }
-.text pre { border-color: var(--line); border-radius: 12px; }
+.text pre { border-color: var(--line); border-radius: var(--r-card); }
 .text pre code { color: var(--fg); }
-.step > summary, .thinking > summary { border-radius: 8px; }
-.composer { border-radius: 16px; padding: 10px 8px 8px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.step > summary, .thinking > summary { border-radius: var(--r-ctl); }
+.composer { border-radius: var(--r-box); padding: 10px 8px 8px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .composer:focus-within { border-color: color-mix(in srgb, var(--fg) 26%, transparent); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .composer textarea:focus-visible { outline: none; }
 .composer-bar { border-top: 0; margin-top: 0; padding-top: 2px; }
 .composer-left { margin-left: -7px; gap: 2px; }
-.send { border-radius: 50%; }
-.route-chip { font-family: var(--sans); font-size: var(--fs-sm); background: transparent; border-color: transparent; border-radius: 8px; }
+.send { border-radius: var(--r-send); }
+.route-chip { font-family: var(--sans); font-size: var(--fs-sm); background: transparent; border-color: transparent; border-radius: var(--r-ctl); }
 .route-chip:hover:not(:disabled) { border-color: transparent; background: var(--hover); }
 .jump { border-radius: 999px; }
 .ins-switch, .ins-knob { border-radius: 999px; }
@@ -62,7 +65,7 @@ body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: 8px; }
 .welcome-mark .spark { color: var(--focus); }
 .suggestion { margin-top: 6px; border-color: var(--line); font-weight: 400; }
 .suggestion:hover { border-color: var(--line-strong); }
-.panel, .more-menu, .menu { border-radius: 12px; }
+.panel, .more-menu, .menu { border-radius: var(--r-card); }
 /* Light: ink on white, and only what the eye needs. Details return on hover or when opened. */
 body.vscode-light { --fs-lg: 15px; background-image: none; }
 body.vscode-light .topbar { backdrop-filter: none; }
@@ -102,4 +105,5 @@ body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), b
 .pictures .browser-shot { padding: 0; border: 0; border-radius: 12px; background: none; overflow: hidden; cursor: zoom-in; }
 .pictures .browser-shot img { width: auto; height: auto; min-width: 0; max-width: 100%; max-height: 520px; object-fit: contain; border-radius: 12px; }
 .pictures .shot-rect { width: 320px; max-width: 100%; height: 200px; border-radius: 12px; }
+${AXON_THEMES_CSS}
 `;

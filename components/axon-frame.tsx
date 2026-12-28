@@ -1,6 +1,7 @@
 "use client";
 
 import { AXON_THEME_CSS } from "../lib/axon-theme";
+import { THEME_FONTS_URL } from "../lib/themes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../lib/clipboard";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
@@ -206,7 +207,7 @@ function setCachedWorkspace(projectId: string, agentId: string, entry: CachedWor
 
 type Assets = { css: string; bridge: string; js: string };
 const assetCache = new Map<string, Assets>();
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&display=swap" media="print" onload="this.media='all'">`;
+const FONTS = `<link rel="stylesheet" href="${THEME_FONTS_URL}" media="print" onload="this.media='all'">`;
 
 /**
  * Persistent single-iframe Axon host with 2-tier client snapshot caching.

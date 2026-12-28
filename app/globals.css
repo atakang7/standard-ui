@@ -32,119 +32,7 @@ html[data-color-mode="dark"] {
   --pop-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
 }
 
-/* Serious characteristic themes — tactile paper/stone light modes + deep cellar dark modes */
-
-/* 1. Bordeaux — Fine wine, oxblood & warm vintage cream */
-html[data-color-mode="light"][data-palette="bordeaux"] {
-  --canvas: #f7f1ea; --rail: #eee4d8; --raised: #fcf8f3; --hover: #e5d7c8; --active: #dbc8b6;
-  --bubble: #efe5da; --code-bg: #efe6dc; --line: #dccbc0; --line-strong: #bfa397;
-  --fg: #261217; --fg-2: #4a2630; --muted: #754a54; --subtle: #9a707a;
-  --accent: #721c2c; --accent-fg: #fcf8f3; --accent-soft: rgba(114, 28, 44, 0.11);
-  --ok: #2d5e40; --err: #9e1b32; --err-soft: rgba(158, 27, 50, 0.1);
-}
-html[data-color-mode="dark"][data-palette="bordeaux"] {
-  --canvas: #160b0f; --rail: #1e0f14; --raised: #27141b; --hover: #321a23; --active: #3e212c;
-  --bubble: #231218; --code-bg: #12080c; --line: #361c25; --line-strong: #572e3c;
-  --fg: #f3e8e2; --fg-2: #d6c0b8; --muted: #a38288; --subtle: #785960;
-  --accent: #c94a5f; --accent-fg: #18070b; --accent-soft: rgba(201, 74, 95, 0.18);
-  --ok: #6ca87d; --err: #e05a6d; --err-soft: rgba(224, 90, 109, 0.15);
-}
-
-/* 2. Matcha — Kyoto ceremonial forest green & natural washi paper */
-html[data-color-mode="light"][data-palette="matcha"] {
-  --canvas: #f2f2e8; --rail: #e6e8da; --raised: #f8f8f0; --hover: #dce0ce; --active: #cfd5be;
-  --bubble: #e8ebde; --code-bg: #e7eadc; --line: #cfd6c2; --line-strong: #a7b497;
-  --fg: #16231b; --fg-2: #2d4234; --muted: #526959; --subtle: #778e7e;
-  --accent: #2b593f; --accent-fg: #f8f8f0; --accent-soft: rgba(43, 89, 63, 0.11);
-  --ok: #2b593f; --err: #a3342c; --err-soft: rgba(163, 52, 44, 0.1);
-}
-html[data-color-mode="dark"][data-palette="matcha"] {
-  --canvas: #0e1511; --rail: #131d17; --raised: #1a2720; --hover: #22332a; --active: #2b4035;
-  --bubble: #17231c; --code-bg: #0a100d; --line: #23352b; --line-strong: #395445;
-  --fg: #e7ede6; --fg-2: #c0cfc2; --muted: #869c8b; --subtle: #5d7362;
-  --accent: #6ca87d; --accent-fg: #0a140e; --accent-soft: rgba(108, 168, 125, 0.17);
-  --ok: #6ca87d; --err: #d96b62; --err-soft: rgba(217, 107, 98, 0.15);
-}
-
-/* 3. Prussian — Maritime navy ink, antique brass & heavy cotton paper */
-html[data-color-mode="light"][data-palette="prussian"] {
-  --canvas: #f1f3f6; --rail: #e4e8ef; --raised: #f8f9fb; --hover: #d8dfe9; --active: #cbd4e2;
-  --bubble: #e6ebf2; --code-bg: #e6eaf1; --line: #cdd5e0; --line-strong: #a2b0c6;
-  --fg: #101b2d; --fg-2: #273954; --muted: #4e6280; --subtle: #7487a4;
-  --accent: #1b3b6f; --accent-fg: #f8f9fb; --accent-soft: rgba(27, 59, 111, 0.11);
-  --ok: #256348; --err: #9e2a2b; --err-soft: rgba(158, 42, 43, 0.1);
-}
-html[data-color-mode="dark"][data-palette="prussian"] {
-  --canvas: #0d1421; --rail: #121b2d; --raised: #18243b; --hover: #20304d; --active: #293d61;
-  --bubble: #162136; --code-bg: #090f1a; --line: #22324f; --line-strong: #374f78;
-  --fg: #e7edf6; --fg-2: #bfd0e6; --muted: #8298b8; --subtle: #5a7091;
-  --accent: #6899dc; --accent-fg: #091221; --accent-soft: rgba(104, 153, 220, 0.18);
-  --ok: #64ad89; --err: #dc6868; --err-soft: rgba(220, 104, 104, 0.15);
-}
-
-/* 4. Terracotta — Tuscan sienna clay, warm limestone & espresso */
-html[data-color-mode="light"][data-palette="terracotta"] {
-  --canvas: #f6efe8; --rail: #ebe0d4; --raised: #fbf6f1; --hover: #e2d3c3; --active: #d7c4b0;
-  --bubble: #ede2d6; --code-bg: #ede3d8; --line: #dac9b8; --line-strong: #baa18b;
-  --fg: #291b14; --fg-2: #4c3327; --muted: #785848; --subtle: #9c7d6d;
-  --accent: #a64226; --accent-fg: #fbf6f1; --accent-soft: rgba(166, 66, 38, 0.11);
-  --ok: #3c6644; --err: #9c2b23; --err-soft: rgba(156, 43, 35, 0.1);
-}
-html[data-color-mode="dark"][data-palette="terracotta"] {
-  --canvas: #17110e; --rail: #201713; --raised: #2a1e19; --hover: #362720; --active: #443128;
-  --bubble: #261b16; --code-bg: #120d0a; --line: #382820; --line-strong: #594034;
-  --fg: #f3e9e0; --fg-2: #d4c0b0; --muted: #a18878; --subtle: #766052;
-  --accent: #db6e4c; --accent-fg: #1a0b06; --accent-soft: rgba(219, 110, 76, 0.18);
-  --ok: #78a878; --err: #e05c4f; --err-soft: rgba(224, 92, 79, 0.15);
-}
-
-/* 5. Espresso — Aged cognac leather, dark walnut & warm parchment */
-html[data-color-mode="light"][data-palette="espresso"] {
-  --canvas: #f4ede2; --rail: #e8dccb; --raised: #faf5ec; --hover: #dfd0ba; --active: #d4c1a7;
-  --bubble: #ebe0cf; --code-bg: #ebe0d0; --line: #d6c5ad; --line-strong: #b59e80;
-  --fg: #231810; --fg-2: #463222; --muted: #705742; --subtle: #967c66;
-  --accent: #8a4b16; --accent-fg: #faf5ec; --accent-soft: rgba(138, 75, 22, 0.12);
-  --ok: #3a6642; --err: #9c2f24; --err-soft: rgba(156, 47, 36, 0.1);
-}
-html[data-color-mode="dark"][data-palette="espresso"] {
-  --canvas: #140f0b; --rail: #1c1510; --raised: #261d16; --hover: #31251c; --active: #3d2f24;
-  --bubble: #221a14; --code-bg: #100c08; --line: #33271d; --line-strong: #544030;
-  --fg: #f0e6d8; --fg-2: #cfbeaa; --muted: #9c8873; --subtle: #73614e;
-  --accent: #d48842; --accent-fg: #170d05; --accent-soft: rgba(212, 136, 66, 0.18);
-  --ok: #7eab7b; --err: #de6456; --err-soft: rgba(222, 100, 86, 0.15);
-}
-
-/* 6. Aubergine — Imperial fig, smoked plum & cool alabaster */
-html[data-color-mode="light"][data-palette="aubergine"] {
-  --canvas: #f5f2f7; --rail: #eae4ef; --raised: #fbf9fc; --hover: #dfd6e7; --active: #d3c6de;
-  --bubble: #ece5f2; --code-bg: #ebe5f0; --line: #d6cbe0; --line-strong: #b4a1c4;
-  --fg: #1f1428; --fg-2: #3f2b4f; --muted: #68517a; --subtle: #8d769e;
-  --accent: #5c2d6e; --accent-fg: #fbf9fc; --accent-soft: rgba(92, 45, 110, 0.11);
-  --ok: #2f664b; --err: #a32645; --err-soft: rgba(163, 38, 69, 0.1);
-}
-html[data-color-mode="dark"][data-palette="aubergine"] {
-  --canvas: #140e1a; --rail: #1b1324; --raised: #241a30; --hover: #2f223e; --active: #3b2b4e;
-  --bubble: #21172c; --code-bg: #100a15; --line: #322442; --line-strong: #513b69;
-  --fg: #efe9f5; --fg-2: #cdc0db; --muted: #9986ad; --subtle: #6e5c82;
-  --accent: #b37fd1; --accent-fg: #160a1f; --accent-soft: rgba(179, 127, 209, 0.18);
-  --ok: #6cad8c; --err: #e05c7a; --err-soft: rgba(224, 92, 122, 0.15);
-}
-
-/* 7. Verdigris — Architectural petrol teal, burnished copper & mineral mist */
-html[data-color-mode="light"][data-palette="slate"] {
-  --canvas: #eef4f4; --rail: #e0eaeb; --raised: #f7fafa; --hover: #d3e1e3; --active: #c5d6d9;
-  --bubble: #e3eded; --code-bg: #e2ecec; --line: #c7d8da; --line-strong: #9bb5b8;
-  --fg: #112326; --fg-2: #264348; --muted: #4b6b70; --subtle: #719196;
-  --accent: #1b5e63; --accent-fg: #f7fafa; --accent-soft: rgba(27, 94, 99, 0.11);
-  --ok: #25664b; --err: #a3332d; --err-soft: rgba(163, 51, 45, 0.1);
-}
-html[data-color-mode="dark"][data-palette="slate"] {
-  --canvas: #0d1618; --rail: #121f22; --raised: #18292d; --hover: #20363b; --active: #28444a;
-  --bubble: #16262a; --code-bg: #091113; --line: #22383d; --line-strong: #385961;
-  --fg: #e5f0f1; --fg-2: #bcd1d4; --muted: #809fa3; --subtle: #58767a;
-  --accent: #4fa8ad; --accent-fg: #081517; --accent-soft: rgba(79, 168, 173, 0.18);
-  --ok: #62ad89; --err: #de665b; --err-soft: rgba(222, 102, 91, 0.15);
-}
+/* The other themes, and every texture, are generated by lib/themes.ts. */
 
 * {
   scrollbar-width: thin;
@@ -233,6 +121,7 @@ button:active:not(:disabled) {
 }
 
 .prose {
+  font-family: var(--font-prose, var(--font-ui));
   font-size: 14px;
   line-height: 1.6;
   letter-spacing: 0;
@@ -267,7 +156,7 @@ button:active:not(:disabled) {
   margin: 0.5em 0 0.7em;
   padding: 10px 14px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 12px;
+  border-radius: var(--r-card, 12px);
   background: var(--code-bg);
   box-shadow: var(--card-shadow);
   overflow-x: auto;
@@ -280,7 +169,7 @@ button:active:not(:disabled) {
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--hairline-strong);
-  border-radius: 12px;
+  border-radius: var(--r-card, 12px);
   background: var(--raised);
   box-shadow: var(--card-shadow);
   overflow: hidden;
@@ -303,11 +192,12 @@ html[data-color-mode="dark"] .chat-frame {
   background: var(--rail);
 }
 html[data-color-mode="dark"] .chat-panel {
-  margin: 0 8px 8px 0;
+  margin: 0 var(--panel-gap, 8px) var(--panel-gap, 8px) 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--canvas);
+  border: solid var(--line);
+  border-width: var(--panel-edge, 1px);
+  border-radius: var(--panel-r, 12px);
+  background-color: var(--canvas);
 }
 
 /* Light: a step larger, for reading. */
@@ -316,3 +206,11 @@ html[data-color-mode="light"] .prose {
 }
 
 .prose img { display: block; max-width: 100%; max-height: 520px; height: auto; margin: 8px 0 12px; border-radius: 12px; }
+
+/* Theme texture and shape. */
+.chat-panel { background-image: var(--texture, none); background-size: var(--texture-size, auto); }
+.rail { background-image: var(--pattern, none); background-size: var(--pattern-size, auto); }
+html[data-palette] .rounded-\[8px\] { border-radius: var(--r-ctl); }
+html[data-palette] .rounded-\[12px\] { border-radius: var(--r-card); }
+html[data-palette] .rounded-\[16px\] { border-radius: var(--r-box); }
+html[data-palette] .send-btn { border-radius: var(--r-send); }

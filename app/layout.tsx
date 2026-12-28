@@ -2,7 +2,8 @@ import "./globals.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { ErrorReporter } from "../components/error-reporter";
-import { normalizePalette, PALETTE_KEY } from "../lib/palettes";
+import { LEGACY_PALETTES, normalizePalette, PALETTE_KEY } from "../lib/palettes";
+import { SHELL_THEMES_CSS, THEME_FONTS_URL } from "../lib/themes";
 
 export const metadata = {
   title: "OAI",
@@ -45,7 +46,8 @@ function createThemeBootstrapScript(serverMode: AppearanceMode, serverPalette: s
     document.documentElement.dataset.colorMode = resolvedMode;
     document.documentElement.style.colorScheme = resolvedMode;
     document.cookie = key + "=" + mode + "; Path=/; Max-Age=31536000; SameSite=Lax";
-    const savedPalette = window.localStorage.getItem(pKey) || ${JSON.stringify(serverPalette)};
+    const stored = window.localStorage.getItem(pKey) || ${JSON.stringify(serverPalette)};
+    const savedPalette = ${JSON.stringify(LEGACY_PALETTES)}[stored] || stored;
     document.documentElement.dataset.palette = savedPalette;
     document.cookie = pKey + "=" + savedPalette + "; Path=/; Max-Age=31536000; SameSite=Lax";
   } catch {
@@ -75,8 +77,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&display=swap"
+          href={THEME_FONTS_URL}
         />
+        <style id="themes" dangerouslySetInnerHTML={{ __html: SHELL_THEMES_CSS }} />
         <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>
