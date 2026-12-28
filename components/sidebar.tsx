@@ -32,9 +32,9 @@ type SidebarProps = {
   onCollapse: () => void;
 };
 
-const rowBase = "group mx-2 flex h-[34px] w-[calc(100%-16px)] items-center gap-2 rounded-[12px] px-3 text-left text-[13.5px]";
-const rowIdle = "text-[var(--fg-2)] opacity-70 hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)] hover:shadow-[var(--spec-top)] active:shadow-[var(--press-inset)]";
-const rowActive = "bg-[var(--active)] text-[var(--fg)] font-semibold opacity-100 shadow-[var(--spec-top-strong)]";
+const rowBase = "group mx-2 flex h-[34px] w-[calc(100%-16px)] items-center gap-2 rounded-full px-3.5 text-left text-[13.5px]";
+const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)] active:shadow-[var(--press-inset)]";
+const rowActive = "bg-[var(--accent)] text-[var(--accent-fg)] font-semibold shadow-[0_4px_14px_-4px_rgba(15,23,42,0.28)]";
 const rowAction = "rounded-[6px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();

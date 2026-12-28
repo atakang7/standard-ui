@@ -50,7 +50,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
 
   return (
     <div className="mx-auto w-full max-w-[850px] px-6">
-      <div className="overflow-hidden rounded-[20px] border border-[var(--hairline-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--accent)_45%,var(--hairline-strong))] focus-within:shadow-[var(--dock-focus)]">
+      <div className="overflow-hidden rounded-[24px] border border-[var(--hairline-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--accent)_45%,var(--hairline-strong))] focus-within:shadow-[var(--dock-focus)]">
         <textarea
           ref={ref}
           rows={1}
