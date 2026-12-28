@@ -8,7 +8,8 @@ export type PaletteId =
   | "notion"
   | "raycast"
   | "warp"
-  | "vercel";
+  | "vercel"
+  | "capy";
 
 export const PALETTE_KEY = "oai_palette_v2";
 
@@ -31,6 +32,7 @@ export const PALETTES: PaletteMeta[] = [
   { id: "raycast", name: "Raycast", tagline: "Red light through glass", swatches: ["#ffffff", "#ff6363", "#0b0b0d"] },
   { id: "warp", name: "Warp", tagline: "Terminal type, scanlines", swatches: ["#f6f8fa", "#01a4ff", "#0b0f14"] },
   { id: "vercel", name: "Vercel", tagline: "Black, white, blueprint grid", swatches: ["#ffffff", "#0070f3", "#000000"] },
+  { id: "capy", name: "Capy", tagline: "Comic ink, tiny capybaras", swatches: ["#ffffff", "#7699fb", "#000000"] },
 ];
 
 /** Themes that were replaced, mapped to the closest one we have now. */

@@ -22,10 +22,12 @@ interface Theme {
   pattern?: (dark: boolean) => Texture;
   /** Light falling on the conversation only. */
   glow?: (dark: boolean) => string;
+  /** Rules variables cannot express: [our pages, Axon's webview], "&" standing for the themed root. */
+  extra?: [string, string];
 }
 
 export const THEME_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap";
+  "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=DM+Mono:wght@400;500&family=Bebas+Neue&display=swap";
 
 const INTER = `"Inter", "Segoe UI", system-ui, sans-serif`;
 const SYSTEM = `-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif`;
@@ -46,6 +48,19 @@ function contributions(dark: boolean): Texture {
   });
   return { image: svg(96, cells.join("")), size: "96px 96px" };
 }
+
+/** Sleepy capybara faces in rows, every other row shifted. */
+function capybaras(dark: boolean): Texture {
+  const face = "<path d='M5 7q2-5 5-2h8q3-3 5 2q3 3 2 8q-1 6-11 6t-11-6q-1-5 2-8M8 10h3M17 10h3M12 14h4M14 14v3'/>";
+  return {
+    image: svg(96, `<g fill='none' stroke='${dark ? "#fff" : "#000"}' stroke-width='1.3' stroke-linecap='round' opacity='${dark ? 0.075 : 0.05}'><g transform='translate(8 10)'>${face}</g><g transform='translate(56 58)'>${face}</g></g>`),
+    size: "96px 96px",
+  };
+}
+
+/** Capy draws in comic ink: a thin outline, thick on the left and bottom. */
+const INKED = "border:1px solid var(--fg);box-shadow:-2px 2px 0 var(--fg)";
+const POSTER = `font-family:"Bebas Neue","Arial Narrow",sans-serif;font-weight:400;letter-spacing:.02em`;
 
 export const THEMES: Record<PaletteId, Theme> = {
   obsidian: {
@@ -141,6 +156,18 @@ export const THEMES: Record<PaletteId, Theme> = {
       return { image: `linear-gradient(${line} 1px, transparent 1px), linear-gradient(90deg, ${line} 1px, transparent 1px)`, size: "44px 44px" };
     },
   },
+  capy: {
+    light: { canvas: "#ffffff", rail: "#ffffff", raised: "#ffffff", bubble: "#ffffff", code: "#f6f6f6", fg: "#000000", fg2: "#2b2b2b", muted: "#565a63", subtle: "#676b75", accent: "#000000", accentFg: "#ffffff", signal: "#4a72ea", codeFg: "#2f55c4" },
+    dark: { canvas: "#000000", rail: "#000000", raised: "#0c0c0c", bubble: "#0c0c0c", code: "#141414", fg: "#f6f6f6", fg2: "#d2d2d2", muted: "#a0a0a0", subtle: "#888888", accent: "#7699fb", accentFg: "#000000", signal: "#7699fb", codeFg: "#a9c0ff" },
+    sans: `"DM Mono", Consolas, monospace`, mono: `"DM Mono", Consolas, monospace`,
+    radius: [6, 8, 8, 99],
+    flush: true,
+    pattern: capybaras,
+    extra: [
+      `& .chat-panel .rounded-\\[16px\\],& .rail button[title="New OpenRouter chat"]{${INKED}} & .prose :is(h1,h2,h3){${POSTER};font-size:1.5em}`,
+      `& :is(.composer,.composer:focus-within,.user-box){${INKED}} & .title-text{${POSTER};font-size:18px} & .text :is(h1,h2,h3){${POSTER};font-size:1.5em}`,
+    ],
+  },
 };
 
 const entries = Object.entries(THEMES) as [PaletteId, Theme][];
@@ -158,6 +185,7 @@ function layers(image: string): number {
   return count;
 }
 
+const extraRules = (root: string, css?: string) => (css ? css.replaceAll("&", root) : "");
 const shapeVars = (t: Theme) => ({
   "r-ctl": `${t.radius[0]}px`, "r-card": `${t.radius[1]}px`, "r-box": `${t.radius[2]}px`, "r-send": `${t.radius[3]}px`,
   "panel-gap": t.flush ? "0px" : "8px", "panel-r": t.flush ? "0px" : "12px", "panel-edge": t.flush ? "1px 0 0 1px" : "1px",
@@ -204,6 +232,7 @@ export const SHELL_THEMES_CSS = entries.map(([id, t]) => [
     const tones = t[mode];
     return block(`html[data-color-mode="${mode}"][data-palette="${id}"]`, { ...(tones ? shellColors(tones, mode === "dark") : {}), ...textureVars(t, mode === "dark") });
   }),
+  extraRules(`html[data-palette="${id}"]`, t.extra?.[0]),
 ].join("\n")).join("\n");
 
 export const AXON_THEMES_CSS = entries.map(([id, t]) => [
@@ -212,4 +241,5 @@ export const AXON_THEMES_CSS = entries.map(([id, t]) => [
     const tones = t[mode];
     return block(`body.vscode-${mode}[data-palette="${id}"]`, { ...(tones ? axonColors(tones, mode === "dark") : {}), ...textureVars(t, mode === "dark") });
   }),
+  extraRules(`body[data-palette="${id}"]`, t.extra?.[1]),
 ].join("\n")).join("\n");
