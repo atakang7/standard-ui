@@ -36,7 +36,7 @@ type SidebarProps = {
 const rowBase = "group mx-2 flex h-[28px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 const rowActive = "bg-[var(--active)] text-[var(--fg)] light:font-medium";
-const rowAction = "rounded-[6px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
+const rowAction = "rounded-[6px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
 const matches = (project: Project, repo: GitHubRepo) => samePath(project.path, repo.localPath) || project.name.toLowerCase() === repo.name.toLowerCase();
@@ -116,7 +116,7 @@ export function Sidebar(props: SidebarProps) {
   const inChatView = view?.kind === "chat";
 
   return (
-    <aside className="rail flex h-full w-[256px] shrink-0 flex-col border-r border-[var(--rail-line,var(--line))] bg-[var(--rail)]">
+    <aside className="rail flex h-full w-[256px] shrink-0 flex-col max-md:w-[min(300px,84vw)] border-r border-[var(--rail-line,var(--line))] bg-[var(--rail)]">
       <div className="flex h-[44px] items-center justify-between pl-4 pr-2.5">
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <span className="inline-flex items-center gap-[5px] text-[14px] font-medium text-[var(--fg)]">

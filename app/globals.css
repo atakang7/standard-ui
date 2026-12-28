@@ -214,3 +214,25 @@ html[data-palette] .rounded-\[8px\] { border-radius: var(--r-ctl); }
 html[data-palette] .rounded-\[12px\] { border-radius: var(--r-card); }
 html[data-palette] .rounded-\[16px\] { border-radius: var(--r-box); }
 html[data-palette] .send-btn { border-radius: var(--r-send); }
+
+/* Drawer and file panel arrive from their own edge. */
+@keyframes from-left { from { transform: translateX(-100%); } }
+@keyframes from-right { from { transform: translateX(40px); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+.drawer { animation: from-left 0.2s cubic-bezier(0.2, 0, 0, 1); }
+.file-in > *, .file-over { animation: from-right 0.18s cubic-bezier(0.2, 0, 0, 1); }
+.fade-in { animation: fade 0.2s; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .file-in > *, .file-over, .fade-in { animation: none; }
+}
+
+/* Phone: edge to edge, thumb-sized rows, and 16px fields so the browser does not zoom in. */
+.app-root { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.drawer, .file-over { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--rail); }
+@media (max-width: 767px) {
+  .app-root { background: var(--rail); }
+  html[data-color-mode="light"] :is(.app-root, .file-over) { background: var(--canvas); }
+  html[data-color-mode="dark"] .chat-panel { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+  .rail .group { min-height: 40px; }
+  input, textarea { font-size: 16px !important; }
+}

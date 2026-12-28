@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post } from "../lib/api";
 import { normalizePalette, PALETTE_KEY, type PaletteId } from "../lib/palettes";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { SidebarIcon } from "./icons";
 import { AxonFrame } from "./axon-frame";
 import { ChatView } from "./chat-view";
+import { FilePanel, type OpenFile } from "./file-panel";
 import { Sidebar, type View } from "./sidebar";
 
 const THEME_KEY = "standard_llm_appearance_mode_v2";
@@ -27,6 +28,13 @@ function readProjectUsed(): Record<string, number> {
 export type ChatBackend = "local" | "clickhouse";
 
 const THREADS_MS = 3500;
+
+const PHONE = 768;
+const SIDEBAR = 256;
+/** The chat keeps its full reading column; a file sits beside it only when both fit, and over it otherwise. */
+const CHAT_MIN = 800;
+const FILE_MIN = 420;
+const FILE_MAX = 860;
 
 function readProjectOrder(): string[] {
   try {
@@ -63,6 +71,10 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
   const [palette, setPalette] = useState<PaletteId>("obsidian");
   const [chatBackend, setChatBackend] = useState<ChatBackend>("local");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [file, setFile] = useState<OpenFile | null>(null);
+  const [width, setWidth] = useState(0); // 0 until measured
+  const foldedForFile = useRef(false);
   const [error, setError] = useState("");
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [cloning, setCloning] = useState("");
@@ -222,10 +234,67 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
     setPalette(next);
   }
 
+  useEffect(() => {
+    const measure = () => setWidth(window.innerWidth);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const phone = width > 0 && width < PHONE;
+  const railShown = phone ? drawerOpen : sidebarOpen;
+  const showRail = useCallback((open: boolean) => {
+    if (window.innerWidth < PHONE) setDrawerOpen(open);
+    else {
+      foldedForFile.current = false;
+      setSidebarOpen(open);
+    }
+  }, []);
+
+  function openFile(next: OpenFile) {
+    setDrawerOpen(false);
+    // The sidebar steps aside when that is what lets the file sit beside the chat; it returns on close.
+    if (sidebarOpen && width >= CHAT_MIN + FILE_MIN && width - SIDEBAR < CHAT_MIN + FILE_MIN) {
+      foldedForFile.current = true;
+      setSidebarOpen(false);
+    }
+    setFile(next);
+  }
+  const closeFile = useCallback(() => {
+    setFile(null);
+    if (foldedForFile.current) {
+      foldedForFile.current = false;
+      setSidebarOpen(true);
+    }
+  }, []);
+
+  const room = width - (sidebarOpen ? SIDEBAR : 0) - CHAT_MIN;
+  const beside = !phone && room >= FILE_MIN;
+
+  // On a phone, Back closes what is on top instead of leaving the app.
+  const covered = phone && (drawerOpen || Boolean(file));
+  useEffect(() => {
+    if (!covered) return;
+    let popped = false;
+    const onPop = () => {
+      popped = true;
+      setDrawerOpen(false);
+      closeFile();
+    };
+    window.history.pushState(window.history.state, "");
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (!popped) window.history.back();
+    };
+  }, [covered, closeFile]);
+
   const project = view?.kind === "session" ? projects.find((item) => item.id === view.projectId) : undefined;
   const open = project ? threads[project.id] ?? [] : [];
   const wanted = (view?.kind === "session" && view.agentId) || "main";
   const agentId = !open.length || open.some((thread) => thread.id === wanted) ? wanted : "main";
+  const fileHome = project ? `${project.id}/${agentId}` : "";
+  useEffect(() => closeFile, [fileHome, closeFile]);
   const activeThread = open.find((thread) => thread.id === agentId);
   const title = view?.kind === "chat" ? chats.find((item) => item.id === view.id)?.title : "";
 
@@ -241,8 +310,12 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
   }, [project, activeThread?.title, view?.kind, title]);
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-[var(--canvas)]">
-      {sidebarOpen ? (
+    <div className="app-root relative flex h-dvh overflow-hidden bg-[var(--canvas)]">
+      {phone && drawerOpen ? (
+        <button type="button" aria-label="Close sidebar" onClick={() => setDrawerOpen(false)} className="fade-in absolute inset-0 z-40 bg-black/45" />
+      ) : null}
+      {railShown ? (
+        <div className={phone ? "drawer absolute inset-y-0 left-0 z-50 flex shadow-[var(--pop-shadow)]" : `flex shrink-0 ${width ? "" : "max-md:hidden"}`}>
         <Sidebar
           oaiVersion={oaiVersion}
           oaiBuild={oaiBuild}
@@ -259,24 +332,29 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
           onView={(next) => {
             setView(next);
             setViewKey((key) => key + 1);
+            setDrawerOpen(false);
           }}
-          onNewThread={(projectId) => void newThread(projectId)}
+          onNewThread={(projectId) => {
+            setDrawerOpen(false);
+            void newThread(projectId);
+          }}
           onCloseThread={(projectId, id) => void closeThread(projectId, id)}
           onReorderProjects={reorderProjects}
           repos={repos}
           cloning={cloning}
-          onOpenRepo={(fullName) => void openRepo(fullName)}
+          onOpenRepo={(fullName) => void openRepo(fullName).then(() => setDrawerOpen(false))}
           onDeleteChat={(id) => void deleteChat(id)}
           onToggleTheme={toggleTheme}
-          onCollapse={() => setSidebarOpen(false)}
+          onCollapse={() => showRail(false)}
         />
+        </div>
       ) : null}
 
       <main className="relative flex min-w-0 flex-1 flex-col">
-        {project && !sidebarOpen ? (
+        {project && (phone || !sidebarOpen) ? (
           <button
             type="button"
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => showRail(true)}
             className="absolute left-2.5 top-[6px] z-20 inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
             aria-label="Show sidebar"
             title="Show sidebar"
@@ -292,15 +370,15 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
         ) : null}
 
         {project ? (
-          <AxonFrame project={project} agentId={agentId} dark={dark} palette={palette} sidebarOpen={sidebarOpen} onOpenThread={openThread} />
+          <AxonFrame project={project} agentId={agentId} dark={dark} palette={palette} sidebarOpen={!phone && sidebarOpen} onOpenThread={openThread} onOpenFile={openFile} />
         ) : view?.kind === "chat" ? (
           <ChatView
             key={`c-${chatBackend}-${viewKey}`}
             sessionId={view.id}
             title={title}
             backend={chatBackend}
-            sidebarOpen={sidebarOpen}
-            onOpenSidebar={() => setSidebarOpen(true)}
+            sidebarOpen={!phone && sidebarOpen}
+            onOpenSidebar={() => showRail(true)}
             onSession={(id) => {
               setView((current) => (current?.kind === "chat" && !current.id ? { kind: "chat", id } : current));
               void loadChats(chatBackend);
@@ -313,6 +391,15 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
           </div>
         )}
       </main>
+
+      {file && project ? (
+        <div
+          className={beside ? "file-in shrink-0 border-l border-[var(--rail-line,var(--line))]" : "file-over absolute inset-y-0 right-0 z-30 w-full border-l border-[var(--line)] shadow-[var(--pop-shadow)] md:w-[min(640px,80%)]"}
+          style={beside ? { width: Math.min(room, FILE_MAX) } : undefined}
+        >
+          <FilePanel file={file} onClose={closeFile} />
+        </div>
+      ) : null}
     </div>
   );
 }

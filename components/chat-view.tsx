@@ -344,7 +344,7 @@ export function ChatView({
 
   // Axon-style quiet single-line footer directly underneath the composer.
   const telemetryStrip = (
-    <div className="mx-auto mt-1 flex h-5 w-full max-w-[768px] items-center justify-between gap-3 px-6 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums light:opacity-0 light:hover:opacity-100">
+    <div className="mx-auto mt-1 flex h-5 w-full max-w-[768px] items-center justify-between gap-3 px-6 max-md:px-4 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums light:opacity-0 light:hover:opacity-100">
       <div className="flex min-w-0 items-center gap-1.5 truncate">
         {stats.hasCost ? <strong className="font-semibold text-[var(--fg)]">{fmtUsd(stats.cost)}</strong> : null}
         {stats.promptTokens || stats.completionTokens ? (
@@ -446,7 +446,7 @@ export function ChatView({
           {loading ? null : (
             <div className="flex flex-col gap-2.5">
               {modelMeta?.description ? (
-                <p className="mx-auto w-full max-w-[768px] truncate px-6 text-[12.5px] text-[var(--muted)]" title={modelMeta.description}>
+                <p className="mx-auto w-full max-w-[768px] truncate px-6 max-md:px-4 text-[12.5px] text-[var(--muted)]" title={modelMeta.description}>
                   {modelMeta.description}
                 </p>
               ) : null}

@@ -5,6 +5,7 @@ import { THEME_FONTS_URL } from "../lib/themes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../lib/clipboard";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
+import { canPreview, fileUrl, type OpenFile } from "./file-panel";
 
 const POLL_BUSY_MIN_MS = 80;
 const POLL_BUSY_MS = 120;
@@ -221,6 +222,7 @@ export function AxonFrame({
   palette = "obsidian",
   sidebarOpen,
   onOpenThread,
+  onOpenFile,
 }: {
   project: Project;
   agentId: string;
@@ -228,6 +230,7 @@ export function AxonFrame({
   palette?: string;
   sidebarOpen: boolean;
   onOpenThread: (projectId: string, agentId: string) => void;
+  onOpenFile: (file: OpenFile) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
@@ -236,6 +239,7 @@ export function AxonFrame({
   const sidebarOpenRef = useRef(sidebarOpen);
   const loadedVersion = useRef("");
   const onOpenThreadRef = useRef(onOpenThread);
+  const onOpenFileRef = useRef(onOpenFile);
   const [uiVersion, setUiVersion] = useState("current");
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState("");
@@ -243,6 +247,7 @@ export function AxonFrame({
   paletteRef.current = palette;
   sidebarOpenRef.current = sidebarOpen;
   onOpenThreadRef.current = onOpenThread;
+  onOpenFileRef.current = onOpenFile;
 
   const [assets, setAssets] = useState<Assets | null>(() => assetCache.get(uiVersion) || null);
   useEffect(() => {
@@ -364,7 +369,7 @@ export function AxonFrame({
       }
       for (const message of payload.hostMessages ?? []) {
         if (message.type === "openThread") onOpenThreadRef.current(String(message.projectId), String(message.agentId));
-        else if (message.type === "openFileUrl" && message.path) openProjectFile(message.path, true);
+        else if (message.type === "openFileUrl" && message.path) openProjectFile(message.path);
         else send(message);
       }
     }
@@ -412,12 +417,16 @@ export function AxonFrame({
 
     const fail = (reason: unknown) => !stopped && setError(reason instanceof Error ? reason.message : String(reason));
 
-    const openProjectFile = (filePath: string, open: boolean) => {
+    // Beside the chat when it can be shown, otherwise a download.
+    const openProjectFile = (filePath: string) => {
+      const file = { projectId: project.id, agentId, path: filePath };
+      if (canPreview(filePath)) {
+        onOpenFileRef.current(file);
+        return;
+      }
       const link = document.createElement("a");
-      link.href = `/standard-ui/api/axon/file?projectId=${encodeURIComponent(project.id)}&agentId=${encodeURIComponent(agentId)}&path=${encodeURIComponent(filePath)}${open ? "&open=1" : ""}`;
-      if (open) link.target = "_blank";
-      else link.download = "";
-      link.rel = "noopener";
+      link.href = fileUrl(file, false);
+      link.download = "";
       link.click();
     };
 
@@ -530,7 +539,7 @@ export function AxonFrame({
         return;
       }
       if (["revealFile", "openFile", "openAttachment"].includes(incoming?.type)) {
-        openProjectFile(incoming.path || "", incoming.type !== "revealFile");
+        openProjectFile(String(incoming.path || ""));
         return;
       }
       if (incoming?.type === "ask") {

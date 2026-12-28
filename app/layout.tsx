@@ -1,5 +1,6 @@
 import "./globals.css";
 import type { ReactNode } from "react";
+import type { Viewport } from "next";
 import { cookies } from "next/headers";
 import { ErrorReporter } from "../components/error-reporter";
 import { LEGACY_PALETTES, normalizePalette, PALETTE_KEY } from "../lib/palettes";
@@ -8,6 +9,13 @@ import { SHELL_THEMES_CSS, THEME_FONTS_URL } from "../lib/themes";
 export const metadata = {
   title: "OAI",
   description: "Coding agent workspace for Axon, powered by OpenRouter",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 const APPEARANCE_MODE_KEY = "standard_llm_appearance_mode_v2";

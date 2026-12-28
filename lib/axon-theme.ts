@@ -106,4 +106,26 @@ body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), b
 .pictures .browser-shot img { width: auto; height: auto; min-width: 0; max-width: 100%; max-height: 520px; object-fit: contain; border-radius: 12px; }
 .pictures .shot-rect { width: 320px; max-width: 100%; height: 200px; border-radius: 12px; }
 ${AXON_THEMES_CSS}
+/* Phone: the conversation fills the screen, and nothing waits for a hover. */
+@media (max-width: 600px) {
+  body.vscode-dark .workspace-split, body.vscode-dark.host-sidebar-closed .workspace-split { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+  .topbar { height: 48px; min-height: 48px; padding: 0 8px; }
+  .thread { padding: 14px 14px 6px; scrollbar-gutter: auto; }
+  .dock { padding: 0 10px; }
+  .composer-wrap { padding: 6px 10px 10px; }
+  .composer textarea, input, textarea { font-size: 16px; }
+  .title-version, .route-chip { display: none; }
+  .title-button { max-width: none; }
+  .composer-left { flex: none; }
+  .composer-right { flex: 1; justify-content: flex-end; }
+  .composer textarea { scrollbar-width: none; }
+  .pictures .browser-shot img { max-height: 70vh; }
+  .text pre, .text table { max-width: 100%; overflow-x: auto; }
+}
+@media (hover: none) {
+  .icon-button, .send { min-height: 36px; }
+  .icon-button, .send { min-width: 36px; }
+  .file-chip { min-height: 36px; }
+  .user-actions, .message-actions, body.vscode-light .message-actions { opacity: .7; }
+}
 `;

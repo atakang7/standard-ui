@@ -26,7 +26,8 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
   }, [text]);
 
   useEffect(() => {
-    ref.current?.focus();
+    // On touch this would throw the keyboard over the page.
+    if (window.matchMedia("(hover: hover)").matches) ref.current?.focus();
   }, [disabled]);
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
   }
 
   return (
-    <div className="mx-auto w-full max-w-[768px] px-6">
+    <div className="mx-auto w-full max-w-[768px] px-6 max-md:px-3">
       <div className="overflow-hidden rounded-[16px] border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--fg)_26%,transparent)] focus-within:shadow-[var(--dock-focus)]">
         <textarea
           ref={ref}
