@@ -311,6 +311,8 @@ class AxonWorkspaceRuntime {
   private mode: "default" | "agile" = "default";
   private runtimeState: any = {};
   private hasCompletedTurn = false;
+  /** A turn ended and no visible page has asked for this chat since. */
+  private unread = false;
   private stderr = "";
   private revision = 0;
   private messages: any[] = [];
@@ -362,6 +364,15 @@ class AxonWorkspaceRuntime {
     if (this.runtimeState?.busy) return "working";
     if (this.hasCompletedTurn) return "done";
     return "idle";
+  }
+
+  /** The status as a notification: "done" only until someone has looked. */
+  get notice(): "idle" | "working" | "done" {
+    return this.status === "done" && !this.unread ? "idle" : this.status;
+  }
+
+  markSeen() {
+    this.unread = false;
   }
 
   private projectSessions() {
@@ -748,6 +759,7 @@ class AxonWorkspaceRuntime {
       this.activeAssistantId = "";
       this.runtimeState.busy = false;
       this.hasCompletedTurn = true;
+      this.unread = true;
       this.meta.status = message.error ? "Failed" : "Ready";
       this.cachedSessions = null;
       invalidateDiskSessions();

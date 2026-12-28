@@ -38,13 +38,14 @@ function info(projectId: string, cwd: string, id: string): AgentInfo {
   const runtime = getAxonWorkspaceRuntime(projectId, cwd, id);
   let alive = runtime.isAlive;
   let busy = runtime.isBusy;
-  let status: AgentStatus = runtime.status;
+  let status: AgentStatus = runtime.notice;
   if (id === "main" && !alive) {
     const external = discoverRunningAxons().find((item) => sameDir(item.cwd, cwd));
     if (external) {
       alive = true;
       busy = external.busy;
-      status = external.busy ? "working" : "done";
+      // Its chat lives in another window, so there is nothing here to read.
+      status = external.busy ? "working" : "idle";
     }
   }
   return { id, title: runtime.title, alive, busy, status };
@@ -85,5 +86,5 @@ export function hasProjectAgent(projectId: string, agentId: string) {
 }
 
 export function agentStatus(projectId: string, agentId: string): AgentStatus {
-  return peekAxonWorkspaceRuntime(projectId, agentId)?.status ?? "idle";
+  return peekAxonWorkspaceRuntime(projectId, agentId)?.notice ?? "idle";
 }

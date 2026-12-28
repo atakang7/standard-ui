@@ -44,6 +44,8 @@ export async function GET(request: Request) {
     runtime.warm();
     const since = Number(params.get("since") ?? -1);
     const have = Number(params.get("have") ?? 0);
+    // Pages poll only while visible, so whoever asks is looking at this chat.
+    runtime.markSeen();
     return reply(request, { ...runtime.snapshot(since, have, params.get("key") || ""), uiVersion: getAxonUiVersion(), build: BUILD });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start Axon." }, { status: 400 });

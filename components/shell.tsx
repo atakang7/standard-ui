@@ -165,6 +165,17 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
     if (view?.kind === "session" && view.projectId) touchProject(view.projectId);
   }, [view, touchProject]);
 
+  // The open chat is being read: clear its dot at once instead of at the next refresh.
+  useEffect(() => {
+    if (view?.kind !== "session") return;
+    const { projectId, agentId = "main" } = view;
+    if (!threads[projectId]?.some((thread) => thread.id === agentId && thread.status === "done")) return;
+    setThreads((current) => ({
+      ...current,
+      [projectId]: (current[projectId] ?? []).map((thread) => (thread.id === agentId ? { ...thread, status: "idle" as const } : thread)),
+    }));
+  }, [view, threads]);
+
   const openThread = useCallback((projectId: string, agentId: string) => setView({ kind: "session", projectId, agentId }), []);
 
   /** Another Axon on the project, next to the ones already working there. */

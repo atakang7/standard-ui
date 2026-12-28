@@ -36,7 +36,9 @@ body.vscode-light[data-palette="obsidian"] {
 .topbar { background: var(--frame, var(--bg)); border-bottom-color: transparent; }
 .title-text { font-weight: 500; font-size: 13px; }
 .state-dot { width: 7px; height: 7px; border-radius: 50%; }
-.icon-button.has-active::after, .more-item[aria-pressed="true"]::after { border-radius: 50%; }
+.more-item[aria-pressed="true"]::after { border-radius: 50%; }
+/* An open tool is not news: the menu marks it, the button must not look like a notification. */
+.icon-button.has-active::after { display: none; }
 .new-chat-btn { border-color: transparent; background: transparent; color: var(--fg-2); box-shadow: none; }
 .new-chat-btn:hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--fg); }
 /* Dark: the conversation is a sunken panel inside the window frame. */
