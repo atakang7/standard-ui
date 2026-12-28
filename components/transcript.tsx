@@ -248,10 +248,10 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
         lastTop.current = top;
       }}
     >
-      <div className="mx-auto flex w-full max-w-[850px] flex-col gap-7 px-6 pb-6 pt-8">
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-7 px-6 pb-6 pt-8">
         {turns.map((turn) =>
           turn.role === "user" ? (
-            <div key={turn.id} className="ml-auto max-w-[82%] whitespace-pre-wrap rounded-[14px] border border-[var(--hairline-strong)] bg-[var(--bubble)] px-4 py-2.5 text-[15px] leading-[1.65] shadow-[var(--spec-top)]">
+            <div key={turn.id} className="ml-auto max-w-[82%] whitespace-pre-wrap rounded-[16px] border border-[var(--line)] bg-[var(--bubble)] px-3.5 py-2 text-[14px] leading-[1.55]">
               {turn.text}
             </div>
           ) : (

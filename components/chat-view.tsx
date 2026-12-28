@@ -232,14 +232,14 @@ export function ChatView({
   const showQuickThink = Boolean(modelMeta?.supportsReasoning || settings.reasoningEffort);
 
   const topBar = (
-    <header className="relative shrink-0 border-b border-[var(--line)] bg-[var(--canvas)]">
+    <header className="relative shrink-0">
       <div className="flex h-[44px] items-center justify-between gap-2 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
           {!sidebarOpen && onOpenSidebar ? (
             <button
               type="button"
               onClick={onOpenSidebar}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               aria-label="Show sidebar"
               title="Show sidebar"
             >
@@ -261,7 +261,7 @@ export function ChatView({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">
+        <div className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-[var(--muted)] tabular-nums">
           <span className="hidden items-center gap-1.5 xl:inline-flex" title={model}>
             <span>{providerName}</span>
             {modelMeta?.contextLength ? <><span>·</span><span>{formatContextLabel(modelMeta.contextLength)}</span></> : null}
@@ -282,10 +282,10 @@ export function ChatView({
               disabled={busy}
               value={settings.reasoningEffort ?? ""}
               onChange={(e) => updateSettings({ reasoningEffort: e.target.value as OpenRouterSettings["reasoningEffort"] })}
-              className={`h-7 cursor-pointer rounded-[4px] border px-1.5 text-[11px] ${
+              className={`h-7 cursor-pointer rounded-[8px] border px-1.5 text-[11px] ${
                 settings.reasoningEffort
-                  ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
-                  : "border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--muted)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                  ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
+                  : "border-transparent bg-[var(--canvas)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               }`}
             >
               {QUICK_THINK.map((opt) => (
@@ -300,10 +300,10 @@ export function ChatView({
             type="button"
             disabled={busy}
             onClick={() => updateSettings({ webSearch: !settings.webSearch })}
-            className={`inline-flex h-7 items-center gap-1 rounded-[4px] border px-1.5 text-[11px] ${
+            className={`inline-flex h-7 items-center gap-1 rounded-[8px] border px-1.5 text-[11px] ${
               settings.webSearch
-                ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
-                : "border-[var(--line-strong)] text-[var(--muted)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
+                : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
             }`}
             title="Toggle OpenRouter Web Search (:online)"
           >
@@ -315,10 +315,10 @@ export function ChatView({
             type="button"
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => setControlsOpen((open) => !open)}
-            className={`inline-flex h-7 items-center gap-1 rounded-[4px] border px-2 text-[11px] ${
+            className={`inline-flex h-7 items-center gap-1 rounded-[8px] border px-2 text-[11px] ${
               controlsOpen || activeCount > 0
-                ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
-                : "border-[var(--line-strong)] text-[var(--muted)] hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
+                : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
             }`}
             title="All OpenRouter parameters (reasoning, web, sampling, provider routing, system prompt)"
             aria-expanded={controlsOpen}
@@ -386,9 +386,9 @@ export function ChatView({
               type="button"
               disabled={busy}
               onClick={() => updateSettings({ webSearch: !settings.webSearch })}
-              className={`inline-flex h-6 items-center gap-1 rounded-[4px] border px-1.5 font-[family-name:var(--font-code)] text-[10.5px] ${
+              className={`inline-flex h-6 items-center gap-1 rounded-[8px] border px-1.5 text-[12px] ${
                 settings.webSearch
-                  ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                  ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
                   : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               }`}
               title="Toggle OpenRouter Web Search (:online)"
@@ -405,9 +405,9 @@ export function ChatView({
                   const idx = order.indexOf(settings.reasoningEffort ?? "");
                   updateSettings({ reasoningEffort: order[(idx + 1) % order.length] });
                 }}
-                className={`inline-flex h-6 items-center rounded-[4px] border px-1.5 font-[family-name:var(--font-code)] text-[10.5px] ${
+                className={`inline-flex h-6 items-center rounded-[8px] border px-1.5 text-[12px] ${
                   settings.reasoningEffort
-                    ? "border-[var(--fg)] bg-[var(--active)] font-semibold text-[var(--fg)]"
+                    ? "border-transparent bg-[var(--active)] text-[var(--fg)]"
                     : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
                 }`}
                 title="Cycle reasoning effort (Auto → Low → Med → High → Max → Off)"
@@ -419,7 +419,7 @@ export function ChatView({
               type="button"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => setControlsOpen((open) => !open)}
-              className={`inline-flex h-6 items-center gap-1 rounded-[4px] border px-1.5 font-[family-name:var(--font-code)] text-[10.5px] ${
+              className={`inline-flex h-6 items-center gap-1 rounded-[8px] border px-1.5 text-[12px] ${
                 activeCount > 0
                   ? "border-[var(--line-strong)] bg-[var(--canvas)] font-semibold text-[var(--fg)]"
                   : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
@@ -437,8 +437,9 @@ export function ChatView({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="chat-frame flex min-h-0 flex-1 flex-col">
       {topBar}
+      <div className="chat-panel flex min-h-0 flex-1 flex-col">
 
       {!turns.length ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center pb-16">
@@ -459,6 +460,7 @@ export function ChatView({
           <div className="pb-3">{composerBlock}</div>
         </>
       )}
+      </div>
     </div>
   );
 }

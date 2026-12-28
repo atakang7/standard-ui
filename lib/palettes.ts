@@ -8,7 +8,7 @@ export type PaletteId =
   | "aubergine"
   | "slate";
 
-export const PALETTE_KEY = "oai_palette_v1";
+export const PALETTE_KEY = "oai_palette_v2";
 
 export interface PaletteMeta {
   id: PaletteId;
@@ -19,7 +19,7 @@ export interface PaletteMeta {
 }
 
 export const PALETTES: PaletteMeta[] = [
-  { id: "obsidian", name: "Graphite", tagline: "Gallery chalk & carbon", swatches: ["#f8f8f7", "#141413", "#0c0d10"] },
+  { id: "obsidian", name: "Antigravity", tagline: "Warm porcelain & deep space", swatches: ["#faf9f7", "#3b6cf6", "#060608"] },
   { id: "bordeaux", name: "Bordeaux", tagline: "Fine wine, oxblood & cream", swatches: ["#f7f1ea", "#721c2c", "#160b0f"] },
   { id: "matcha", name: "Matcha", tagline: "Kyoto forest & washi paper", swatches: ["#f2f2e8", "#2b593f", "#0e1511"] },
   { id: "prussian", name: "Prussian", tagline: "Maritime ink, brass & cotton", swatches: ["#f2f4f7", "#1b3b6f", "#0d1421"] },

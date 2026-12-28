@@ -1,56 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --font-ui: "Space Grotesk", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-code: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-ui: "Google Sans Flex", "Google Sans", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-code: "Google Sans Code", "Cascadia Code", Consolas, ui-monospace, monospace;
 
-  --canvas: #ffffff;
-  --rail: #f5f6f8;
-  --raised: #ffffff;
-  --hover: rgba(17, 18, 20, 0.05);
-  --active: #111214;
-  --active-fg: #ffffff;
-  --bubble: #f5f6f8;
-  --code-bg: #f3f4f6;
-  --line: rgba(17, 18, 20, 0.09);
-  --line-strong: rgba(17, 18, 20, 0.16);
-  --fg: #111214;
-  --fg-2: #2b2e35;
-  --muted: #4b505c;
-  --subtle: #646a78;
-  --accent: #111214;
-  --accent-fg: #ffffff;
-  --accent-soft: rgba(17, 18, 20, 0.07);
-  --ok: #137333;
-  --err: #c5221f;
-  --err-soft: rgba(197, 34, 31, 0.08);
-  --shadow: 0 12px 36px -8px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --pop-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --canvas: #faf9f7; --rail: #f1f0ee; --raised: #ffffff;
+  --hover: rgba(28, 27, 25, 0.05); --active: rgba(28, 27, 25, 0.08);
+  --bubble: #f0efec; --code-bg: #f2f1ee;
+  --line: rgba(28, 27, 25, 0.08); --line-strong: rgba(28, 27, 25, 0.14); --rail-line: var(--line);
+  --fg: #1c1b19; --fg-2: #3c3a37; --muted: #6b6864; --subtle: #77746f;
+  --accent: #1c1b19; --accent-fg: #ffffff; --accent-soft: rgba(28, 27, 25, 0.07);
+  --signal: #3b6cf6; --code-fg: #2f55b8;
+  --ok: #188038; --err: #c5221f; --err-soft: rgba(197, 34, 31, 0.08);
+  --shadow: 0 1px 3px rgba(28, 27, 25, 0.06);
+  --pop-shadow: 0 8px 28px rgba(28, 27, 25, 0.14), 0 1px 3px rgba(28, 27, 25, 0.08);
 }
 
 html[data-color-mode="dark"] {
-  --canvas: #0d0e11;
-  --rail: #13151a;
-  --raised: #181b21;
-  --hover: rgba(255, 255, 255, 0.06);
-  --active: #f4f5f7;
-  --active-fg: #0d0e11;
-  --bubble: #181b21;
-  --code-bg: #15181e;
-  --line: rgba(255, 255, 255, 0.085);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --fg: #f4f5f7;
-  --fg-2: #d2d6df;
-  --muted: #9399a6;
-  --subtle: #717786;
-  --accent: #f4f5f7;
-  --accent-fg: #0d0e11;
-  --accent-soft: rgba(255, 255, 255, 0.09);
-  --ok: #4ade80;
-  --err: #f87171;
-  --err-soft: rgba(248, 113, 113, 0.12);
-  --shadow: 0 18px 46px -10px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
-  --pop-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.72);
+  --canvas: #060608; --rail: #111115; --raised: #1a1a1f;
+  --hover: rgba(255, 255, 255, 0.05); --active: rgba(255, 255, 255, 0.09);
+  --bubble: #19191e; --code-bg: #15161b;
+  --line: rgba(255, 255, 255, 0.07); --line-strong: rgba(255, 255, 255, 0.12); --rail-line: transparent;
+  --fg: #ececf0; --fg-2: #c9c9d1; --muted: #9b9ba5; --subtle: #82828d;
+  --accent: #ffffff; --accent-fg: #0b0b0d; --accent-soft: rgba(255, 255, 255, 0.08);
+  --signal: #7ba4ff; --code-fg: #a8c1f5;
+  --ok: #81c995; --err: #f28b82; --err-soft: rgba(242, 139, 130, 0.12);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --pop-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
 }
 
 /* Serious characteristic themes — tactile paper/stone light modes + deep cellar dark modes */
@@ -183,9 +159,9 @@ body {
   color: var(--fg);
   font-family: var(--font-ui);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
   text-rendering: optimizeLegibility;
 }
 
@@ -227,9 +203,9 @@ kbd {
   --spec-top: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --spec-top-strong: inset 0 1px 0 rgba(255, 255, 255, 1);
   --press-inset: inset 0 1.5px 3px rgba(15, 23, 42, 0.14);
-  --dock-shadow: 0 14px 40px -10px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05);
-  --dock-focus: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), 0 18px 46px -10px rgba(15, 23, 42, 0.16);
-  --card-shadow: 0 6px 24px -6px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --dock-shadow: var(--shadow);
+  --dock-focus: var(--shadow);
+  --card-shadow: none;
   --hairline: color-mix(in srgb, var(--fg) 9%, transparent);
   --hairline-strong: color-mix(in srgb, var(--fg) 16%, transparent);
 }
@@ -238,25 +214,15 @@ html[data-color-mode="dark"] {
   --spec-top: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --spec-top-strong: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   --press-inset: inset 0 2px 4px rgba(0, 0, 0, 0.42);
-  --dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 20px 50px -12px rgba(0, 0, 0, 0.58);
-  --dock-focus: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 22px 54px -12px rgba(0, 0, 0, 0.65);
-  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px -8px rgba(0, 0, 0, 0.36);
+  --dock-shadow: var(--shadow);
+  --dock-focus: var(--shadow);
+  --card-shadow: none;
   --hairline: color-mix(in srgb, var(--fg) 8%, transparent);
   --hairline-strong: color-mix(in srgb, var(--fg) 15%, transparent);
 }
 
 body {
-  background-image:
-    radial-gradient(ellipse 68% 36% at 54% -12%, rgba(99, 132, 255, 0.055), transparent 72%),
-    radial-gradient(ellipse 45% 30% at 88% 4%, rgba(168, 85, 247, 0.04), transparent 70%);
-  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
-}
-
-html[data-color-mode="dark"] body {
-  background-image:
-    radial-gradient(ellipse 68% 38% at 54% -12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
-    radial-gradient(ellipse 42% 28% at 86% 2%, rgba(120, 155, 255, 0.055), transparent 70%);
 }
 
 button:active:not(:disabled) {
@@ -264,16 +230,16 @@ button:active:not(:disabled) {
 }
 
 .prose {
-  font-size: 15.5px;
-  line-height: 1.72;
-  letter-spacing: -0.008em;
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: 0;
   color: var(--fg);
   overflow-wrap: anywhere;
 }
 .prose > :first-child { margin-top: 0; }
 .prose > :last-child { margin-bottom: 0; }
 .prose p { margin: 0 0 0.95em; }
-.prose h1, .prose h2, .prose h3, .prose h4 { margin: 1.5em 0 0.6em; font-weight: 700; line-height: 1.25; letter-spacing: -0.028em; color: var(--fg); }
+.prose h1, .prose h2, .prose h3, .prose h4 { margin: 1.5em 0 0.6em; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--fg); }
 .prose h1 { font-size: 1.45em; }
 .prose h2 { font-size: 1.28em; }
 .prose h3, .prose h4 { font-size: 1.08em; }
@@ -283,15 +249,14 @@ button:active:not(:disabled) {
 .prose li { margin: 0.3em 0; }
 .prose li::marker { color: var(--muted); }
 .prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.prose strong { font-weight: 700; color: var(--fg); }
+.prose strong { font-weight: 600; color: var(--fg); }
 .prose blockquote { margin: 0 0 0.95em; padding-left: 1em; border-left: 2px solid var(--hairline-strong); color: var(--fg-2); }
 .prose hr { margin: 1.5em 0; border: 0; border-top: 1px solid var(--hairline); }
 .prose :not(pre) > code {
   padding: 0.14em 0.44em;
   background: var(--code-bg);
-  border: 1px solid var(--hairline);
-  border-radius: 6px;
-  color: var(--fg);
+  border-radius: 5px;
+  color: var(--code-fg, var(--fg));
   font-size: 0.85em;
   font-weight: 500;
 }
@@ -299,7 +264,7 @@ button:active:not(:disabled) {
   margin: 0 0 1em;
   padding: 15px 18px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--code-bg);
   box-shadow: var(--card-shadow);
   overflow-x: auto;
@@ -312,11 +277,11 @@ button:active:not(:disabled) {
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--hairline-strong);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: var(--card-shadow);
   overflow: hidden;
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 .prose th, .prose td { padding: 11px 16px; border-bottom: 1px solid var(--hairline); text-align: left; color: var(--fg); }
 .prose tr:last-child td { border-bottom: 0; }
@@ -328,4 +293,16 @@ button:active:not(:disabled) {
 *::after {
   animation: none !important;
   transition: none !important;
+}
+
+/* Dark: the conversation is a sunken panel inside the window frame, as in the Axon view. */
+html[data-color-mode="dark"] .chat-frame {
+  background: var(--rail);
+}
+html[data-color-mode="dark"] .chat-panel {
+  margin: 0 8px 8px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
 }

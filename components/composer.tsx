@@ -49,8 +49,8 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
   }
 
   return (
-    <div className="mx-auto w-full max-w-[850px] px-6">
-      <div className="overflow-hidden rounded-[24px] border border-[var(--hairline-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--accent)_45%,var(--hairline-strong))] focus-within:shadow-[var(--dock-focus)]">
+    <div className="mx-auto w-full max-w-[760px] px-5">
+      <div className="overflow-hidden rounded-[16px] border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--fg)_26%,transparent)] focus-within:shadow-[var(--dock-focus)]">
         <textarea
           ref={ref}
           rows={1}
@@ -64,11 +64,11 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               send();
             }
           }}
-          className="block max-h-[280px] min-h-[56px] w-full resize-none bg-transparent px-4 pb-2.5 pt-3.5 text-[15.5px] leading-[1.6] text-[var(--fg)] placeholder:text-[var(--subtle)] placeholder:opacity-60 disabled:opacity-60"
+          className="!outline-none block max-h-[280px] min-h-[46px] w-full resize-none bg-transparent px-4 pb-1.5 pt-3 text-[14px] leading-[1.55] text-[var(--fg)] placeholder:text-[var(--muted)] disabled:opacity-60"
         />
 
-        <div className="group/bar flex items-center justify-between gap-2 border-t border-[var(--hairline)] bg-[color-mix(in_srgb,var(--rail)_65%,transparent)] px-3 py-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 opacity-70 group-hover/bar:opacity-100">{left}</div>
+        <div className="group/bar flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">{left}</div>
 
           <div className="flex shrink-0 items-center gap-2">
             {right}
@@ -88,7 +88,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 text-[11.5px] font-semibold text-[var(--accent-fg)] shadow-[var(--spec-top-strong)] hover:opacity-90"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 text-[11.5px] font-semibold text-[var(--accent-fg)] hover:opacity-90"
                 aria-label="Stop"
                 title="Stop (Esc)"
               >
@@ -100,7 +100,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
                 type="button"
                 onClick={send}
                 disabled={!canSend}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-[var(--spec-top-strong)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)] disabled:shadow-none"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)] "
                 aria-label="Send"
                 title="Send (Enter)"
               >

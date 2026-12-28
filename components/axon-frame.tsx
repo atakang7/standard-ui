@@ -1,5 +1,6 @@
 "use client";
 
+import { AXON_THEME_CSS } from "../lib/axon-theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../lib/clipboard";
 import type { Project, WorkspaceSnapshot } from "../lib/types";
@@ -169,11 +170,9 @@ function setCachedWorkspace(projectId: string, agentId: string, entry: CachedWor
   }
 }
 
-/** Theme tokens handed to Axon's VS Code webview so it matches the shell. */
-const THEME_CSS = `body{--vscode-font-size:13px}`;
 type Assets = { css: string; bridge: string; js: string };
 const assetCache = new Map<string, Assets>();
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">`;
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&display=swap" media="print" onload="this.media='all'">`;
 
 /**
  * Persistent single-iframe Axon host with 2-tier client snapshot caching.
@@ -235,8 +234,8 @@ export function AxonFrame({
     const script = (code: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}</script>`;
     const mode = darkRef.current ? "dark" : "light";
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
-    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#0b0c0e" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
-<style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${THEME_CSS}</style></head>
+    return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#060608" : "#faf9f7"};color-scheme:${mode}}</style>${FONTS}
+<style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${AXON_THEME_CSS}</style></head>
 <body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(assets.js)}</body></html>`;
   }, [assets]);
 
