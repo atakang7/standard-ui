@@ -173,7 +173,7 @@ function AssistantTurn({ turn }: { turn: Turn }) {
         );
       })}
       {!turn.running && (answer || metaLine) ? (
-        <div className="-ml-1.5 -mt-1 flex flex-wrap items-center gap-2">
+        <div className="-ml-1.5 -mt-1 flex flex-wrap items-center gap-2 opacity-45 hover:opacity-100 group-hover/turn:opacity-90">
           {answer ? <CopyButton text={answer} /> : null}
           {metaLine ? <span className="font-[family-name:var(--font-code)] text-[11px] text-[var(--muted)] tabular-nums">{metaLine}</span> : null}
         </div>
@@ -248,10 +248,10 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
         lastTop.current = top;
       }}
     >
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-6 pb-6 pt-8">
+      <div className="mx-auto flex w-full max-w-[850px] flex-col gap-7 px-6 pb-6 pt-8">
         {turns.map((turn) =>
           turn.role === "user" ? (
-            <div key={turn.id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-[7px] bg-[var(--bubble)] px-4 py-2.5 text-[14px] leading-7">
+            <div key={turn.id} className="ml-auto max-w-[82%] whitespace-pre-wrap rounded-[14px] border border-[var(--hairline-strong)] bg-[var(--bubble)] px-4 py-2.5 text-[15px] leading-[1.65] shadow-[var(--spec-top)]">
               {turn.text}
             </div>
           ) : (

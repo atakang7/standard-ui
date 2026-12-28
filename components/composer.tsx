@@ -49,8 +49,8 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6">
-      <div className="overflow-hidden rounded-[9px] border border-[var(--line-strong)] bg-[var(--raised)] shadow-[var(--shadow)] focus-within:border-[color-mix(in_srgb,var(--fg)_42%,transparent)]">
+    <div className="mx-auto w-full max-w-[850px] px-6">
+      <div className="overflow-hidden rounded-[16px] border border-[var(--hairline-strong)] bg-[var(--raised)] shadow-[var(--dock-shadow)] focus-within:border-[color-mix(in_srgb,var(--accent)_42%,var(--hairline-strong))] focus-within:shadow-[var(--dock-focus)]">
         <textarea
           ref={ref}
           rows={1}
@@ -64,23 +64,23 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               send();
             }
           }}
-          className="block max-h-[280px] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-2 pt-3 text-[14.5px] leading-[1.6] text-[var(--fg)] placeholder:text-[var(--subtle)] disabled:opacity-60"
+          className="block max-h-[280px] min-h-[56px] w-full resize-none bg-transparent px-4 pb-2.5 pt-3.5 text-[15.5px] leading-[1.6] text-[var(--fg)] placeholder:text-[var(--subtle)] placeholder:opacity-60 disabled:opacity-60"
         />
 
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--rail)] px-2.5 py-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">{left}</div>
+        <div className="group/bar flex items-center justify-between gap-2 border-t border-[var(--hairline)] bg-[color-mix(in_srgb,var(--rail)_65%,transparent)] px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 opacity-70 group-hover/bar:opacity-100">{left}</div>
 
           <div className="flex shrink-0 items-center gap-2">
             {right}
             {estTokens > 0 ? (
               <span
-                className="font-[family-name:var(--font-code)] text-[10.5px] text-[var(--muted)] tabular-nums"
+                className="font-[family-name:var(--font-code)] text-[10.5px] text-[var(--muted)] opacity-60 tabular-nums group-hover/bar:opacity-100"
                 title="Estimated prompt tokens"
               >
                 ~{estTokens >= 1000 ? `${(estTokens / 1000).toFixed(1)}K` : estTokens} tok
               </span>
             ) : (
-              <span className="hidden font-[family-name:var(--font-code)] text-[10.5px] text-[var(--subtle)] sm:inline">
+              <span className="hidden font-[family-name:var(--font-code)] text-[10.5px] text-[var(--subtle)] opacity-45 group-hover/bar:opacity-90 sm:inline">
                 {busy ? "esc stop" : "↵ send · ⇧↵ line"}
               </span>
             )}
@@ -88,7 +88,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] bg-[var(--accent)] px-2.5 text-[11.5px] font-semibold text-[var(--accent-fg)] hover:opacity-85"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 text-[11.5px] font-semibold text-[var(--accent-fg)] shadow-[var(--spec-top-strong)] hover:opacity-90"
                 aria-label="Stop"
                 title="Stop (Esc)"
               >
@@ -100,7 +100,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, left, ri
                 type="button"
                 onClick={send}
                 disabled={!canSend}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-[var(--spec-top-strong)] hover:brightness-110 disabled:bg-[var(--active)] disabled:text-[var(--subtle)] disabled:shadow-none"
                 aria-label="Send"
                 title="Send (Enter)"
               >
