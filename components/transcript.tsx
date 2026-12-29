@@ -110,7 +110,7 @@ function ThinkingRow({ text, live }: { text: string; live: boolean }) {
         aria-expanded={open}
       >
         <span className={live ? "spark text-[9px] text-[var(--accent)]" : "text-[9px] text-[var(--subtle)]"}>■</span>
-        {live ? "Thinking" : "Thought"}
+        <span className={live ? "think-live" : undefined}>{live ? "Thinking" : "Thought"}</span>
         <ChevronIcon size={12} className={`transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (

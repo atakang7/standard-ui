@@ -7,10 +7,10 @@
   --font-ui: "Google Sans Flex", "Google Sans", "Inter", "Segoe UI", system-ui, sans-serif;
   --font-code: "Google Sans Code", "Cascadia Code", Consolas, ui-monospace, monospace;
 
-  --canvas: #ffffff; --rail: #f5f4f2; --raised: #ffffff;
-  --hover: rgba(20, 19, 17, 0.05); --active: rgba(20, 19, 17, 0.09);
-  --bubble: #f3f2f0; --code-bg: #f6f5f3;
-  --line: rgba(28, 27, 25, 0.08); --line-strong: rgba(28, 27, 25, 0.2); --rail-line: transparent;
+  --canvas: #ffffff; --rail: #eceae6; --raised: #ffffff;
+  --hover: rgba(20, 19, 17, 0.06); --active: rgba(20, 19, 17, 0.11);
+  --bubble: #ebe9e5; --code-bg: #f1efec;
+  --line: rgba(28, 27, 25, 0.14); --line-strong: rgba(28, 27, 25, 0.3); --rail-line: transparent;
   --fg: #121110; --fg-2: #2e2c29; --muted: #55524d; --subtle: #696660;
   --accent: #121110; --accent-fg: #ffffff; --accent-soft: rgba(28, 27, 25, 0.07);
   --signal: #2a5df0; --code-fg: #2449a6;

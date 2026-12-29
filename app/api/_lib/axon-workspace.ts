@@ -296,6 +296,11 @@ function putSessionHistoryCache(key: string, entry: { mtimeMs: number; size: num
   }
 }
 
+/** Axon reports every message that changed files as a goal with one automatic "check". Only criteria someone recorded make it a goal that was set. */
+function setGoal(goal: any) {
+  return goal?.criteria?.some((c: any) => c?.id !== "check") ? goal : null;
+}
+
 class AxonWorkspaceRuntime {
   child: ChildProcessWithoutNullStreams | null = null;
   private ready = false;
@@ -552,7 +557,7 @@ class AxonWorkspaceRuntime {
       task: session.task || null,
       sessions,
       usage: state.usage ? { ...(session.path === this.meta.sessionPath ? { lastPrompt: this.meta.usage?.lastPrompt || 0, lastCompletion: this.meta.usage?.lastCompletion || 0 } : {}), ...state.usage } : this.meta.usage || {},
-      goal: state.goal || null,
+      goal: setGoal(state.goal),
       error: "",
     };
     this.changed();

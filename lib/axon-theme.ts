@@ -1,3 +1,4 @@
+import { THEME_MOTION_CSS } from "./theme-depth";
 import { AXON_THEMES_CSS } from "./themes";
 
 /**
@@ -25,10 +26,10 @@ body.vscode-dark[data-palette="obsidian"] {
 }
 body.vscode-light[data-palette="obsidian"] {
   --bg: #fff; --sidebar-bg: #fff; --frame: #fff;
-  --surface-1: #f6f5f3; --surface-2: #efeeeb; --surface-3: #e4e2de;
-  --user-box-bg: #f3f2f0; --composer-bg: #fff; --composer-border: rgba(28,27,25,.2); --pop: #fff;
-  --line: rgba(28,27,25,.08); --line-strong: rgba(28,27,25,.2); --hover: rgba(20,19,17,.05);
-  --code-bg: #f6f5f3; --inline-code-bg: #f3f2f0; --code-fg: #2449a6;
+  --surface-1: #f1efec; --surface-2: #e9e7e3; --surface-3: #dcd9d3;
+  --user-box-bg: #ebe9e5; --composer-bg: #fff; --composer-border: rgba(28,27,25,.32); --pop: #fff;
+  --line: rgba(28,27,25,.14); --line-strong: rgba(28,27,25,.3); --hover: rgba(20,19,17,.06);
+  --code-bg: #f1efec; --inline-code-bg: #eeece8; --code-fg: #2449a6;
   --fg: #121110; --fg-2: #2e2c29; --muted: #55524d; --faint: #696660;
   --accent: #121110; --accent-dim: rgba(20,19,17,.07); --focus: #2a5df0; --send-bg: #121110; --send-fg: #fff;
   --ok: #137333; --err: #b3261e; --shadow-float: 0 8px 28px rgba(28,27,25,.14);
@@ -58,6 +59,21 @@ body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: var(--panel
 .composer-bar { border-top: 0; margin-top: 0; padding-top: 2px; }
 .composer-left { margin-left: -7px; gap: 2px; }
 .send { border-radius: var(--r-send); }
+/* Files are dropped or pasted, and commands typed; only a touch screen, which can do neither, keeps the paperclip. */
+.composer-left > [aria-label="Commands"] { display: none; }
+@media (hover: hover) { .composer-left > [aria-label^="Attach files"] { display: none; } }
+.think-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border-radius: var(--r-ctl); color: var(--fg-2); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; }
+.think-chip:hover { background: var(--hover); color: var(--fg); }
+.think-chip.set { background: var(--accent-dim); color: var(--fg); }
+.think-chip:focus-within { outline: 1.5px solid var(--focus); outline-offset: 1px; }
+.think-chip svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.think-chip select { appearance: none; field-sizing: content; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; cursor: inherit; }
+.think-chip option { background: var(--pop); color: var(--fg); }
+/* The goal: a card in the theme's own corners, and a long one scrolls inside itself. */
+.goal-pill { border-radius: var(--r-card); box-shadow: none; max-width: 100%; }
+.goal-full { overflow-wrap: anywhere; }
+.goal-body { max-height: min(200px, 30vh); overflow-y: auto; }
+.goal-crit { max-width: 100%; overflow-wrap: anywhere; border-radius: var(--r-ctl); }
 .route-chip { font-family: var(--sans); font-size: var(--fs-sm); background: transparent; border-color: transparent; border-radius: var(--r-ctl); }
 .route-chip:hover:not(:disabled) { border-color: transparent; background: var(--hover); }
 .jump { border-radius: 999px; }
@@ -108,6 +124,7 @@ body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), b
 .pictures .browser-shot img { width: auto; height: auto; min-width: 0; max-width: 100%; max-height: 520px; object-fit: contain; border-radius: 12px; }
 .pictures .shot-rect { width: 320px; max-width: 100%; height: 200px; border-radius: 12px; }
 ${AXON_THEMES_CSS}
+${THEME_MOTION_CSS}
 /* Phone: the conversation fills the screen, and nothing waits for a hover. */
 @media (max-width: 600px) {
   body.vscode-dark .workspace-split, body.vscode-dark.host-sidebar-closed .workspace-split { margin: 0; border-width: 1px 0 0; border-radius: 0; }

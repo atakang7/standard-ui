@@ -183,31 +183,39 @@ const shapeVars = (t: Theme) => ({
 function textureVars(t: Theme, dark: boolean) {
   const pattern = t.pattern?.(dark);
   const glow = t.glow?.(dark);
+  // Light: the reading column stays plain, so the texture frames the text instead of sitting under it.
+  const page = `color-mix(in srgb, var(--canvas, var(--bg)) 85%, transparent)`;
+  const column = dark ? undefined : `linear-gradient(90deg, transparent calc(50% - 430px), ${page} calc(50% - 370px), ${page} calc(50% + 370px), transparent calc(50% + 430px))`;
   const glowSizes = glow ? Array(layers(glow)).fill("100% 100%") : [];
   const patternSizes = pattern ? Array(layers(pattern.image)).fill(pattern.size ?? "auto") : [];
   return {
     pattern: pattern?.image ?? "none", "pattern-size": pattern?.size ?? "auto",
-    texture: [glow, pattern?.image].filter(Boolean).join(", ") || "none",
-    "texture-size": [...glowSizes, ...patternSizes].join(", ") || "auto",
+    texture: [column, glow, pattern?.image].filter(Boolean).join(", ") || "none",
+    "texture-size": [...(column ? ["100% 100%"] : []), ...glowSizes, ...patternSizes].join(", ") || "auto",
   };
 }
 
-function shellColors(c: Tones, dark: boolean) {
+/** Light surfaces step clearly away from the white page: sidebar, then messages, then code. */
+const grounded = (c: Tones, dark: boolean): Tones => dark ? c : { ...c, rail: mix(c.fg, 5, c.rail), bubble: mix(c.fg, 4, c.bubble), code: mix(c.fg, 3, c.code) };
+
+function shellColors(tones: Tones, dark: boolean) {
+  const c = grounded(tones, dark);
   return {
     canvas: c.canvas, rail: c.rail, raised: c.raised, bubble: c.bubble, "code-bg": c.code,
-    hover: mix(c.fg, dark ? 6 : 5), active: mix(c.fg, dark ? 11 : 9),
-    line: mix(c.fg, dark ? 8 : 9), "line-strong": mix(c.fg, dark ? 15 : 20),
+    hover: mix(c.fg, 6), active: mix(c.fg, 11),
+    line: mix(c.fg, dark ? 8 : 14), "line-strong": mix(c.fg, dark ? 15 : 30),
     fg: c.fg, "fg-2": c.fg2, muted: c.muted, subtle: c.subtle,
     accent: c.accent, "accent-fg": c.accentFg, "accent-soft": mix(c.accent, dark ? 16 : 10),
     signal: c.signal, "code-fg": c.codeFg,
   };
 }
-function axonColors(c: Tones, dark: boolean) {
+function axonColors(tones: Tones, dark: boolean) {
+  const c = grounded(tones, dark);
   return {
     bg: c.canvas, "sidebar-bg": c.canvas, frame: dark ? c.rail : c.canvas,
     "surface-1": c.code, "surface-2": dark ? c.raised : c.bubble, "surface-3": mix(c.fg, dark ? 14 : 12, c.canvas),
-    "user-box-bg": c.bubble, "composer-bg": c.raised, "composer-border": mix(c.fg, dark ? 15 : 20), pop: c.raised,
-    line: mix(c.fg, dark ? 8 : 9), "line-strong": mix(c.fg, dark ? 15 : 20), hover: mix(c.fg, dark ? 6 : 5),
+    "user-box-bg": c.bubble, "composer-bg": c.raised, "composer-border": mix(c.fg, dark ? 15 : 32), pop: c.raised,
+    line: mix(c.fg, dark ? 8 : 14), "line-strong": mix(c.fg, dark ? 15 : 30), hover: mix(c.fg, 6),
     "code-bg": c.code, "inline-code-bg": c.code, "code-fg": c.codeFg,
     fg: c.fg, "fg-2": c.fg2, muted: c.muted, faint: c.subtle,
     accent: c.accent, "accent-dim": mix(c.accent, dark ? 16 : 10), focus: c.signal, "send-bg": c.accent, "send-fg": c.accentFg,

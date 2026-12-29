@@ -4,6 +4,7 @@ import type { Viewport } from "next";
 import { cookies } from "next/headers";
 import { ErrorReporter } from "../components/error-reporter";
 import { LEGACY_PALETTES, normalizePalette, PALETTE_KEY } from "../lib/palettes";
+import { THEME_MOTION_CSS } from "../lib/theme-depth";
 import { SHELL_THEMES_CSS, THEME_FONTS_URL } from "../lib/themes";
 
 export const metadata = {
@@ -87,7 +88,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           rel="stylesheet"
           href={THEME_FONTS_URL}
         />
-        <style id="themes" dangerouslySetInnerHTML={{ __html: SHELL_THEMES_CSS }} />
+        <style id="themes" dangerouslySetInnerHTML={{ __html: SHELL_THEMES_CSS + THEME_MOTION_CSS }} />
         <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>
