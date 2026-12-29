@@ -1,5 +1,6 @@
 "use client";
 
+import { Trouble } from "./trouble";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post } from "../lib/api";
 import { normalizePalette, PALETTE_KEY, type PaletteId } from "../lib/palettes";
@@ -75,7 +76,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
   const [file, setFile] = useState<OpenFile | null>(null);
   const [width, setWidth] = useState(0); // 0 until measured
   const foldedForFile = useRef(false);
-  const [error, setError] = useState("");
+  const [trouble, setTrouble] = useState<{ title: string; reason: unknown; retry?: () => void } | null>(null);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [cloning, setCloning] = useState("");
   const [projectUsed, setProjectUsed] = useState<Record<string, number>>({});
@@ -116,9 +117,10 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
     async (backend: ChatBackend = chatBackend) => {
       try {
         setChats(await listChats(backend));
+        setTrouble(null);
       } catch (caught) {
         setChats([]);
-        setError(caught instanceof Error ? caught.message : "Failed to load chats.");
+        setTrouble({ title: "Your chats didn’t load.", reason: caught, retry: () => void loadChats(backend) });
       }
     },
     [chatBackend],
@@ -143,7 +145,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
     setChatBackend(savedBackend);
     void listChats(savedBackend).then(setChats, (caught: Error) => {
       setChats([]);
-      if (savedBackend === "clickhouse") setError(caught.message);
+      setTrouble({ title: "Your chats didn’t load.", reason: caught, retry: () => void loadChats(savedBackend) });
     });
     api<{ repos: GitHubRepo[] }>("/standard-ui/api/github").then((body) => setRepos(body.repos), () => undefined);
     loadProjects()
@@ -155,7 +157,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
         else setView({ kind: "chat" });
       })
       .catch((caught: Error) => {
-        setError(caught.message);
+        setTrouble({ title: "Your projects didn’t load.", reason: caught, retry: () => void loadProjects().then(() => setTrouble(null), () => undefined) });
         setView({ kind: "chat" });
       });
   }, [loadProjects]);
@@ -183,9 +185,10 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
     try {
       const { agentId, agents } = await post<{ agentId: string; agents: Thread[] }>("/standard-ui/api/axon/agents", { projectId });
       setThreads((current) => ({ ...current, [projectId]: agents }));
+      setTrouble(null);
       openThread(projectId, agentId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setTrouble({ title: "Couldn’t start a new conversation.", reason: caught, retry: () => void newThread(projectId) });
     }
   }
 
@@ -203,7 +206,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
       setView({ kind: "session", projectId: project.id });
       setViewKey((key) => key + 1);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setTrouble({ title: `Couldn’t open ${fullName.split("/").pop()}.`, reason: caught, retry: () => void openRepo(fullName) });
     } finally {
       setCloning("");
     }
@@ -220,7 +223,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
 
   function selectChatBackend(next: ChatBackend) {
     if (next === chatBackend) return;
-    setError("");
+    setTrouble(null);
     setChatBackend(next);
     localStorage.setItem(CHAT_BACKEND_KEY, next);
     if (view?.kind === "chat") {
@@ -320,6 +323,8 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
     }
   }, [project, activeThread?.title, view?.kind, title]);
 
+  const notice = trouble ? <Trouble stacked={railShown} title={trouble.title} reason={trouble.reason} onRetry={trouble.retry} onClose={() => setTrouble(null)} /> : null;
+
   return (
     <div className="app-root relative flex h-dvh overflow-hidden bg-[var(--canvas)]">
       {phone && drawerOpen ? (
@@ -357,6 +362,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
           onDeleteChat={(id) => void deleteChat(id)}
           onToggleTheme={toggleTheme}
           onCollapse={() => showRail(false)}
+          notice={notice}
         />
         </div>
       ) : null}
@@ -371,12 +377,6 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
             title="Show sidebar"
           >
             <SidebarIcon size={16} />
-          </button>
-        ) : null}
-
-        {error ? (
-          <button type="button" onClick={() => setError("")} className="mx-auto my-2 rounded-[5px] border border-[var(--err)] bg-[var(--err-soft)] px-3 py-1.5 text-[13px] text-[var(--err)]">
-            {error}
           </button>
         ) : null}
 
@@ -401,6 +401,7 @@ export function Shell({ oaiVersion = "", oaiBuild = "" }: { oaiVersion?: string;
             Loading workspace…
           </div>
         )}
+        {notice && !railShown ? <div className="mx-auto w-full max-w-[768px] shrink-0 px-6 pb-3 max-md:px-3">{notice}</div> : null}
       </main>
 
       {file && project ? (

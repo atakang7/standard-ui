@@ -13,6 +13,7 @@ export async function POST(request: Request) {
     sessionId?: string;
     prompt?: string;
     backend?: string;
+    retry?: boolean;
     systemPrompt?: string;
     settings?: OpenRouterSettings;
   };
@@ -32,7 +33,14 @@ export async function POST(request: Request) {
   });
 
   const known = (body.sessionId && (await store.get(body.sessionId))) || (await store.create(titleFrom(prompt)));
-  const session = await store.save({ ...known, messages: [...known.messages, message("user", { content: prompt })] });
+  // Trying again takes the place of the attempt that failed.
+  let earlier = known.messages;
+  if (body.retry) {
+    const answered = earlier.at(-1)?.role === "assistant" ? earlier.at(-1) : undefined;
+    const asked = earlier.at(answered ? -2 : -1);
+    if (asked?.role === "user" && asked.content === prompt && (!answered || answered.error)) earlier = earlier.slice(0, answered ? -2 : -1);
+  }
+  const session = await store.save({ ...known, messages: [...earlier, message("user", { content: prompt })] });
   const turns: ChatTurn[] = [
     ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
     ...session.messages.filter((item) => item.content.trim()).map(({ role, content }) => ({ role, content })),

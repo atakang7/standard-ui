@@ -711,7 +711,10 @@ class AxonWorkspaceRuntime {
     } else if (kind === "usage") {
       this.meta.usage = addUsage(this.meta.usage, event.usage || {});
     } else if (kind === "error") {
-      this.meta.error = event.error || event.err || event.text || "Runtime error";
+      // During a turn it belongs to that turn, otherwise to the chat.
+      const text = event.error || event.err || event.text || "Something went wrong.";
+      if (assistant) assistant.notice = text;
+      else this.meta.error = text;
     } else if (kind === "turn_start") {
       this.meta.status = "Working";
     }
@@ -758,6 +761,7 @@ class AxonWorkspaceRuntime {
         // The answer names what it hands over; any file written in this turn counts.
         if (calls.length) this.attach(assistant, calls[calls.length - 1], assistant.content, Date.parse(assistant.createdAt) - 1000);
         if (message.error) assistant.notice = message.error;
+        else if (message.ok) delete assistant.notice;
         if (message.interrupted) assistant.notice = "Stopped";
         slimMessageCache.delete(assistant);
       }
@@ -790,7 +794,11 @@ class AxonWorkspaceRuntime {
       });
     }
     const isPathCommand = path.isAbsolute(command) || command.includes("/") || command.includes("\\");
-    if (isPathCommand && !existsSync(command)) throw new Error(`Axon executable not found: ${command}`);
+    if (isPathCommand && !existsSync(command)) {
+      const missing = new Error(`Axon isn't installed at ${command}.`);
+      this.fail(missing);
+      throw missing;
+    }
     this.starting = new Promise<void>((resolve, reject) => { this.resolveStart = resolve; this.rejectStart = reject; });
     const sessionPath = this.meta.sessionPath || path.join(ROOT, "workbench", `${this.base}.json`);
     const args = ["-stdio", ...(this.mode === "agile" ? ["-mode", "agile"] : [])];
@@ -833,6 +841,15 @@ class AxonWorkspaceRuntime {
     this.rejectStart = null;
     for (const item of Array.from(this.pending.values())) { clearTimeout(item.timer); item.reject(error); }
     this.pending.clear();
+    // Axon went away in the middle of an answer: end that turn, or it would look busy forever.
+    const cut = this.messages.find((item) => item.id === this.activeAssistantId);
+    if (cut && this.runtimeState.busy) {
+      cut.status = "failed";
+      cut.notice = error.message;
+      slimMessageCache.delete(cut);
+      this.activeAssistantId = "";
+      this.runtimeState.busy = false;
+    }
     this.changed();
   }
 
@@ -909,6 +926,9 @@ class AxonWorkspaceRuntime {
         ...images.map((item: string) => ({ path: item, name: path.basename(item), kind: "image" })),
         ...files.map((item: string) => ({ path: item, name: path.basename(item), kind: "file" })),
       ];
+      // Trying again takes the place of an attempt that got no answer.
+      const [asked, failed] = this.messages.slice(-2);
+      if (message.retry && failed?.status === "failed" && !failed.content && !failed.events?.length && asked?.role === "user" && asked.content === text) this.messages.splice(-2);
       const user = { id: uid("user"), role: "user", content: text, ...(attachments.length ? { attachments } : {}), createdAt: new Date().toISOString() };
       const assistant: any = { id: uid("assistant"), role: "assistant", content: "", events: [], status: "running", createdAt: new Date().toISOString() };
       this.messages.push(user, assistant);
@@ -927,8 +947,7 @@ class AxonWorkspaceRuntime {
           slimMessageCache.delete(assistant);
           if (this.activeAssistantId === assistant.id) this.activeAssistantId = "";
           this.runtimeState.busy = false;
-          this.meta.error = msg;
-          this.meta.status = "Failed";
+          if (this.isAlive) this.meta.status = "Failed";
           this.changed();
         });
     } else if (type === "cancel") await this.command("cancel");

@@ -10,6 +10,7 @@ import { GlobeIcon, SidebarIcon, SlidersIcon } from "./icons";
 import { formatContextLabel, formatModelPrice, ModelPicker, shortModelName } from "./model-picker";
 import { activeSummaryTags, countActiveSettings, OpenRouterControls } from "./openrouter-controls";
 import { Transcript } from "./transcript";
+import { Trouble } from "./trouble";
 
 const MODEL_KEY = "oai_chat_model";
 const SYSTEM_KEY = "oai_chat_system_v1";
@@ -81,6 +82,8 @@ export function ChatView({
   const session = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(Boolean(sessionId));
   const [waiting, setWaiting] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadTry, setLoadTry] = useState(0);
 
   useEffect(() => {
     setModel(localStorage.getItem(MODEL_KEY) || DEFAULT_MODEL);
@@ -122,14 +125,17 @@ export function ChatView({
       api<{ session: { messages: ChatMessage[] } }>(`/standard-ui/api/chat/sessions?id=${encodeURIComponent(sessionId)}&backend=${backend}`)
         .then(({ session: { messages: stored } }) => {
           if (left) return;
+          setLoadError("");
           setMessages(stored);
           const last = stored[stored.length - 1];
           const unanswered = last?.role === "user" && Date.now() - Date.parse(last.createdAt || "") < ANSWER_MS;
           setWaiting(unanswered);
           if (unanswered) timer = setTimeout(load, 1500);
         })
-        .catch(() => {
-          session.current = undefined;
+        .catch((caught: Error) => {
+          if (left) return;
+          setWaiting(false);
+          setLoadError(caught.message);
         })
         .finally(() => {
           if (!left) setLoading(false);
@@ -140,7 +146,7 @@ export function ChatView({
       clearTimeout(timer);
       session.current = undefined;
     };
-  }, [sessionId, backend]);
+  }, [sessionId, backend, loadTry]);
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
   const handleModelChange = useCallback((id: string) => {
@@ -148,7 +154,14 @@ export function ChatView({
     localStorage.setItem(MODEL_KEY, id);
   }, []);
 
-  async function send(prompt: string) {
+  function retry() {
+    const asked = messages[messages.length - 2];
+    if (asked?.role !== "user") return;
+    setMessages((current) => current.slice(0, -2));
+    void send(asked.content, true);
+  }
+
+  async function send(prompt: string, again = false) {
     let draft: ChatMessage = { id: `a-${Date.now()}`, role: "assistant", content: "" };
     const update = (change: Partial<ChatMessage>) => {
       draft = { ...draft, ...change };
@@ -165,6 +178,7 @@ export function ChatView({
           model,
           sessionId: session.current,
           prompt,
+          ...(again ? { retry: true } : {}),
           backend,
           ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}),
           settings,
@@ -441,7 +455,20 @@ export function ChatView({
       {topBar}
       <div className="chat-panel flex min-h-0 flex-1 flex-col">
 
-      {!turns.length ? (
+      {loadError ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+          <Trouble
+            className="w-full max-w-[420px]"
+            title="This chat isn’t opening yet."
+            reason={loadError}
+            onRetry={() => {
+              setLoadError("");
+              setLoading(true);
+              setLoadTry((n) => n + 1);
+            }}
+          />
+        </div>
+      ) : !turns.length ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center pb-16">
           {loading ? null : (
             <div className="flex flex-col gap-2.5">
@@ -456,7 +483,7 @@ export function ChatView({
         </div>
       ) : (
         <>
-          <Transcript turns={turns} busy={busy} status={live?.content ? "Writing" : "Thinking"} />
+          <Transcript turns={turns} busy={busy} status={live?.content ? "Writing" : "Thinking"} onRetry={retry} />
           <div className="pb-1.5">{composerBlock}</div>
         </>
       )}

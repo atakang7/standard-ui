@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CloseIcon, DownloadIcon, ExternalIcon } from "./icons";
 import { Markdown } from "./markdown";
+import { Trouble } from "./trouble";
 
 export type OpenFile = { projectId: string; agentId: string; path: string };
 
@@ -39,6 +40,7 @@ const action = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded
 export function FilePanel({ file, onClose }: { file: OpenFile; onClose: () => void }) {
   const kind = kindOf(file.path);
   const name = file.path.split(/[\\/]/).pop() || file.path;
+  const [attempt, setAttempt] = useState(0);
   const url = fileUrl(file, true);
   const fetched = kind !== "image" && kind !== "pdf";
   const [text, setText] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function FilePanel({ file, onClose }: { file: OpenFile; onClose: () => vo
       })
       .catch((reason) => !abort.signal.aborted && setError(reason instanceof Error ? reason.message : String(reason)));
     return () => abort.abort();
-  }, [url, fetched]);
+  }, [url, fetched, attempt]);
 
   // As a picture an SVG cannot run scripts.
   useEffect(() => {
@@ -91,7 +93,9 @@ export function FilePanel({ file, onClose }: { file: OpenFile; onClose: () => vo
       </header>
       <div className="chat-panel relative min-h-0 flex-1 overflow-hidden">
         {error ? (
-          <p className="p-6 text-center text-[13px] text-[var(--muted)]">{error}</p>
+          <div className="flex h-full items-center justify-center p-6">
+            <Trouble className="w-full max-w-[420px]" title={`${name} isn’t opening.`} reason={error} onRetry={() => { setError(""); setAttempt((n) => n + 1); }} />
+          </div>
         ) : kind === "pdf" ? (
           <iframe key={url} title={name} src={url} className="h-full w-full border-0" />
         ) : kind === "image" || kind === "svg" ? (

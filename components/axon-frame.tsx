@@ -1,5 +1,6 @@
 "use client";
 
+import { plainReason } from "../lib/trouble";
 import { AXON_THEME_CSS } from "../lib/axon-theme";
 import { THEME_FONTS_URL } from "../lib/themes";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { canPreview, fileUrl, type OpenFile } from "./file-panel";
 
 const POLL_BUSY_MIN_MS = 80;
 const POLL_BUSY_MS = 120;
+const RETRY_MS = 5000;
 const POLL_IDLE_MS = 2500;
 const STREAM_MS_KEY = "oai_axon_stream_ms_v1";
 const MAX_CACHED_WORKSPACES = 8;
@@ -70,6 +72,16 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 /** The image server is slow: keep asking this long before a picture counts as failed. */
 const IMAGE_TIMEOUT_MS = 120_000;
 const IMAGE_RETRY_MS = 2_000;
+
+/** Errors in plain words. The chat's own goes to the line above the message box, not to Axon's top banner. */
+function withPlainTrouble(state: any) {
+  const { error, ...meta } = state.meta || {};
+  return {
+    ...state,
+    meta: { ...meta, error: "", trouble: error ? plainReason(error) : "" },
+    messages: state.messages.map((m: any) => (m?.status === "failed" && m.notice ? { ...m, notice: plainReason(m.notice) } : m)),
+  };
+}
 
 /** Axon gives up on a picture after 3 tries 0.9 s apart; give it one try as long as ours. */
 function patientPictures(js: string): string {
@@ -266,7 +278,9 @@ export function AxonFrame({
   const onOpenFileRef = useRef(onOpenFile);
   const [uiVersion, setUiVersion] = useState("current");
   const [hydrated, setHydrated] = useState(false);
-  const [error, setError] = useState("");
+  const [openError, setOpenError] = useState(""); // why the chat is not on screen yet
+  const [assetTry, setAssetTry] = useState(0);
+  const pollNow = useRef<() => void>(() => undefined);
   darkRef.current = dark;
   paletteRef.current = palette;
   sidebarOpenRef.current = sidebarOpen;
@@ -279,18 +293,24 @@ export function AxonFrame({
     const cached = assetCache.get(uiVersion);
     if (cached) { setAssets(cached); return; }
     const v = encodeURIComponent(uiVersion);
+    let again: ReturnType<typeof setTimeout> | undefined;
     const get = (name: string) =>
       fetch(`/standard-ui/api/axon/ui/${name}?v=${v}`).then((r) => {
         if (!r.ok) throw new Error(`Axon UI asset ${name} failed (${r.status}).`);
         return r.text();
       });
     Promise.all([get("webview.css"), get("standard-ui-bridge.js"), get("webview.js")])
-      .then(([css, bridge, js]) => { assetCache.set(uiVersion, { css, bridge, js }); if (!cancelled) setAssets({ css, bridge, js }); })
-      .catch((reason) => !cancelled && setError(reason instanceof Error ? reason.message : String(reason)));
+      .then(([css, bridge, js]) => { assetCache.set(uiVersion, { css, bridge, js }); if (!cancelled) { setOpenError(""); setAssets({ css, bridge, js }); } })
+      .catch((reason) => {
+        if (cancelled) return;
+        setOpenError(plainReason(reason));
+        again = setTimeout(() => setAssetTry((n) => n + 1), RETRY_MS);
+      });
     return () => {
       cancelled = true;
+      clearTimeout(again);
     };
-  }, [uiVersion]);
+  }, [uiVersion, assetTry]);
 
   // Persistent srcDoc: depends ONLY on assets, never reloads the iframe on project/thread switch.
   const srcDoc = useMemo(() => {
@@ -322,12 +342,17 @@ export function AxonFrame({
       : { key: "", messages: [] };
     let shown: any = initialCache ? initialCache.state : null;
     let busy = Boolean(shown?.busy);
+    let misses = 0;
+    // A message the server never got stays in the conversation, ready to be sent again.
+    let unsent: { after: number; turns: any[] } | null = null;
+    const show = () => shown && send({ type: "hydrate", state: unsent ? { ...shown, busy: false, messages: [...shown.messages, ...unsent.turns] } : shown });
+    setOpenError("");
 
     // Instant switch if iframe is already booted: 0ms hydration from cache.
     if (ready.current) {
       send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
       if (shown) {
-        send({ type: "hydrate", state: shown });
+        show();
         setHydrated(true);
       } else {
         setHydrated(false);
@@ -384,9 +409,10 @@ export function AxonFrame({
         const historyKey = payload.historyKey || "";
         cached = { key: historyKey, messages };
         const { messagesFrom: _skip, ...rest } = state;
-        shown = withPictures(absolutizePreviewUrls({ ...rest, messages }));
+        if (unsent && messages.length > unsent.after) unsent = null; // it did arrive
+        shown = withPictures(absolutizePreviewUrls(withPlainTrouble({ ...rest, messages })));
         setCachedWorkspace(project.id, agentId, { revision, historyKey, state: shown });
-        send({ type: "hydrate", state: shown });
+        show();
         if (ready.current && !stopped) setHydrated(true);
       } else if (typeof payload.revision === "number" && shown && ready.current && !stopped) {
         setHydrated(true);
@@ -422,7 +448,10 @@ export function AxonFrame({
       if (!message && seq < appliedSeq) return;
       appliedSeq = Math.max(appliedSeq, seq);
       if (!stopped) {
-        setError("");
+        setOpenError("");
+        if (misses > 1) send({ type: "hostOffline", off: false });
+        misses = 0;
+        if (message) send({ type: "hostNote" });
         apply(payload);
         if (message) schedule();
       }
@@ -432,14 +461,21 @@ export function AxonFrame({
       if (stopped || polling) return;
       polling = true;
       void request()
-        .catch(() => undefined)
+        .catch(missed)
         .finally(() => {
           polling = false;
           schedule();
         });
     };
 
-    const fail = (reason: unknown) => !stopped && setError(reason instanceof Error ? reason.message : String(reason));
+    // One missed poll is a hiccup; two in a row is worth a word.
+    const missed = (reason: unknown) => {
+      if (stopped) return;
+      misses += 1;
+      if (!shown) setOpenError(plainReason(reason));
+      else if (misses > 1) send({ type: "hostOffline", off: true, text: plainReason(reason) });
+    };
+    pollNow.current = poll;
 
     // Beside the chat when it can be shown, otherwise a download.
     const openProjectFile = (filePath: string) => {
@@ -515,7 +551,7 @@ export function AxonFrame({
         send({ type: "dictationState", recording: false, disabled: !SpeechRec, host: true });
         send({ type: "switchContext", savedState: readSavedState(project.id, agentId) });
         if (shown) {
-          send({ type: "hydrate", state: shown });
+          show();
           if (!stopped) setHydrated(true);
         }
         return;
@@ -568,14 +604,27 @@ export function AxonFrame({
       }
       if (incoming?.type === "ask") {
         busy = true;
+        unsent = null;
         if (timer) { clearTimeout(timer); timer = null; }
       }
       void request(incoming).catch((err) => {
+        if (stopped) return;
         if (incoming?.type === "ask") {
           busy = false;
+          const now = Date.now();
+          const named = (kind: string) => (path: string) => ({ path, name: path.split(/[\\/]/).pop(), kind });
+          const attachments = [...(incoming.images || []).map(named("image")), ...(incoming.files || []).map(named("file"))];
+          const createdAt = new Date(now).toISOString();
+          unsent = {
+            after: cached.messages.length,
+            turns: [
+              { id: `unsent-user-${now}`, role: "user", content: incoming.prompt || "", ...(attachments.length ? { attachments } : {}), createdAt },
+              { id: `unsent-asst-${now}`, role: "assistant", content: "", events: [], status: "failed", notice: plainReason(err), createdAt },
+            ],
+          };
+          show();
           poll();
-        }
-        fail(err);
+        } else send({ type: "hostNote", text: plainReason(err) });
       });
     };
 
@@ -587,7 +636,7 @@ export function AxonFrame({
     window.addEventListener("message", onMessage);
     document.addEventListener("visibilitychange", onVisibility);
     polling = true;
-    void request().catch(fail).finally(() => { polling = false; schedule(); });
+    void request().catch(missed).finally(() => { polling = false; schedule(); });
     return () => {
       stopped = true;
       stopDictation(false);
@@ -610,18 +659,30 @@ export function AxonFrame({
       />
       {!hydrated ? (
         <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--canvas)] text-[13px] text-[var(--muted)]">
-          <span className="text-[var(--accent)]">■</span>
-          Opening {project.name}…
+          {openError ? (
+            <div role="status" className="flex max-w-[380px] flex-col items-center px-6 text-center">
+              <div className="text-[15px] font-medium text-[var(--fg)]">{project.name} isn’t opening yet</div>
+              <div className="mt-1 break-words leading-5">{openError}</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenError("");
+                  if (!assets) setAssetTry((n) => n + 1);
+                  pollNow.current();
+                }}
+                className="mt-4 h-8 rounded-[8px] bg-[var(--fg)] px-3.5 text-[13px] font-medium text-[var(--canvas)] hover:opacity-85 [@media(hover:none)]:h-10"
+              >
+                Try again
+              </button>
+              <div className="mt-2.5 text-[12px]">I’ll keep trying in the meantime.</div>
+            </div>
+          ) : (
+            <>
+              <span className="text-[var(--accent)]">■</span>
+              Opening {project.name}…
+            </>
+          )}
         </div>
-      ) : null}
-      {error ? (
-        <button
-          type="button"
-          onClick={() => setError("")}
-          className="absolute inset-x-6 top-3 whitespace-pre-wrap border border-[var(--err)] bg-[var(--err-soft)] px-3 py-2 text-left text-[13px] text-[var(--err)]"
-        >
-          {error}
-        </button>
       ) : null}
     </div>
   );

@@ -158,6 +158,19 @@ body[data-palette] .composer-right > button:not(.send), body[data-palette] .comp
   .turn.assistant:hover .message-actions, .message-actions:focus-within { opacity: 1; }
   body[data-palette] :is(.composer-right > button:not(.send), .composer-left .telemetry-btn, .composer-left .icon-button, .topbar .icon-button):is(:hover, :focus-visible) { opacity: 1; }
 }
+/* Something didn't work: one calm line, in the turn or on the message box. */
+.trouble { display: flex; align-items: flex-start; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--trouble-bg, color-mix(in srgb, var(--fg) 5%, transparent)); color: var(--fg); font-family: var(--font-ui, inherit); font-size: 13px; line-height: 20px; }
+.trouble::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--err); }
+.composer-wrap > .trouble { margin-bottom: 6px; }
+.notice.failed.trouble { margin-top: 6px; color: var(--fg); }
+.trouble-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trouble-why { color: var(--muted); font-size: 12px; }
+.trouble button { flex: none; height: 24px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); font: 500 12.5px/24px inherit; font-family: inherit; padding: 0 8px; cursor: pointer; }
+.trouble button:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.trouble button:disabled { opacity: .5; cursor: default; }
+.trouble .trouble-close { width: 24px; padding: 0; color: var(--muted); font-size: 16px; }
+.turn:has(~ .turn) .trouble-act { display: none; }
+@media (hover: none) { .trouble button { height: 36px; line-height: 36px; } .trouble .trouble-close { width: 36px; } }
 /* Phone: the conversation fills the screen, and nothing waits for a hover. */
 @media (max-width: 600px) {
   body.vscode-dark .workspace-split, body.vscode-dark.host-sidebar-closed .workspace-split { margin: 0; border-width: 1px 0 0; border-radius: 0; }

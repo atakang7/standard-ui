@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { PALETTES, type PaletteId } from "../lib/palettes";
 import type { GitHubRepo, Project, SessionSummary, Thread } from "../lib/types";
 import { ChatIcon, ChevronIcon, CloseIcon, FolderIcon, MoonIcon, OaiLogo, PlusIcon, SearchIcon, SidebarIcon, SunIcon, TrashIcon } from "./icons";
@@ -30,6 +30,7 @@ type SidebarProps = {
   onDeleteChat: (id: string) => void;
   onToggleTheme: () => void;
   onCollapse: () => void;
+  notice?: ReactNode;
 };
 
 /** Sidebar grid: icons start at 16px, text at 39px, trailing marks centre in one column. */
@@ -355,6 +356,7 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
+      {props.notice ? <div className="shrink-0 px-2 pb-1.5">{props.notice}</div> : null}
       <div className="rail-foot flex h-[44px] items-center gap-1 pl-4 pr-3">
         <div className="flex items-center rounded-[8px] bg-[var(--hover)] p-0.5 text-[11.5px]">
           <button

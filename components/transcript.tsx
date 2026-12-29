@@ -1,5 +1,6 @@
 "use client";
 
+import { Trouble } from "./trouble";
 import { memo, useEffect, useRef, useState } from "react";
 import type { Block, Turn } from "../lib/types";
 import { CheckIcon, ChevronIcon, CopyIcon } from "./icons";
@@ -156,7 +157,7 @@ function formatTurnMeta(meta?: Turn["meta"]) {
   return parts.join(" · ");
 }
 
-function AssistantTurn({ turn }: { turn: Turn }) {
+function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => void }) {
   const lastIndex = turn.blocks.length - 1;
   const answer = turn.blocks.filter((block) => block.kind === "text").map((block) => (block as { text: string }).text).join("\n\n");
   const metaLine = !turn.running ? formatTurnMeta(turn.meta) : "";
@@ -166,11 +167,8 @@ function AssistantTurn({ turn }: { turn: Turn }) {
         if (block.kind === "text") return <Markdown key={block.id} text={block.text} />;
         if (block.kind === "thinking") return <ThinkingRow key={block.id} text={block.text} live={turn.running && index === lastIndex} />;
         if (block.kind === "tool") return <ToolRow key={block.id} block={block} />;
-        return (
-          <div key={block.id} className="border border-[color-mix(in_srgb,var(--err)_30%,transparent)] bg-[var(--err-soft)] px-3 py-2 text-[14px] text-[var(--err)]">
-            {block.text}
-          </div>
-        );
+        if (block.text === "Interrupted") return <div key={block.id} className="text-[12.5px] text-[var(--muted)]">Stopped</div>;
+        return <Trouble key={block.id} title={answer ? "The answer was cut short." : "That didn’t go through."} reason={block.text} onRetry={turn.running ? undefined : onRetry} />;
       })}
       {!turn.running && (answer || metaLine) ? (
         <div className="-ml-1.5 -mt-1 flex flex-wrap items-center gap-2 opacity-45 hover:opacity-100 group-hover/turn:opacity-90 light:opacity-0">
@@ -209,7 +207,7 @@ export function StatusLine({ busy, status }: { busy: boolean; status?: string })
   );
 }
 
-export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boolean; status?: string }) {
+export function Transcript({ turns, busy, status, onRetry }: { turns: Turn[]; busy: boolean; status?: string; onRetry?: () => void }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const lastTop = useRef(0);
@@ -255,7 +253,7 @@ export function Transcript({ turns, busy, status }: { turns: Turn[]; busy: boole
               {turn.text}
             </div>
           ) : (
-            <AssistantTurn key={turn.id} turn={turn} />
+            <AssistantTurn key={turn.id} turn={turn} onRetry={!busy && turn === turns[turns.length - 1] ? onRetry : undefined} />
           ),
         )}
         <StatusLine busy={busy} status={status} />
