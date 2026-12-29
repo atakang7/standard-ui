@@ -70,7 +70,7 @@ body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: var(--panel
 .think-chip select { appearance: none; field-sizing: content; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; cursor: inherit; }
 .think-chip option { background: var(--pop); color: var(--fg); }
 /* The goal: a card in the theme's own corners, and a long one scrolls inside itself. */
-.goal-pill { border-radius: var(--r-card); box-shadow: none; max-width: 100%; }
+.goal-pill { border-radius: var(--r-card); border-color: var(--line); background: var(--bg); box-shadow: none; max-width: 100%; }
 .goal-full { overflow-wrap: anywhere; }
 .goal-body { max-height: min(200px, 30vh); overflow-y: auto; }
 .goal-crit { max-width: 100%; overflow-wrap: anywhere; border-radius: var(--r-ctl); }
@@ -125,6 +125,15 @@ body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), b
 .pictures .shot-rect { width: 320px; max-width: 100%; height: 200px; border-radius: 12px; }
 ${AXON_THEMES_CSS}
 ${THEME_MOTION_CSS}
+/* Desktop: the shell scales this view down with itself; reading text keeps its size, turns get air, controls recede. */
+@media (min-width: 601px) and (hover: hover) {
+  body { --fs-lg: 15px; }
+  body.vscode-light { --fs-lg: 15.5px; }
+  .turn { margin-bottom: 30px; }
+  .turn.user { margin-bottom: 14px; }
+  .steps { margin-bottom: 14px; }
+  .send { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+}
 /* Phone: the conversation fills the screen, and nothing waits for a hover. */
 @media (max-width: 600px) {
   body.vscode-dark .workspace-split, body.vscode-dark.host-sidebar-closed .workspace-split { margin: 0; border-width: 1px 0 0; border-radius: 0; }
