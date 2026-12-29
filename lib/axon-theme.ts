@@ -62,13 +62,10 @@ body.vscode-dark.host-sidebar-closed .workspace-split { margin-left: var(--panel
 /* Files are dropped or pasted, and commands typed; only a touch screen, which can do neither, keeps the paperclip. */
 .composer-left > [aria-label="Commands"] { display: none; }
 @media (hover: hover) { .composer-left > [aria-label^="Attach files"] { display: none; } }
-.think-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border-radius: var(--r-ctl); color: var(--fg-2); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; }
-.think-chip:hover { background: var(--hover); color: var(--fg); }
-.think-chip.set { background: var(--accent-dim); color: var(--fg); }
-.think-chip:focus-within { outline: 1.5px solid var(--focus); outline-offset: 1px; }
-.think-chip svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.think-chip select { appearance: none; field-sizing: content; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; cursor: inherit; }
-.think-chip option { background: var(--pop); color: var(--fg); }
+.think-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.think-chip:hover, .think-chip.set { background: var(--hover); color: var(--fg); }
+.think-chip.set { background: var(--active, var(--hover)); }
+.think-chip:disabled { opacity: .5; cursor: default; }
 /* The goal: a card in the theme's own corners, and a long one scrolls inside itself. */
 .goal-pill { border-radius: var(--r-card); border-color: var(--line); background: var(--bg); box-shadow: none; max-width: 100%; }
 .goal-full { overflow-wrap: anywhere; }
@@ -150,7 +147,10 @@ body[data-palette] .goal-pill { border-color: var(--line); background: transpare
 body[data-palette] .goal-summary { font-size: 12px; }
 @media (hover: hover) { body[data-palette] .send { width: 28px; height: 28px; min-width: 28px; min-height: 28px; } }
 body[data-palette] .composer-bar .icon-button svg { width: 15px; height: 15px; }
-body[data-palette] .think-chip { font-size: 12px; height: 26px; }
+/* The message box is the one thing you always touch, so it is the same in every theme. */
+body[data-palette] .composer { --r-ctl: 8px; --sans: "Google Sans Flex", "Google Sans", "Inter", "Segoe UI", system-ui, sans-serif; --mono: "Google Sans Code", "Cascadia Code", Consolas, monospace; border-radius: 16px; font-family: var(--sans); letter-spacing: normal; }
+body[data-palette] .composer :is(textarea, button) { font-family: var(--sans); letter-spacing: normal; }
+body[data-palette] .send { border-radius: 50%; background: var(--fg); color: var(--bg); }
 body[data-palette] .composer-right > button:not(.send), body[data-palette] .composer-left :is(.telemetry-btn, .telemetry-cost) { font-size: 11.5px; font-weight: 400; }
 @media (hover: hover) {
   body[data-palette] .composer-right > button:not(.send), body[data-palette] .composer-left :is(.telemetry-btn, .icon-button:not([aria-pressed="true"])), body[data-palette] .topbar .icon-button:not([aria-pressed="true"]) { opacity: .6; }
@@ -175,7 +175,7 @@ body[data-palette] .composer-right > button:not(.send), body[data-palette] .comp
   .text pre, .text table { max-width: 100%; overflow-x: auto; }
 }
 @media (hover: none) {
-  .icon-button, .send { min-height: 36px; }
+  .icon-button, .send, .think-chip { min-height: 36px; }
   .icon-button, .send { min-width: 36px; }
   .file-chip { min-height: 36px; }
   .user-actions, .message-actions, body.vscode-light .message-actions { opacity: .7; }

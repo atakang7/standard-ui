@@ -4,14 +4,13 @@ import type { PaletteId } from "./palettes";
  * What makes each theme feel like its app beyond colour: how it marks the current row, draws a
  * message, shapes its buttons and sets its headings. Written once with $parts, which expand to our
  * pages' selectors and to Axon's; a rule naming a part one side lacks is left out of that side.
+ * The message box is deliberately not a part: it keeps one shape in every theme.
  */
 const PARTS: Record<string, [shell: string | null, axon: string | null]> = {
   root: ["", ""],
-  box: [".msgbox", ".composer"],
   bubble: [".bubble", ".user-box"],
   wrap: [null, ".user-wrap"],
   useractions: [null, ".user-actions"],
-  send: [".send-btn", ".send"],
   h: [".prose :is(h1,h2,h3)", ".text :is(h1,h2,h3)"],
   h12: [".prose :is(h1,h2)", ".text :is(h1,h2)"],
   pre: [".prose pre", ".text pre"],
@@ -36,7 +35,6 @@ const PARTS: Record<string, [shell: string | null, axon: string | null]> = {
   welcome: [null, ".welcome-mark"],
   spark: [null, ".welcome-mark .spark"],
   suggestion: [null, ".suggestion"],
-  chip: [null, ".route-chip"],
   answer: [null, ".turn.assistant"],
   steps: [null, ".steps"],
   stepbody: [null, ".step-body"],
@@ -69,8 +67,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
   obsidian: (d) => `
     $new{border-radius:99px;padding-left:7px;background:transparent;border-color:transparent;color:${d ? "#c6d6ff" : "#1b3f94"};font-weight:500} $new:hover{background:${d ? "#1d2333" : "#e8effe"}}
     $row{border-radius:99px} $on{background:${d ? "#1d2333" : "#e8effe"};color:${d ? "#d6e2ff" : "#1b3f94"}}
-    $box{border:1.5px solid transparent;border-radius:24px;background:linear-gradient(var(--pop,var(--raised)),var(--pop,var(--raised))) padding-box,linear-gradient(var(--line-strong),var(--line-strong)) border-box}
-    $box:focus-within{border-color:transparent;background:linear-gradient(var(--pop,var(--raised)),var(--pop,var(--raised))) padding-box,linear-gradient(100deg,${GOOGLE}) border-box;box-shadow:0 6px 32px ${d ? "rgba(90,130,255,.16)" : "rgba(66,133,244,.14)"}}
     $bubble{border-radius:20px 20px 4px 20px}
     $h{font-weight:500;letter-spacing:-.015em}
     $welcome{font-size:30px;font-weight:500;background:linear-gradient(95deg,#4285f4,#9b72cb 45%,#d96570);background-clip:text;-webkit-background-clip:text;color:transparent}
@@ -91,7 +87,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $toolname{font-family:var(--mono);font-weight:600}
     $bubble{border-color:transparent;border-radius:12px;padding-left:30px;position:relative}
     $bubble::before{content:"❯";position:absolute;left:13px;color:#d97757;font-weight:600}
-    $box{border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,${d ? ".2" : ".05"})} $box:focus-within{border-color:${d ? "#8a5341" : "#d9a08b"};box-shadow:0 4px 20px rgba(0,0,0,${d ? ".25" : ".07"})}
     $root{caret-color:#d97757} $marker{color:#d97757} $quote{border-left:2px solid #d97757}
     $liveicon::before{animation:theme-pulse 1.4s ease-in-out infinite} $live,$verb{color:${d ? "#e08a6d" : "#a84a2c"}}
     $stepbody{position:relative} $stepbody::before{content:"⎿";position:absolute;left:-18px;top:0;color:var(--muted)}`,
@@ -100,7 +95,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
   codex: (d) => `
     $new{border-color:transparent;background:transparent;border-radius:10px} $new:hover{background:var(--hover)}
     $row{border-radius:10px} $on{background:${d ? "#2a2a2a" : "#dcdcdf"}}
-    $box{border-radius:26px;border-color:${d ? "#333" : "#cfcfd6"};box-shadow:0 8px 30px rgba(${d ? "0,0,0,.3" : "60,70,120,.08"})} $box:focus-within{border-color:${d ? "#454545" : "#adadb8"};box-shadow:0 8px 34px rgba(${d ? "0,0,0,.4" : "60,70,120,.13"})}
     $bubble{border-color:transparent;border-radius:22px;padding:10px 18px}
     $title{font-weight:600} $h{font-weight:600;letter-spacing:-.02em}
     $toolname{font-weight:400;color:var(--muted)} $tool:hover{background:transparent}
@@ -115,9 +109,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $new{justify-content:center;border-color:${d ? "#39362b" : "#c4c1b4"};background:${d ? "#24221a" : "#fdfdfb"}}
     $on{background:${d ? "#2a2820" : "#d9d6cb"}} $row{height:26px;font-size:12.5px}
     $label{font-size:11px;letter-spacing:.01em}
-    $box{border-radius:10px;border-color:${d ? "#39362b" : "#c4c1b4"};box-shadow:none} $box:focus-within{border-color:${d ? "#5b5748" : "#aaa79a"};box-shadow:none}
     $toolicon{display:none} ${d ? "" : "$thinkicon{display:grid;opacity:.55}"} $toolname{font-weight:500;color:var(--muted)} $tool{font-size:12.5px}
-    $chip{background:var(--hover);border-radius:99px}
     $title{font-size:12.5px} $h{font-weight:600;letter-spacing:-.02em} $link{color:${d ? "#f2a680" : "#b83d00"}}
     $root{caret-color:#f54e00} $welcome{font-size:26px;font-weight:500;letter-spacing:-.03em} $spark{color:#f54e00}
     ${shimmer("var(--muted),var(--muted) 35%,var(--fg) 50%,var(--muted) 65%,var(--muted)")} $verb{color:${d ? "#f76a2a" : "#b83d00"}}`,
@@ -129,8 +121,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $new{border-color:var(--line-strong);background:${d ? "linear-gradient(#212228,#18191d)" : "linear-gradient(#fff,#f8f8fb)"};box-shadow:${lit};font-weight:500}
     $on{background:${d ? "#1b1c21" : "#dadae4"};box-shadow:${d ? "inset 0 0 0 1px rgba(255,255,255,.045)" : "none"}} $row{font-weight:500}
     $label{font-size:11.5px;font-weight:500}
-    $box{background:${d ? "linear-gradient(#1b1c21,#141519)" : "#fff"};box-shadow:${lit},0 12px 32px rgba(${d ? "0,0,0,.4" : "40,40,90,.07"})} $box:focus-within{border-color:rgba(94,106,210,.75);box-shadow:${lit},0 0 0 3px rgba(94,106,210,.16)}
-    $send:not(:disabled){background:linear-gradient(#6f7be0,#5560c8);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
     $bubble{box-shadow:${lit};border-color:var(--line)}
     $title,$toolname{font-weight:500;letter-spacing:-.012em} $h{font-weight:600;letter-spacing:-.025em}
     $toolicon svg{display:none} $toolicon::before{content:"";width:12px;height:12px;margin:2px;border-radius:50%;border:1.5px solid #5e6ad2;background:radial-gradient(circle,#5e6ad2 0 2.5px,transparent 3px)}
@@ -150,8 +140,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $label{font-weight:600;font-size:12px}
     ${fullWidthMessage}
     $bubble{width:100%;max-width:100%;border:1px solid ${d ? "#1f4a86" : "#a8cdf5"};background:${d ? "#111d2e" : "#ddf4ff"};border-radius:6px;padding:10px 16px}
-    $box{border-color:${line};box-shadow:none} $box:focus-within{border-color:${d ? "#4493f8" : "#0969da"};box-shadow:0 0 0 1px ${d ? "#4493f8" : "#0969da"}}
-    $send:not(:disabled){background:${d ? "#238636" : "#1f883d"};color:#fff}
     $bar{border-bottom:1px solid ${line}} $title{font-weight:600;font-size:14px}
     $h{font-weight:600} $h12{border-bottom:1px solid ${line};padding-bottom:.3em}
     $link{color:${d ? "#4493f8" : "#0969da"};text-decoration:underline} $pre{border-color:transparent} $quote{border-left:4px solid ${line};color:var(--muted)}
@@ -171,7 +159,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     ${fullWidthMessage}
     $bubble{width:100%;max-width:100%;border-color:transparent;border-radius:4px;padding:14px 16px 14px 42px;position:relative;background:${d ? "#262626" : "#f4f3ef"}}
     $bubble::before{content:"💬";position:absolute;left:14px;font-size:16px;line-height:1.4}
-    $box{border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,${d ? ".3" : ".06"})} $box:focus-within{border-color:#2383e2;box-shadow:0 0 0 2px rgba(35,131,226,.25)}
     $title{font-weight:600;font-size:14px} $h{font-weight:700;letter-spacing:-.015em;font-size:1.45em}
     $quote{border-left:3px solid var(--fg);font-style:normal;color:var(--fg)} $link{color:inherit;text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px}
     $pre{border-color:transparent;border-radius:4px;padding:18px 20px} $code{background:${d ? "rgba(135,131,120,.25)" : "rgba(135,131,120,.15)"}}
@@ -186,14 +173,11 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     return `
     $new{border-color:${d ? "#303036" : "#dcd9dc"};background:${d ? "linear-gradient(#2a2a30,#1c1c20)" : "linear-gradient(#fff,#f7f5f7)"};box-shadow:${key};font-weight:500}
     $row{font-weight:500} $on{background:${d ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.075)"}} $label{font-size:11.5px;font-weight:600}
-    $box{border-radius:14px;border-color:${d ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.13)"};background:${d ? "rgba(28,28,33,.82)" : "rgba(255,255,255,.86)"};backdrop-filter:blur(24px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 50px rgba(${d ? "0,0,0,.55" : "80,20,30,.12"})}
-    $box:focus-within{border-color:rgba(255,99,99,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 50px rgba(255,70,80,${d ? ".17" : ".13"})}
-    $send:not(:disabled){background:linear-gradient(${d ? "#ff7a7a,#ef4a50" : "#dc3a42,#c4272f"});color:${d ? "#1c0506" : "#fff"};box-shadow:${key}}
     $bubble{border-color:${d ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.09)"};background:${d ? "linear-gradient(#232328,#19191d)" : "linear-gradient(#fff,#f7f5f6)"};box-shadow:${key}}
     $code{border:1px solid var(--line-strong);border-radius:5px;box-shadow:${d ? "inset 0 -1px 0 rgba(0,0,0,.5)" : "inset 0 -1px 0 rgba(0,0,0,.06)"}}
     $toolicon{width:20px;height:20px;margin:0 -2px;place-items:center;border-radius:5px;background:${d ? "#26262b" : "#efecee"};box-shadow:${d ? "inset 0 1px 0 rgba(255,255,255,.1)" : "none"}} $toolicon svg{width:13px;height:13px}
     $steps{padding:5px 13px;border:1px solid var(--line);border-radius:12px;background:${d ? "rgba(24,24,28,.8)" : "#fbfafb"}} $live,$verb{color:${d ? "#ff8a8a" : "#c4272f"}}
-    $title{font-weight:600} $h{font-weight:600;letter-spacing:-.015em} $chip{background:var(--hover)}
+    $title{font-weight:600} $h{font-weight:600;letter-spacing:-.015em} 
     $welcome{font-size:28px;font-weight:600;letter-spacing:-.02em} $spark{color:#ff6363} $suggestion{box-shadow:${key}}`;
   },
 
@@ -208,7 +192,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $new{border-style:dashed;border-color:var(--line-strong);background:transparent}
     $on{border-radius:0 4px 4px 0;background:${d ? "rgba(60,184,255,.1)" : "rgba(2,132,209,.1)"};box-shadow:inset 2px 0 0 ${cyan}} $row{font-size:12.5px}
     $label{font-size:11px;letter-spacing:.02em}
-    $box{border-left:3px solid ${cyan};box-shadow:none} $box:focus-within{border-color:var(--line-strong);border-left-color:${cyan};box-shadow:0 0 28px ${d ? "rgba(60,184,255,.1)" : "rgba(2,132,209,.1)"}}
     $root{caret-color:${cyan}} $toolicon svg{display:none} $toolicon::before{content:"$";font-weight:700;line-height:16px;text-align:center;color:${d ? "#7ee0b0" : "#12805a"}}
     $failed::before{color:var(--err)}
     $thinkicon::before{content:"#";color:var(--muted)} $toolname{font-weight:500}
@@ -226,9 +209,6 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $new{background:${d ? "#ededed" : "#171717"};border-color:transparent;color:${d ? "#0a0a0a" : "#fff"};font-weight:500} $new:hover{background:${d ? "#cfcfcf" : "#383838"}}
     $on{background:${d ? "#1f1f1f" : "#dedede"};font-weight:500}
     $label{font-family:"Geist Mono",Consolas,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-    $box{position:relative;overflow:visible;border-radius:0;box-shadow:none} $box:focus-within{border-color:var(--muted);box-shadow:none}
-    $box::before,$box::after{content:"";position:absolute;width:11px;height:11px;background:${plus};pointer-events:none}
-    $box::before{left:-6px;top:-6px} $box::after{right:-6px;bottom:-6px}
     $bubble{border:1px solid var(--line-strong);background:${d ? "#0a0a0a" : "#fff"}}
     $h{font-weight:600;letter-spacing:-.04em;font-size:1.4em} $title{font-weight:600;letter-spacing:-.02em}
     $toolicon svg{display:none} $toolicon::before{content:"";width:8px;height:8px;margin:4px;border-radius:50%;background:#50e3c2} $running::before{background:#f5a623} $failed::before{background:var(--err)} $thinkicon::before{background:var(--muted)}
@@ -242,14 +222,13 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
   capy: (d) => {
     const inked = "border:1px solid var(--fg);box-shadow:-2px 2px 0 var(--fg)";
     return `
-    $box,$box:focus-within,$bubble,$new,$suggestion{${inked}}
+    $bubble,$new,$suggestion{${inked}}
     $new:hover{background:#7699fb;color:#000} $new:active{transform:translate(-2px,2px);box-shadow:none}
     $on{border-radius:99px;background:var(--fg);color:${d ? "#000" : "#fff"}} $on svg,$on button{color:inherit}
     $label{${POSTER};font-size:15px;color:var(--fg)}
     $title{${POSTER};font-size:18px} $h{${POSTER};font-size:1.55em} $welcome{${POSTER};font-size:44px;text-transform:uppercase} $spark{color:#7699fb}
     $pre{border:1.6px solid var(--fg);border-radius:0;box-shadow:none}
     $code{background:${d ? "#1b2340" : "#e4ebff"};border-radius:3px}
-    $send:not(:disabled){background:#7699fb;color:#000;border:1px solid var(--fg);box-shadow:-1px 2px 0 var(--fg)}
     $steps{padding:5px 13px;border:1px dashed var(--fg);border-radius:8px;background:var(--bg)} $live,$verb{color:${d ? "#7699fb" : "#2f55c4"}}
     $toolname{font-weight:500} $marker{color:var(--fg)} $link{text-decoration:underline;text-underline-offset:3px}
     $root::selection,$root ::selection{background:#7699fb;color:#000}`;

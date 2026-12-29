@@ -75,26 +75,33 @@
   }).observe(document.body, { childList: true, subtree: true });
 
   // Thinking effort belongs where the message is written, not in a settings panel.
-  const EFFORTS = [["", "Thinking"], ["none", "Off"], ["minimal", "Minimal"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]];
-  const effort = document.createElement("select");
-  effort.setAttribute("aria-label", "Thinking effort");
-  effort.append(...EFFORTS.map(([value, label]) => new Option(label, value)));
-  effort.addEventListener("change", () => {
-    think.classList.toggle("set", Boolean(effort.value));
-    forward({ type: "setReasoningEffort", effort: effort.value });
-  });
-  const think = document.createElement("label");
+  // Same control as our own chats: each click moves to the next level.
+  const EFFORTS = ["", "low", "medium", "high", "max", "none"];
+  const NEAREST = { minimal: "low", xhigh: "max" };
+  let effort = "";
+  let chosenAt = 0;
+  const think = document.createElement("button");
+  think.type = "button";
   think.className = "think-chip";
-  think.title = "Thinking effort";
-  think.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 11.2C4.4 10.3 3.6 9 3.6 7.3a4.4 4.4 0 0 1 8.8 0c0 1.7-.8 3-2.2 3.9v1.1H5.8zM6.5 14.3h3"/></svg>';
-  think.append(effort);
+  think.title = "Cycle thinking effort (Auto → Low → Medium → High → Max → Off)";
+  const showEffort = (value) => {
+    effort = value;
+    think.textContent = value ? `Think: ${value}` : "Think";
+    think.classList.toggle("set", Boolean(value));
+  };
+  think.addEventListener("click", () => {
+    showEffort(EFFORTS[(EFFORTS.indexOf(NEAREST[effort] || effort) + 1) % EFFORTS.length]);
+    chosenAt = Date.now();
+    forward({ type: "setReasoningEffort", effort });
+  });
+  showEffort("");
   window.addEventListener("message", ({ data }) => {
     if (!data || data.type !== "hydrate" || !data.state) return;
     const left = document.querySelector(".composer-left");
     if (left && !think.isConnected) left.prepend(think);
-    if (document.activeElement !== effort) effort.value = (data.state.meta && data.state.meta.reasoningEffort) || "";
-    effort.disabled = Boolean(data.state.busy);
-    think.classList.toggle("set", Boolean(effort.value));
+    // While clicking through levels, a reply to an earlier click must not undo the latest one.
+    if (Date.now() - chosenAt > 1500) showEffort((data.state.meta && data.state.meta.reasoningEffort) || "");
+    think.disabled = Boolean(data.state.busy);
   });
 
   // Axon runs on the server, so its files are downloaded, not shown in a folder.

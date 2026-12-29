@@ -225,7 +225,11 @@ html[data-color-mode="light"] .prose {
 html[data-palette] .rounded-\[8px\] { border-radius: var(--r-ctl); }
 html[data-palette] .rounded-\[12px\] { border-radius: var(--r-card); }
 html[data-palette] .rounded-\[16px\] { border-radius: var(--r-box); }
-html[data-palette] .send-btn { border-radius: var(--r-send); }
+/* The message box is the one thing you always touch, so it is the same in every theme. */
+html[data-palette] .msgbox { --r-ctl: 8px; --font-ui: "Google Sans Flex", "Google Sans", "Inter", "Segoe UI", system-ui, sans-serif; --font-code: "Google Sans Code", "Cascadia Code", Consolas, ui-monospace, monospace; border-radius: 16px; font-family: var(--font-ui); letter-spacing: normal; }
+html[data-palette] .msgbox :is(textarea, button) { font-family: var(--font-ui); letter-spacing: normal; }
+html[data-palette] .send-btn { border-radius: 99px; }
+html[data-palette] .send-btn:not(:disabled) { background: var(--fg); color: var(--bg); }
 
 /* Drawer and file panel arrive from their own edge. */
 @keyframes from-left { from { transform: translateX(-100%); } }
