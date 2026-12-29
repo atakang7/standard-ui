@@ -67,7 +67,7 @@ export const THEME_MOTION_CSS = `
 const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
   /* Google: pills, and the four-colour ring that lights when you write. */
   obsidian: (d) => `
-    $new{border-radius:99px;padding-left:12px;background:${d ? "#1d2333" : "#e8effe"};border-color:transparent;color:${d ? "#c6d6ff" : "#1b3f94"}}
+    $new{border-radius:99px;padding-left:7px;background:transparent;border-color:transparent;color:${d ? "#c6d6ff" : "#1b3f94"};font-weight:500} $new:hover{background:${d ? "#1d2333" : "#e8effe"}}
     $row{border-radius:99px} $on{background:${d ? "#1d2333" : "#e8effe"};color:${d ? "#d6e2ff" : "#1b3f94"}}
     $box{border:1.5px solid transparent;border-radius:24px;background:linear-gradient(var(--pop,var(--raised)),var(--pop,var(--raised))) padding-box,linear-gradient(var(--line-strong),var(--line-strong)) border-box}
     $box:focus-within{border-color:transparent;background:linear-gradient(var(--pop,var(--raised)),var(--pop,var(--raised))) padding-box,linear-gradient(100deg,${GOOGLE}) border-box;box-shadow:0 6px 32px ${d ? "rgba(90,130,255,.16)" : "rgba(66,133,244,.14)"}}

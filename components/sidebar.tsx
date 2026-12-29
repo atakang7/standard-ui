@@ -136,7 +136,7 @@ export function Sidebar(props: SidebarProps) {
           <button
             type="button"
             onClick={props.onCollapse}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+            className="quiet inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
             aria-label="Hide sidebar"
             title="Hide sidebar"
           >
@@ -205,7 +205,7 @@ export function Sidebar(props: SidebarProps) {
                 }}
                 className={`flex flex-col ${isDragging ? "opacity-40" : ""} ${dropBefore ? "border-t-2 border-t-[var(--fg)]" : ""} ${dropAfter ? "border-b-2 border-b-[var(--fg)]" : ""}`}
               >
-                <div className={`${rowBase} ${isActive && !nested ? rowActive : rowIdle} cursor-grab pr-1.5 active:cursor-grabbing`}>
+                <div className={`${rowBase} ${isActive && !nested ? rowActive : rowIdle} row-project cursor-grab pr-1.5 active:cursor-grabbing`}>
                   <FolderIcon size={15} className="shrink-0 text-[var(--muted)]" />
                   <button
                     type="button"
@@ -355,7 +355,7 @@ export function Sidebar(props: SidebarProps) {
         ) : null}
       </div>
 
-      <div className="flex h-[44px] items-center gap-1 pl-4 pr-3">
+      <div className="rail-foot flex h-[44px] items-center gap-1 pl-4 pr-3">
         <div className="flex items-center rounded-[8px] bg-[var(--hover)] p-0.5 text-[11.5px]">
           <button
             type="button"

@@ -125,14 +125,38 @@ body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), b
 .pictures .shot-rect { width: 320px; max-width: 100%; height: 200px; border-radius: 12px; }
 ${AXON_THEMES_CSS}
 ${THEME_MOTION_CSS}
-/* Desktop: the shell scales this view down with itself; reading text keeps its size, turns get air, controls recede. */
-@media (min-width: 601px) and (hover: hover) {
-  body { --fs-lg: 15px; }
-  body.vscode-light { --fs-lg: 15.5px; }
-  .turn { margin-bottom: 30px; }
-  .turn.user { margin-bottom: 14px; }
-  .steps { margin-bottom: 14px; }
-  .send { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+/* Hierarchy: 1 your words and the answer, 2 what is running or failed, 3 the finished steps, 4 settings and numbers.
+   Each level is smaller and quieter than the one above, and comes forward when reached for. */
+.turn { margin-bottom: 28px; }
+.turn.user { margin-bottom: 12px; }
+.steps { margin-bottom: 14px; }
+body[data-palette] .title-text { color: var(--fg); }
+body[data-palette] :is(.step, .thinking) > summary, body[data-palette] .note-row { min-height: 24px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
+body[data-palette] .step-name { font-size: 12px; font-weight: 500; color: var(--fg-2); }
+body[data-palette] .think-name, body[data-palette] .thinking-body { font-size: 12px; }
+body[data-palette] .step-arg { font-size: 11.5px; color: var(--muted); }
+body[data-palette] .step-meta { font-size: 11px; }
+body[data-palette] .step-icon svg { width: 14px; height: 14px; }
+body[data-palette] :is(.step:not(.running, .error), .thinking:not(.live)):not([open]) > summary:not(:hover, :focus-visible) > .step-icon { opacity: .65; }
+body[data-palette] .thinking.live .think-name, body[data-palette] .step.running .step-name { color: var(--fg); }
+body[data-palette] .steps :is(.step, .step-wrap, .batch, .thinking, .note-row) { border-top: 0; }
+body[data-palette] .steps > * + * { border-top: 0; }
+body[data-palette] .title-version { display: none; }
+/* Light: a finished thought is a small mark between two steps, not a row of its own. */
+body.vscode-light[data-palette] .thinking:not([open], .live) > summary { min-height: 14px; padding-top: 0; padding-bottom: 0; line-height: 14px; }
+body.vscode-light[data-palette] .thinking:not([open], .live) > summary > .step-icon { transform: scale(.65); }
+body:is([data-palette="github"], [data-palette="linear"]) .step-icon.step-icon { opacity: 1 !important; }
+body[data-palette] .goal-pill { border-color: var(--line); background: transparent; }
+body[data-palette] .goal-summary { font-size: 12px; }
+@media (hover: hover) { body[data-palette] .send { width: 28px; height: 28px; min-width: 28px; min-height: 28px; } }
+body[data-palette] .composer-bar .icon-button svg { width: 15px; height: 15px; }
+body[data-palette] .think-chip { font-size: 12px; height: 26px; }
+body[data-palette] .composer-right > button:not(.send), body[data-palette] .composer-left :is(.telemetry-btn, .telemetry-cost) { font-size: 11.5px; font-weight: 400; }
+@media (hover: hover) {
+  body[data-palette] .composer-right > button:not(.send), body[data-palette] .composer-left :is(.telemetry-btn, .icon-button:not([aria-pressed="true"])), body[data-palette] .topbar .icon-button:not([aria-pressed="true"]) { opacity: .6; }
+  .message-actions { opacity: 0; }
+  .turn.assistant:hover .message-actions, .message-actions:focus-within { opacity: 1; }
+  body[data-palette] :is(.composer-right > button:not(.send), .composer-left .telemetry-btn, .composer-left .icon-button, .topbar .icon-button):is(:hover, :focus-visible) { opacity: 1; }
 }
 /* Phone: the conversation fills the screen, and nothing waits for a hover. */
 @media (max-width: 600px) {

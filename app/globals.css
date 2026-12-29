@@ -205,13 +205,16 @@ html[data-color-mode="light"] .prose {
   font-size: 15px;
 }
 
-/* Desktop: everything one step smaller, the Axon view inside included, so the work leads and the
-   controls recede. Reading text is set larger to stay the size it was. Viewport units ignore zoom. */
-@media (min-width: 768px) and (hover: hover) {
-  html { zoom: 0.9; }
-  .app-root { height: calc(100dvh / 0.9); }
-  .prose { font-size: 15px; }
-  html[data-color-mode="light"] .prose { font-size: 15.5px; }
+/* Hierarchy: the project and the open chat lead, the other rows and the window controls recede until reached for. */
+.rail .row { color: var(--fg-2); font-size: 12.5px; }
+.rail .row:hover { color: var(--fg); }
+.rail .row-project { color: var(--fg); font-weight: 500; font-size: 13px; }
+.rail .row-active { font-weight: 500; }
+.rail .row svg { opacity: 0.7; }
+.rail .section-label { font-size: 11px; color: var(--subtle); }
+@media (hover: hover) {
+  .rail-foot, .quiet { opacity: 0.6; }
+  .rail-foot:hover, .rail-foot:focus-within, .quiet:hover, .quiet:focus-visible { opacity: 1; }
 }
 
 .prose img { display: block; max-width: 100%; max-height: 520px; height: auto; margin: 8px 0 12px; border-radius: 12px; }
