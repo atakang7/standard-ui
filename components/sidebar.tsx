@@ -33,9 +33,9 @@ type SidebarProps = {
 };
 
 /** Sidebar grid: icons start at 16px, text at 39px, trailing marks centre in one column. */
-const rowBase = "group mx-2 flex h-[28px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px]";
+const rowBase = "row group mx-2 flex h-[28px] w-[calc(100%-16px)] items-center gap-2 rounded-[8px] px-2 text-left text-[13px]";
 const rowIdle = "text-[var(--fg-2)] hover:bg-[var(--hover)] hover:text-[var(--fg)]";
-const rowActive = "bg-[var(--active)] text-[var(--fg)] light:font-medium";
+const rowActive = "row-active bg-[var(--active)] text-[var(--fg)] light:font-medium";
 const rowAction = "rounded-[6px] p-1 text-[var(--muted)] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--fg)]";
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
@@ -63,7 +63,7 @@ function StatusMark({ status }: { status: Thread["status"] }) {
 }
 
 function SectionLabel({ children }: { children: string }) {
-  return <div className="flex h-[26px] items-center px-4 text-[12px] text-[var(--muted)] light:h-2"><span className="light:sr-only">{children}</span></div>;
+  return <div className="section-label flex h-[26px] items-center px-4 text-[12px] text-[var(--muted)] light:h-2"><span className="light:sr-only">{children}</span></div>;
 }
 
 const STALE_PROJECT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -148,7 +148,7 @@ export function Sidebar(props: SidebarProps) {
       <button
         type="button"
         onClick={() => props.onView({ kind: "chat" })}
-        className={`mx-2 mb-1 flex h-[30px] shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] px-[7px] text-left text-[13px] text-[var(--fg)] light:border-transparent light:font-medium ${inChatView && !view?.id ? "bg-[var(--raised)]" : "bg-[color-mix(in_srgb,var(--raised)_65%,transparent)] hover:bg-[var(--raised)] light:bg-transparent light:hover:bg-[var(--hover)]"}`}
+        className={`new-btn mx-2 mb-1 flex h-[30px] shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] px-[7px] text-left text-[13px] text-[var(--fg)] light:border-transparent light:font-medium ${inChatView && !view?.id ? "bg-[var(--raised)]" : "bg-[color-mix(in_srgb,var(--raised)_65%,transparent)] hover:bg-[var(--raised)] light:bg-transparent light:hover:bg-[var(--hover)]"}`}
         title="New OpenRouter chat"
       >
         <PlusIcon size={15} />

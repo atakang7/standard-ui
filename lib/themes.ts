@@ -1,4 +1,5 @@
 import type { PaletteId } from "./palettes";
+import { depthCss } from "./theme-depth";
 
 /**
  * One spec per theme: colours, type, shape and a faint texture. Both halves of the app are
@@ -22,8 +23,6 @@ interface Theme {
   pattern?: (dark: boolean) => Texture;
   /** Light falling on the conversation only. */
   glow?: (dark: boolean) => string;
-  /** Rules variables cannot express: [our pages, Axon's webview], "&" standing for the themed root. */
-  extra?: [string, string];
 }
 
 export const THEME_FONTS_URL =
@@ -57,10 +56,6 @@ function capybaras(dark: boolean): Texture {
     size: "96px 96px",
   };
 }
-
-/** Capy draws in comic ink: a thin outline, thick on the left and bottom. */
-const INKED = "border:1px solid var(--fg);box-shadow:-2px 2px 0 var(--fg)";
-const POSTER = `font-family:"Bebas Neue","Arial Narrow",sans-serif;font-weight:400;letter-spacing:.02em`;
 
 export const THEMES: Record<PaletteId, Theme> = {
   obsidian: {
@@ -163,10 +158,6 @@ export const THEMES: Record<PaletteId, Theme> = {
     radius: [6, 8, 8, 99],
     flush: true,
     pattern: capybaras,
-    extra: [
-      `& .chat-panel .rounded-\\[16px\\],& .rail button[title="New OpenRouter chat"]{${INKED}} & .prose :is(h1,h2,h3){${POSTER};font-size:1.5em}`,
-      `& :is(.composer,.composer:focus-within,.user-box){${INKED}} & .title-text{${POSTER};font-size:18px} & .text :is(h1,h2,h3){${POSTER};font-size:1.5em}`,
-    ],
   },
 };
 
@@ -185,7 +176,6 @@ function layers(image: string): number {
   return count;
 }
 
-const extraRules = (root: string, css?: string) => (css ? css.replaceAll("&", root) : "");
 const shapeVars = (t: Theme) => ({
   "r-ctl": `${t.radius[0]}px`, "r-card": `${t.radius[1]}px`, "r-box": `${t.radius[2]}px`, "r-send": `${t.radius[3]}px`,
   "panel-gap": t.flush ? "0px" : "8px", "panel-r": t.flush ? "0px" : "12px", "panel-edge": t.flush ? "1px 0 0 1px" : "1px",
@@ -232,7 +222,7 @@ export const SHELL_THEMES_CSS = entries.map(([id, t]) => [
     const tones = t[mode];
     return block(`html[data-color-mode="${mode}"][data-palette="${id}"]`, { ...(tones ? shellColors(tones, mode === "dark") : {}), ...textureVars(t, mode === "dark") });
   }),
-  extraRules(`html[data-palette="${id}"]`, t.extra?.[0]),
+  ...[false, true].map((dark) => depthCss(id, dark, 0, `html[data-color-mode="${dark ? "dark" : "light"}"][data-palette="${id}"]`)),
 ].join("\n")).join("\n");
 
 export const AXON_THEMES_CSS = entries.map(([id, t]) => [
@@ -241,5 +231,5 @@ export const AXON_THEMES_CSS = entries.map(([id, t]) => [
     const tones = t[mode];
     return block(`body.vscode-${mode}[data-palette="${id}"]`, { ...(tones ? axonColors(tones, mode === "dark") : {}), ...textureVars(t, mode === "dark") });
   }),
-  extraRules(`body[data-palette="${id}"]`, t.extra?.[1]),
+  ...[false, true].map((dark) => depthCss(id, dark, 1, `body.vscode-${dark ? "dark" : "light"}[data-palette="${id}"]`)),
 ].join("\n")).join("\n");
