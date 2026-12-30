@@ -21,7 +21,7 @@ ${dark} ${text} { color: color-mix(in srgb, var(--fg) 87%, transparent); }
 ${t} :is(h1,h2,h3,h4,strong) { color: var(--fg); }
 ${t} :is(p,ul,ol) { margin: 0 0 .85em; }
 ${t} :is(ul,ol) { padding-left: 1.5em; }
-${t} li { margin: .3em 0; padding-left: .15em; }
+${t} li { margin: .65em 0; padding-left: .15em; }
 ${t} li > :is(ul,ol) { margin: .3em 0 0; }
 ${t} li > p { margin-bottom: .5em; }
 ${t} :is(h1,h2,h3,h4) { line-height: 1.3; margin: 1.5em 0 .45em; text-wrap: balance; }
@@ -35,6 +35,12 @@ ${t} pre code { font-size: 12.5px; line-height: 1.6; }
 ${t} table { margin: 1em 0 1.2em; font-size: .92em; line-height: 1.5; }
 ${t} :is(th,td) { padding: 7px 12px; }
 ${t} th { font-size: 1em; font-weight: 600; letter-spacing: normal; text-transform: none; }
+/* Names in a sentence are words, not chips: a different letter shape and a hint of color. */
+${t} :not(pre) > code {
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: .9em; font-weight: inherit; overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--code-fg, var(--fg)) 45%, var(--fg));
+}
+${t} :is(h1,h2,h3,h4,strong) > code { color: inherit; }
 /* Tables are lines on the page, not cards. */
 ${t}${t.slice(root.length + 1)} table { border: 0; border-radius: 0; box-shadow: none; background: none; }
 ${t}${t.slice(root.length + 1)} :is(tr,th,td) { background: none; border-left: 0; border-right: 0; }

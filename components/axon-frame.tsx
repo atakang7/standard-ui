@@ -90,6 +90,14 @@ function patientPictures(js: string): string {
     .replace(/\bPICTURE_RETRY_MS = \d+/, `PICTURE_RETRY_MS = ${IMAGE_TIMEOUT_MS}`);
 }
 
+/** Axon prints bold text and link labels as they are, so `code` inside them kept its backticks. */
+function nestedInline(js: string): string {
+  return js
+    .replace("|\\*\\*[^*]+\\*\\*|", () => "|\\*\\*(?:`[^`]+`|[^*`])+\\*\\*|\\*\\*[^*]+\\*\\*|")
+    .replace('el = h("strong", { text: t.slice(2, -2) });', () => 'inline(el = h("strong"), t.slice(2, -2));')
+    .replace('el = h("a", { href: link[2], text: link[1], target: "_blank", rel: "noopener noreferrer" });', () => 'inline(el = h("a", { href: link[2], target: "_blank", rel: "noopener noreferrer" }), link[1]);');
+}
+
 async function loadImageUntilReady(url: string): Promise<string> {
   const deadline = Date.now() + IMAGE_TIMEOUT_MS;
   for (let left = IMAGE_TIMEOUT_MS; left > 0; left = deadline - Date.now()) {
@@ -320,7 +328,7 @@ export function AxonFrame({
     const sidebarCls = sidebarOpenRef.current ? "" : " host-sidebar-closed";
     return `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{background:${darkRef.current ? "#060608" : "#ffffff"};color-scheme:${mode}}</style>${FONTS}
 <style>${assets.css.replace(/<\/style/gi, "<\\/style")}</style><style>${AXON_THEME_CSS}</style></head>
-<body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(patientPictures(assets.js))}</body></html>`;
+<body class="vscode-${mode}${sidebarCls}" data-palette="${paletteRef.current}">${script("window.axonSavedState={};")}${script(assets.bridge)}${script(nestedInline(patientPictures(assets.js)))}</body></html>`;
   }, [assets]);
 
   useEffect(() => {
