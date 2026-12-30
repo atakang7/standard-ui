@@ -96,7 +96,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $new{border-color:transparent;background:transparent;border-radius:10px} $new:hover{background:var(--hover)}
     $row{border-radius:10px} $on{background:${d ? "#2a2a2a" : "#dcdcdf"}}
     $bubble{border-color:transparent;border-radius:22px;padding:10px 18px}
-    $title{font-weight:600} $h{font-weight:600;letter-spacing:-.02em}
+    $title{font-weight:600} $h{font-weight:600;letter-spacing:-.012em}
     $toolname{font-weight:400;color:var(--muted)} $tool:hover{background:transparent}
     $welcome{font-size:28px;font-weight:600;letter-spacing:-.03em} $spark{display:none} $suggestion{border-radius:18px}
     $pre{border-color:transparent;border-radius:16px}
@@ -110,7 +110,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $on{background:${d ? "#2a2820" : "#d9d6cb"}} $row{height:26px;font-size:12.5px}
     $label{font-size:11px;letter-spacing:.01em}
     $toolicon{display:none} ${d ? "" : "$thinkicon{display:grid;opacity:.55}"} $toolname{font-weight:500;color:var(--muted)} $tool{font-size:12.5px}
-    $title{font-size:12.5px} $h{font-weight:600;letter-spacing:-.02em} $link{color:${d ? "#f2a680" : "#b83d00"}}
+    $title{font-size:12.5px} $h{font-weight:600;letter-spacing:-.012em} $link{color:${d ? "#f2a680" : "#b83d00"}}
     $root{caret-color:#f54e00} $welcome{font-size:26px;font-weight:500;letter-spacing:-.03em} $spark{color:#f54e00}
     ${shimmer("var(--muted),var(--muted) 35%,var(--fg) 50%,var(--muted) 65%,var(--muted)")} $verb{color:${d ? "#f76a2a" : "#b83d00"}}`,
 
@@ -122,7 +122,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $on{background:${d ? "#1b1c21" : "#dadae4"};box-shadow:${d ? "inset 0 0 0 1px rgba(255,255,255,.045)" : "none"}} $row{font-weight:500}
     $label{font-size:11.5px;font-weight:500}
     $bubble{box-shadow:${lit};border-color:var(--line)}
-    $title,$toolname{font-weight:500;letter-spacing:-.012em} $h{font-weight:600;letter-spacing:-.025em}
+    $title,$toolname{font-weight:500;letter-spacing:-.012em} $h{font-weight:600;letter-spacing:-.014em}
     $toolicon svg{display:none} $toolicon::before{content:"";width:12px;height:12px;margin:2px;border-radius:50%;border:1.5px solid #5e6ad2;background:radial-gradient(circle,#5e6ad2 0 2.5px,transparent 3px)}
     $running::before{border-color:#d9a514;background:none} $failed::before{border-color:var(--err);background:radial-gradient(circle,var(--err) 0 2.5px,transparent 3px)}
     $thinkicon::before{border:1.5px dashed var(--muted);background:none}
@@ -159,7 +159,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     ${fullWidthMessage}
     $bubble{width:100%;max-width:100%;border-color:transparent;border-radius:4px;padding:14px 16px 14px 42px;position:relative;background:${d ? "#262626" : "#f4f3ef"}}
     $bubble::before{content:"💬";position:absolute;left:14px;font-size:16px;line-height:1.4}
-    $title{font-weight:600;font-size:14px} $h{font-weight:700;letter-spacing:-.015em;font-size:1.45em}
+    $title{font-weight:600;font-size:14px} $h{font-weight:700;letter-spacing:-.01em}
     $quote{border-left:3px solid var(--fg);font-style:normal;color:var(--fg)} $link{color:inherit;text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px}
     $pre{border-color:transparent;border-radius:4px;padding:18px 20px} $code{background:${d ? "rgba(135,131,120,.25)" : "rgba(135,131,120,.15)"}}
     $toolicon svg{display:none} $toolicon::before{content:"▸";font-size:15px;line-height:16px;text-align:center;color:var(--fg)}
@@ -195,7 +195,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $root{caret-color:${cyan}} $toolicon svg{display:none} $toolicon::before{content:"$";font-weight:700;line-height:16px;text-align:center;color:${d ? "#7ee0b0" : "#12805a"}}
     $failed::before{color:var(--err)}
     $thinkicon::before{content:"#";color:var(--muted)} $toolname{font-weight:500}
-    $h{font-weight:700;font-size:1.1em;color:${d ? "#c4a5ff" : "#6a3fc0"}} $marker{color:${cyan}} $link{color:${cyan}}
+    $h{font-weight:700;color:${d ? "#c4a5ff" : "#6a3fc0"}} $marker{color:${cyan}} $link{color:${cyan}}
     $live::after{content:"▋";margin-left:3px;color:${cyan};animation:theme-blink 1s step-end infinite} $verb{color:${cyan}}
     $dot{border-radius:1px;height:12px;width:6px} $title{font-weight:600}
     $welcome{font-size:22px;font-weight:700} $spark{color:${cyan}}`;
@@ -210,7 +210,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $on{background:${d ? "#1f1f1f" : "#dedede"};font-weight:500}
     $label{font-family:"Geist Mono",Consolas,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
     $bubble{border:1px solid var(--line-strong);background:${d ? "#0a0a0a" : "#fff"}}
-    $h{font-weight:600;letter-spacing:-.04em;font-size:1.4em} $title{font-weight:600;letter-spacing:-.02em}
+    $h{font-weight:600;letter-spacing:-.022em} $title{font-weight:600;letter-spacing:-.02em}
     $toolicon svg{display:none} $toolicon::before{content:"";width:8px;height:8px;margin:4px;border-radius:50%;background:#50e3c2} $running::before{background:#f5a623} $failed::before{background:var(--err)} $thinkicon::before{background:var(--muted)}
     $toolname{font-family:var(--mono);font-weight:500;font-size:12.5px}
     $steps{padding:5px 13px;border:1px solid var(--line-strong);background:${d ? "#0a0a0a" : "#fafafa"}} $live,$verb{color:${d ? "#f5a623" : "#945c00"}}
@@ -226,7 +226,7 @@ const DEPTH: Record<PaletteId, (dark: boolean) => string> = {
     $new:hover{background:#7699fb;color:#000} $new:active{transform:translate(-2px,2px);box-shadow:none}
     $on{border-radius:99px;background:var(--fg);color:${d ? "#000" : "#fff"}} $on svg,$on button{color:inherit}
     $label{${POSTER};font-size:15px;color:var(--fg)}
-    $title{${POSTER};font-size:18px} $h{${POSTER};font-size:1.55em} $welcome{${POSTER};font-size:44px;text-transform:uppercase} $spark{color:#7699fb}
+    $title{${POSTER};font-size:18px} $h{${POSTER}} $welcome{${POSTER};font-size:44px;text-transform:uppercase} $spark{color:#7699fb}
     $pre{border:1.6px solid var(--fg);border-radius:0;box-shadow:none}
     $code{background:${d ? "#1b2340" : "#e4ebff"};border-radius:3px}
     $steps{padding:5px 13px;border:1px dashed var(--fg);border-radius:8px;background:var(--bg)} $live,$verb{color:${d ? "#7699fb" : "#2f55c4"}}

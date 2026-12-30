@@ -1,3 +1,4 @@
+import { AXON_READING_CSS } from "./reading";
 import { THEME_MOTION_CSS } from "./theme-depth";
 import { AXON_THEMES_CSS } from "./themes";
 
@@ -124,15 +125,18 @@ ${AXON_THEMES_CSS}
 ${THEME_MOTION_CSS}
 /* Hierarchy: 1 your words and the answer, 2 what is running or failed, 3 the finished steps, 4 settings and numbers.
    Each level is smaller and quieter than the one above, and comes forward when reached for. */
-.turn { margin-bottom: 28px; }
-.turn.user { margin-bottom: 12px; }
-.steps { margin-bottom: 14px; }
+${AXON_READING_CSS}
+.turn { margin-bottom: 40px; }
+.turn.user { margin-bottom: 20px; }
+.steps { margin-bottom: 20px; }
+.text.interim { margin: 18px 0 14px; }
+.user-box { padding: 10px 16px; }
 body[data-palette] .title-text { color: var(--fg); }
-body[data-palette] :is(.step, .thinking) > summary, body[data-palette] .note-row { min-height: 24px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
-body[data-palette] .step-name { font-size: 12px; font-weight: 500; color: var(--fg-2); }
-body[data-palette] .think-name, body[data-palette] .thinking-body { font-size: 12px; }
-body[data-palette] .step-arg { font-size: 11.5px; color: var(--muted); }
-body[data-palette] .step-meta { font-size: 11px; }
+body[data-palette] :is(.step, .thinking) > summary, body[data-palette] .note-row { min-height: 28px; padding-top: 3px; padding-bottom: 3px; font-size: 13px; }
+body[data-palette] .step-name { font-size: 13px; font-weight: 500; color: var(--fg-2); }
+body[data-palette] .think-name, body[data-palette] .thinking-body { font-size: 13px; line-height: 1.6; }
+body[data-palette] .step-arg { font-size: 12.5px; color: var(--muted); }
+body[data-palette] .step-meta { font-size: 12px; }
 body[data-palette] .step-icon svg { width: 14px; height: 14px; }
 body[data-palette] :is(.step:not(.running, .error), .thinking:not(.live)):not([open]) > summary:not(:hover, :focus-visible) > .step-icon { opacity: .65; }
 body[data-palette] .thinking.live .think-name, body[data-palette] .step.running .step-name { color: var(--fg); }

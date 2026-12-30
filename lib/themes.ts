@@ -1,3 +1,4 @@
+import { SHELL_READING_CSS } from "./reading";
 import type { PaletteId } from "./palettes";
 import { depthCss } from "./theme-depth";
 
@@ -224,7 +225,7 @@ function axonColors(tones: Tones, dark: boolean) {
   };
 }
 
-export const SHELL_THEMES_CSS = entries.map(([id, t]) => [
+export const SHELL_THEMES_CSS = SHELL_READING_CSS + entries.map(([id, t]) => [
   block(`html[data-palette="${id}"]`, { "font-ui": t.sans, "font-code": t.mono, "font-prose": t.prose, ...shapeVars(t) }),
   ...(["light", "dark"] as const).map((mode) => {
     const tones = t[mode];

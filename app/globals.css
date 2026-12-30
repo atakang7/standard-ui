@@ -200,11 +200,6 @@ html[data-color-mode="dark"] .chat-panel {
   background-color: var(--canvas);
 }
 
-/* Light: a step larger, for reading. */
-html[data-color-mode="light"] .prose {
-  font-size: 15px;
-}
-
 /* Hierarchy: the project and the open chat lead, the other rows and the window controls recede until reached for. */
 .rail .row { color: var(--fg-2); font-size: 12.5px; }
 .rail .row:hover { color: var(--fg); }
