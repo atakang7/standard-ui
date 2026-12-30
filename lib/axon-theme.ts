@@ -90,12 +90,12 @@ body.vscode-light .user-box { border-color: transparent; box-shadow: none; }
 body.vscode-light .steps > * + *, body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row) { border-top: 0; }
 body.vscode-light :is(.step, .thinking) > summary, body.vscode-light .note-row { min-height: 28px; }
 body.vscode-light .step-name { font-weight: 500; }
-body.vscode-light .thinking:not([open]):not(.live) .thinking-body { visibility: hidden; }
-body.vscode-light :is(.step, .thinking):not([open]) > summary:not(:hover):not(:focus-visible) > .step-chevron { opacity: 0; }
+.thinking:not([open]):not(.live) .thinking-body { visibility: hidden; }
+body[data-palette] :is(.step, .thinking):not([open]) > summary:not(:hover):not(:focus-visible) > .step-chevron { opacity: 0; }
 body.vscode-light .message-actions { opacity: 0; }
 body.vscode-light .turn.assistant:hover .message-actions, body.vscode-light .message-actions:focus-within { opacity: 1; }
 body.vscode-light .thinking:not([open]):not(.live) > summary { min-height: 22px; }
-body.vscode-light .thinking:not([open]):not(.live) > summary:not(:hover):not(:focus-visible) .think-name { opacity: 0; }
+body[data-palette] .thinking:not([open]):not(.live) > summary:not(:hover):not(:focus-visible) .think-name { opacity: 0; }
 body.vscode-light .steps :is(.step, .step-wrap, .batch, .thinking, .note-row), body.vscode-light .steps :is(summary, .step-arg, .step-meta, .step-icon) { opacity: 1; }
 /* One 720px column shared by messages, steps and composer; same metrics as the chat view. */
 .topbar { height: 44px; min-height: 44px; padding: 0 16px; }
@@ -126,27 +126,33 @@ ${THEME_MOTION_CSS}
 /* Hierarchy: 1 your words and the answer, 2 what is running or failed, 3 the finished steps, 4 settings and numbers.
    Each level is smaller and quieter than the one above, and comes forward when reached for. */
 ${AXON_READING_CSS}
-.turn { margin-bottom: 40px; }
-.turn.user { margin-bottom: 20px; }
-.steps { margin-bottom: 20px; }
-.text.interim { margin: 18px 0 14px; }
-.user-box { padding: 10px 16px; }
+.turn { margin-bottom: 32px; }
+.turn.user { margin-bottom: 14px; }
+.steps { margin-bottom: 14px; }
+.text.interim { margin: 14px 0 10px; }
+.user-box { padding: 8px 14px; }
+/* Steps are a quiet list, never a box of their own. */
+body[data-palette] .steps.steps.steps { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 body[data-palette] .title-text { color: var(--fg); }
-body[data-palette] :is(.step, .thinking) > summary, body[data-palette] .note-row { min-height: 28px; padding-top: 3px; padding-bottom: 3px; font-size: 13px; }
-body[data-palette] .step-name { font-size: 13px; font-weight: 500; color: var(--fg-2); }
-body[data-palette] .think-name, body[data-palette] .thinking-body { font-size: 13px; line-height: 1.6; }
-body[data-palette] .step-arg { font-size: 12.5px; color: var(--muted); }
-body[data-palette] .step-meta { font-size: 12px; }
+body[data-palette] :is(.step, .thinking) > summary, body[data-palette] .note-row { min-height: 24px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
+body[data-palette] .step-name { font-size: 12px; font-weight: 500; color: var(--muted); }
+body[data-palette] .think-name, body[data-palette] .thinking-body { font-size: 12px; line-height: 1.55; }
+body[data-palette] .step-arg { font-size: 11.5px; color: var(--faint); }
+body[data-palette] .step-meta { font-size: 11px; }
 body[data-palette] .step-icon svg { width: 14px; height: 14px; }
 body[data-palette] :is(.step:not(.running, .error), .thinking:not(.live)):not([open]) > summary:not(:hover, :focus-visible) > .step-icon { opacity: .65; }
 body[data-palette] .thinking.live .think-name, body[data-palette] .step.running .step-name { color: var(--fg); }
 body[data-palette] .steps :is(.step, .step-wrap, .batch, .thinking, .note-row) { border-top: 0; }
 body[data-palette] .steps > * + * { border-top: 0; }
 body[data-palette] .title-version { display: none; }
-/* Light: a finished thought is a small mark between two steps, not a row of its own. */
-body.vscode-light[data-palette] .thinking:not([open], .live) > summary { min-height: 14px; padding-top: 0; padding-bottom: 0; line-height: 14px; }
-body.vscode-light[data-palette] .thinking:not([open], .live) > summary > .step-icon { transform: scale(.65); }
-body:is([data-palette="github"], [data-palette="linear"]) .step-icon.step-icon { opacity: 1 !important; }
+/* A finished thought is a small mark between two steps, not a row of its own. */
+body[data-palette] .thinking:not([open], .live) > summary { min-height: 14px; padding-top: 0; padding-bottom: 0; line-height: 14px; }
+body[data-palette] .thinking:not([open], .live) > summary > .step-icon { transform: scale(.65); }
+body:is([data-palette="github"], [data-palette="linear"]) .step .step-icon.step-icon { opacity: 1 !important; }
+@media (hover: hover) {
+  body[data-palette] .thinking:not([open], .live) > summary { min-height: 10px; line-height: 10px; height: 10px; }
+  body[data-palette] .steps:not(:hover, :focus-within) .thinking:not([open], .live) > summary > .step-icon.step-icon { opacity: 0; }
+}
 body[data-palette] .goal-pill { border-color: var(--line); background: transparent; }
 body[data-palette] .goal-summary { font-size: 12px; }
 @media (hover: hover) { body[data-palette] .send { width: 28px; height: 28px; min-width: 28px; min-height: 28px; } }

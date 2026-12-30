@@ -184,15 +184,15 @@ const shapeVars = (t: Theme) => ({
 function textureVars(t: Theme, dark: boolean) {
   const pattern = t.pattern?.(dark);
   const glow = t.glow?.(dark);
-  // Light: the reading column stays plain, so the texture frames the text instead of sitting under it.
-  const page = `color-mix(in srgb, var(--canvas, var(--bg)) 85%, transparent)`;
-  const column = dark ? undefined : `linear-gradient(90deg, transparent calc(50% - 430px), ${page} calc(50% - 370px), ${page} calc(50% + 370px), transparent calc(50% + 430px))`;
+  // The reading column stays plain, so the texture frames the text instead of sitting under it.
+  const page = `color-mix(in srgb, var(--canvas, var(--bg)) ${dark ? 100 : 85}%, transparent)`;
+  const column = `linear-gradient(90deg, transparent calc(50% - 430px), ${page} calc(50% - 370px), ${page} calc(50% + 370px), transparent calc(50% + 430px))`;
   const glowSizes = glow ? Array(layers(glow)).fill("100% 100%") : [];
   const patternSizes = pattern ? Array(layers(pattern.image)).fill(pattern.size ?? "auto") : [];
   return {
     pattern: pattern?.image ?? "none", "pattern-size": pattern?.size ?? "auto",
-    texture: [column, glow, pattern?.image].filter(Boolean).join(", ") || "none",
-    "texture-size": [...(column ? ["100% 100%"] : []), ...glowSizes, ...patternSizes].join(", ") || "auto",
+    texture: (dark ? [glow, column, pattern?.image] : [column, glow, pattern?.image]).filter(Boolean).join(", "),
+    "texture-size": ["100% 100%", ...glowSizes, ...patternSizes].join(", "),
   };
 }
 
