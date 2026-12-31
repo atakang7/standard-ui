@@ -33,6 +33,10 @@ The OpenRouter key is read from `~/.config/axon/.env`, the same file Axon uses. 
 | `components/transcript.tsx` | Claude Code-style turns, tool rows, status line |
 | `app/api/_lib/axon-agents.ts` | A project's threads |
 | `app/api/_lib/axon-workspace.ts` | Axon process runtime |
+| `app/api/_lib/axon-runtime-env.ts` | Axon data folder, binary, first-run credentials, launches |
+| `app/api/_lib/axon-disk-sessions.ts` | Chats on disk: scan, per-agent file names, open chat |
+| `app/api/_lib/axon-tool-events.ts` | Tool call, usage and goal normalization |
+| `app/api/_lib/axon-message-slim.ts` | Clipping messages and serving pasted image previews |
 | `app/api/_lib/orchestrator-tools.ts` | Tools the orchestrator can call |
 | `app/api/_lib/openrouter.ts` | Key, model list, completions |
 | `scripts/setup-axon.mjs` | Installs the latest Axon release |
