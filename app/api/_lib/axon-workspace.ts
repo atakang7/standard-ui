@@ -1,280 +1,28 @@
-import { createHash } from "node:crypto";
-import { imagePreview, producedFiles, toolImage, type ToolImage } from "./axon-files";
-import { openRouterKey } from "./openrouter";
-import { axonSessionHistory } from "./axon-ui-updater";
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { imagePreview, producedFiles, toolImage, type ToolImage } from "./axon-files";
+import { openRouterKey } from "./openrouter";
+import { axonSessionHistory } from "./axon-ui-updater";
+import { ROOT, axonBinary, launch, modelDefaults } from "./axon-runtime-env";
+import { isInside, safeFileName, uid } from "./axon-util";
+import { READ_ONLY, addUsage, argText, setGoal, tool, toolPath } from "./axon-tool-events";
+import {
+  DISK_SCAN_TTL_MS, extractFirstUserText, fileBase, invalidateDiskSessions, lastSession, openFile, putSessionHistoryCache,
+  rememberOpen, sameFile, scanDiskSessions, sessionHistoryCache,
+} from "./axon-disk-sessions";
+import { slimEvent, slimMessage, slimMessageCache, slimMessageCached } from "./axon-message-slim";
+
+export { readPreview } from "./axon-message-slim";
 
 type RuntimeMessage = Record<string, any>;
 type Pending = { resolve: (value: RuntimeMessage) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
-const ROOT = path.resolve(process.cwd(), ".standard-ui", "axon");
 const IDLE_CLOSE_MS = 5 * 60_000;
-const LOCAL_BINARY = path.join(ROOT, "bin", process.platform === "win32" ? "axon.exe" : "axon");
-
-/** setup-axon's local build when present (dev), else `axon` on PATH (the Docker image installs it there). */
-/** With no Axon config (e.g. a fresh container), start on OpenRouter; the picker switches models afterwards. */
-function modelDefaults(): Record<string, string> {
-  ensureAxonCredentials();
-  const config = path.join(homedir(), ".config", "cortex", "config.yaml");
-  if (process.env.LLM_MODEL || existsSync(config)) return {};
-  return { LLM_PROVIDER: process.env.LLM_PROVIDER || "openrouter", LLM_MODEL: "deepseek/deepseek-v3.2" };
-}
-
-/**
- * Axon refuses to start without ~/.config/axon/.env and axon.yaml. In a fresh container (or a fresh
- * volume) write the key from the shared secret and seed the config from the image's example copy.
- */
-function ensureAxonCredentials() {
-  const dir = path.join(homedir(), ".config", "axon");
-  mkdirSync(dir, { recursive: true });
-  const envFile = path.join(dir, ".env");
-  const key = openRouterKey();
-  if (key && !existsSync(envFile)) writeFileSync(envFile, `OPENROUTER_API_KEY=${key}\n`, { mode: 0o600 });
-  const yaml = path.join(dir, "axon.yaml");
-  const example = process.env.AXON_EXAMPLE_CONFIG || "/app/axon.example.yaml";
-  if (!existsSync(yaml) && existsSync(example)) writeFileSync(yaml, readFileSync(example));
-}
-
-function axonBinary() {
-  return process.env.AXON_COMMAND?.trim() || (existsSync(LOCAL_BINARY) ? LOCAL_BINARY : "axon");
-}
-
-function isInside(parent: string, candidate: string) {
-  const resolvedParent = path.resolve(parent);
-  const resolvedCandidate = path.resolve(candidate);
-  const relative = process.platform === "win32"
-    ? path.relative(resolvedParent.toLowerCase(), resolvedCandidate.toLowerCase())
-    : path.relative(resolvedParent, resolvedCandidate);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
-}
-
-function uid(prefix: string) {
-  return `${prefix}-${Date.now()}-${randomBytes(3).toString("hex")}`;
-}
-
-function safeFileName(value: unknown) {
-  return path.basename(String(value || "attachment")).replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-120) || "attachment";
-}
-
-function launch(command: string, args: string[], cwd: string) {
-  const child = spawn(command, args, { cwd, detached: true, stdio: "ignore", windowsHide: true });
-  child.unref();
-}
-
-function tool(raw: any) {
-  return {
-    id: raw?.ID || raw?.id || uid("tool"),
-    name: raw?.Name || raw?.name || "tool",
-    args: raw?.Args ?? raw?.args ?? "",
-    result: raw?.Result ?? raw?.result ?? "",
-  };
-}
-
-/** Tools whose output only lists or quotes file names. */
-const READ_ONLY = new Set(["read", "read_file", "search", "grep", "glob", "view_image", "todo_write", "explore", "brother", "council"]);
-
-/** A call's arguments as plain text, so escaped quotes do not hide a path. */
-function argText(args: unknown): string {
-  try {
-    const parsed = typeof args === "string" ? JSON.parse(args) : args;
-    return Object.values((parsed as Record<string, unknown>) || {}).filter((value) => typeof value === "string").join("\n");
-  } catch {
-    return String(args || "");
-  }
-}
-
-function toolPath(args: unknown): string {
-  try {
-    const parsed = (typeof args === "string" ? JSON.parse(args) : args) as { path?: unknown } | null;
-    return String(parsed?.path || "");
-  } catch {
-    return "";
-  }
-}
-
-function normalizeUsage(usage: any = {}) {
-  return {
-    prompt: usage.PromptTokens ?? usage.prompt_tokens ?? usage.prompt ?? 0,
-    completion: usage.CompletionTokens ?? usage.completion_tokens ?? usage.completion ?? 0,
-    cost: usage.Cost ?? usage.cost ?? 0,
-    cached: usage.CachedTokens ?? usage.cached_tokens ?? usage.cached ?? 0,
-  };
-}
-
-// An event carries one call's usage; the session total is their sum.
-function addUsage(total: any = {}, event: any = {}) {
-  const call = normalizeUsage(event);
-  return {
-    ...total,
-    prompt: (total.prompt || 0) + call.prompt,
-    completion: (total.completion || 0) + call.completion,
-    cost: (total.cost || 0) + call.cost,
-    cached: (total.cached || 0) + call.cached,
-    requests: (total.requests || 0) + 1,
-    lastPrompt: call.prompt,
-    lastCompletion: call.completion,
-  };
-}
-
-type DiskSessionMeta = {
-  id: string;
-  path: string;
-  title: string;
-  cwd: string;
-  updatedAt: string;
-  mtimeMs: number;
-  messageCount: number;
-};
-
-const diskSessionCache = new Map<string, { mtimeMs: number; meta: DiskSessionMeta }>();
-const DISK_SCAN_TTL_MS = 5000;
-let diskScanAt = 0;
-let diskScanResult: DiskSessionMeta[] = [];
-
-const MAX_SESSION_HISTORY_CACHE = 16;
-const MAX_PREVIEW_ENTRIES = 48;
-const MAX_PREVIEW_BYTES = 32 * 1024 * 1024;
 const MAX_EVENTS = 300;
-
-function invalidateDiskSessions() {
-  diskScanAt = 0;
-}
-
-function extractFirstUserText(messages: any[]): string {
-  for (const item of messages) {
-    if (item?.role !== "user") continue;
-    const raw = typeof item.content === "string"
-      ? item.content
-      : Array.isArray(item.content)
-        ? item.content.map((p: any) => (typeof p === "string" ? p : p?.text || "")).join(" ")
-        : item.content?.text || "";
-    const trimmed = String(raw || "").replace(/\s+/g, " ").trim();
-    if (trimmed) return trimmed.slice(0, 72);
-  }
-  return "";
-}
-
-function scanDiskSessions(force = false): DiskSessionMeta[] {
-  const now = Date.now();
-  if (!force && diskScanAt && now - diskScanAt < DISK_SCAN_TTL_MS) {
-    return diskScanResult;
-  }
-  // The runtime pulls every machine's chats into <AXON_DATA_DIR>/sessions; scan there, not only ROOT.
-  const dataDir = process.env.AXON_DATA_DIR || ROOT;
-  const dirs = Array.from(new Set([path.join(ROOT, "workbench"), path.join(ROOT, "sessions"), path.join(dataDir, "sessions")].map((d) => path.resolve(d))));
-  // A chat synced back from the shared database keeps its file name: list each name once, the newest copy.
-  const byName = new Map<string, DiskSessionMeta>();
-  const results = {
-    push(meta: DiskSessionMeta) {
-      const name = path.basename(meta.path).toLowerCase();
-      const known = byName.get(name);
-      if (!known || meta.mtimeMs > known.mtimeMs) byName.set(name, meta);
-    },
-  };
-
-  const seenPaths = new Set<string>();
-  for (const dir of dirs) {
-    if (!existsSync(dir)) continue;
-    let names: string[];
-    try {
-      names = readdirSync(dir);
-    } catch {
-      continue;
-    }
-    for (const name of names) {
-      if (!name.endsWith(".json") || name.endsWith(".meta.json")) continue;
-      const fullPath = path.resolve(dir, name);
-      seenPaths.add(fullPath);
-      let stat;
-      try {
-        stat = statSync(fullPath);
-      } catch {
-        continue;
-      }
-      if (!stat.isFile() || stat.size < 2) continue;
-
-      const cached = diskSessionCache.get(fullPath);
-      if (cached && cached.mtimeMs === stat.mtimeMs) {
-        results.push(cached.meta);
-        continue;
-      }
-
-      try {
-        const parsed = JSON.parse(readFileSync(fullPath, "utf8")) as any;
-        const msgs = Array.isArray(parsed?.messages) ? parsed.messages : [];
-        const title =
-          String(parsed?.title || "").trim() ||
-          extractFirstUserText(msgs) ||
-          "Untitled chat";
-        const meta: DiskSessionMeta = {
-          id: String(parsed?.id || fullPath),
-          path: fullPath,
-          title,
-          cwd: String(parsed?.cwd || "").trim(),
-          updatedAt: String(parsed?.updated_at || stat.mtime.toISOString()),
-          mtimeMs: stat.mtimeMs,
-          // A chat nobody wrote in still holds the system prompt, so only the user's messages count.
-          messageCount: msgs.filter((item: any) => item?.role === "user").length,
-        };
-        diskSessionCache.set(fullPath, { mtimeMs: stat.mtimeMs, meta });
-        results.push(meta);
-      } catch {
-        // ignore unreadable/corrupt json
-      }
-    }
-  }
-
-  for (const cachedPath of Array.from(diskSessionCache.keys())) {
-    if (!seenPaths.has(cachedPath)) diskSessionCache.delete(cachedPath);
-  }
-  diskScanResult = Array.from(byName.values());
-  diskScanAt = now;
-  return diskScanResult;
-}
-
-/** Names an agent's files: the project's main Axon has its plain id, every other thread adds its own. */
-const fileBase = (projectId: string, agentId: string) => (agentId === "main" ? projectId : `${projectId}#${agentId}`);
-const sameFile = (a: string, b: string) => {
-  const key = (file: string) => (process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file));
-  return Boolean(a && b) && key(a) === key(b);
-};
-
-/** Which chat an agent has open, kept on disk so a server restart (every update) returns to it. */
-const openFile = (base: string) => path.join(ROOT, "agents", `${base}.open`);
-function rememberOpen(base: string, sessionPath: string) {
-  mkdirSync(path.join(ROOT, "agents"), { recursive: true });
-  writeFileSync(openFile(base), sessionPath);
-}
-
-/** The chat the agent had open, else its own chat written to last. */
-function lastSession(base: string): string {
-  try {
-    const open = readFileSync(openFile(base), "utf8").trim();
-    if (open && existsSync(open)) return open;
-  } catch {
-    // never switched chats
-  }
-  const folder = path.join(ROOT, "workbench");
-  let last = path.join(folder, `${base}.json`);
-  let newest = 0;
-  const own = new RegExp(`^${base}(?:-[0-9a-f]{12})?\\.json$`);
-  try {
-    for (const name of readdirSync(folder)) {
-      if (!own.test(name)) continue;
-      const file = path.join(folder, name);
-      const written = statSync(file).mtimeMs;
-      if (written > newest) [last, newest] = [file, written];
-    }
-  } catch {
-    // no chats yet
-  }
-  return last;
-}
 
 /** A chat of this agent nobody has written in yet, if there is one. */
 function emptySession(base: string, cwd: string): string {
@@ -283,22 +31,6 @@ function emptySession(base: string, cwd: string): string {
   return scanDiskSessions().find((item) =>
     item.messageCount === 0 && path.dirname(item.path) === folder && own.test(path.basename(item.path)) && !agentShowing(item.path) && path.resolve(item.cwd || cwd) === path.resolve(cwd),
   )?.path || "";
-}
-
-const sessionHistoryCache = new Map<string, { mtimeMs: number; size: number; title?: string; messages: any[] }>();
-function putSessionHistoryCache(key: string, entry: { mtimeMs: number; size: number; title?: string; messages: any[] }) {
-  sessionHistoryCache.delete(key);
-  sessionHistoryCache.set(key, entry);
-  while (sessionHistoryCache.size > MAX_SESSION_HISTORY_CACHE) {
-    const oldest = sessionHistoryCache.keys().next().value;
-    if (oldest) sessionHistoryCache.delete(oldest);
-    else break;
-  }
-}
-
-/** Axon reports every message that changed files as a goal with one automatic "check". Only criteria someone recorded make it a goal that was set. */
-function setGoal(goal: any) {
-  return goal?.criteria?.some((c: any) => c?.id !== "check") ? goal : null;
 }
 
 class AxonWorkspaceRuntime {
@@ -1124,69 +856,3 @@ export function closeAxonWorkspaceRuntime(projectId: string, agentId = "main"): 
 }
 
 const SESSION_LIST_LIMIT = 150;
-const TOOL_TEXT_LIMIT = 1500;
-
-// Tool arguments can hold whole files; a collapsed row needs only their start.
-function clip(value: any): any {
-  if (typeof value === "string") return value.length > TOOL_TEXT_LIMIT ? value.slice(0, TOOL_TEXT_LIMIT) + `… (${value.length - TOOL_TEXT_LIMIT} more chars)` : value;
-  if (Array.isArray(value)) return value.map(clip);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clip(v)]));
-  return value;
-}
-
-function slimEvent(event: any): any {
-  if (!event || event.kind !== "tool") return event;
-  return { ...event, args: clip(event.args), result: clip(event.result) };
-}
-
-// Pasted pictures are served by URL, so a chat's text loads without them. Bounded LRU to prevent RAM leaks.
-const previews = new Map<string, { mime: string; body: Buffer }>();
-let previewBytes = 0;
-
-export function readPreview(id: string) {
-  const hit = previews.get(id);
-  if (!hit) return null;
-  previews.delete(id);
-  previews.set(id, hit);
-  return hit;
-}
-
-function previewUrl(value: any): any {
-  const match = typeof value === "string" && value.length > 4096 ? /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]*)$/.exec(value) : null;
-  if (!match) return value;
-  const body = Buffer.from(match[2], "base64");
-  const id = createHash("sha256").update(body).digest("hex").slice(0, 32);
-  if (!previews.has(id)) {
-    previews.set(id, { mime: match[1], body });
-    previewBytes += body.byteLength;
-    while (previews.size > MAX_PREVIEW_ENTRIES || previewBytes > MAX_PREVIEW_BYTES) {
-      const oldest = previews.keys().next().value;
-      if (!oldest || oldest === id) break;
-      const evicted = previews.get(oldest);
-      if (evicted) previewBytes -= evicted.body.byteLength;
-      previews.delete(oldest);
-    }
-  }
-  return `/standard-ui/api/axon/preview/${id}`;
-}
-
-const slimMessageCache = new WeakMap<object, any>();
-
-function slimMessageCached(message: any): any {
-  if (!message || typeof message !== "object") return message;
-  if (message.status !== "running") {
-    const cached = slimMessageCache.get(message);
-    if (cached) return cached;
-    const out = slimMessage(message);
-    slimMessageCache.set(message, out);
-    return out;
-  }
-  return slimMessage(message);
-}
-
-function slimMessage(message: any): any {
-  if (!message || typeof message !== "object") return message;
-  const out = Array.isArray(message.events) ? { ...message, events: message.events.map(slimEvent) } : { ...message };
-  if (Array.isArray(message.attachments)) out.attachments = message.attachments.map((a: any) => (a && a.preview ? { ...a, preview: previewUrl(a.preview) } : a));
-  return out;
-}
